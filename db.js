@@ -1,0 +1,220 @@
+// Konspekt PRO — verilənlər qatı: Firebase (real) və ya Demo (localStorage)
+import { FB_CONFIG } from './config.js';
+
+export const DEMO = !FB_CONFIG.apiKey;
+const DOMAIN = 'konspekt-pro.app';
+const now = () => Date.now();
+
+// İstifadəçi adı: yalnız kiçik latın hərfləri, rəqəm, nöqtə
+export function slugUser(s) {
+  const map = { ə:'e', ı:'i', ö:'o', ü:'u', ğ:'g', ş:'s', ç:'c', i̇:'i' };
+  return String(s).toLocaleLowerCase('az').replace(/[əıöüğşç]/g, c => map[c])
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, '.')
+    .replace(/^\.+|\.+$/g, '').replace(/\.{2,}/g, '.').slice(0, 24);
+}
+export const randPw = () => String(100000 + Math.floor(Math.random() * 900000));
+const err = (m) => { const e = new Error(m); e.az = true; return e; };
+
+
+// ---------- cihaz ----------
+export const DEV_LIMIT = 1; // bir hesab neçə cihazda aça bilər (firestore.rules-da da eyni rəqəm)
+export const DEV_MSG = 'Bu hesab başqa cihaza bağlıdır. Yeni cihazdan girmək üçün müəlliminizə müraciət edin.';
+async function devInfo() {
+  let id = 'x';
+  try { id = localStorage.getItem('kp_dev'); if (!id) { id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('kp_dev', id); } } catch (e) { }
+  const ua = navigator.userAgent; let model = '', os = '';
+  try { const h = await navigator.userAgentData?.getHighEntropyValues(['model', 'platform']); model = h?.model || ''; os = h?.platform || ''; } catch (e) { }
+  if (!os) os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Cihaz';
+  if (!model) { const m = ua.match(/Android [\d.]+; ([^;)]+)/); if (m && m[1] !== 'K') model = m[1].trim(); }
+  const br = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Brauzer';
+  return { id, label: (model ? `${model} (${os})` : os) + ' · ' + br };
+}
+// cihazı yoxla: qeydli cihaz və ya boş yer varsa — icazə; yoxdursa — bağla və xəbərdarlıq yaz
+async function deviceGate(getDev, putDev, getLog, putLog) {
+  const dv = await devInfo(), devs = (await getDev())?.d || {}, L = (await getLog()) || {};
+  let ok = true;
+  if (devs[dv.id]) await putDev(dv.id, { ...devs[dv.id], label: dv.label, last: now() });
+  else if (Object.keys(devs).length < DEV_LIMIT) await putDev(dv.id, { label: dv.label, first: now(), last: now() });
+  else ok = false;
+  const e = L.e || [], p = e[e.length - 1];
+  if (!ok || !p || p.id !== dv.id || !p.ok || now() - p.t > 30 * 60e3) {
+    e.push({ t: now(), id: dv.id, label: dv.label, ok });
+    await putLog({ e: e.slice(-40), ...(ok ? {} : { alert: now() }) });
+  }
+  return ok;
+}
+
+function azAuthError(e) {
+  const c = e?.code || '';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return err('İstifadəçi adı və ya şifrə səhvdir.');
+  if (/too-many-requests/.test(c)) return err('Çox cəhd edildi. Bir neçə dəqiqə sonra yenidən yoxlayın.');
+  if (/network/.test(c)) return err('İnternet bağlantısı yoxdur.');
+  if (/weak-password/.test(c)) return err('Şifrə ən azı 6 simvol olmalıdır.');
+  if (/permission/.test(c)) return err('İcazə yoxdur (Firestore qaydalarını yoxlayın).');
+  return e?.az ? e : err('Xəta: ' + (e?.message || c));
+}
+
+// ================= FIREBASE =================
+async function firebaseImpl() {
+  const V = '11.10.0', B = `https://www.gstatic.com/firebasejs/${V}/`;
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+  const app = initializeApp(FB_CONFIG);
+  const auth = A.getAuth(app);
+  let db;
+  try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+  catch (e) { db = F.getFirestore(app); }
+  const d = (...p) => F.doc(db, ...p), c = (p) => F.collection(db, p);
+  const list = async (p, ...q) => (await F.getDocs(q.length ? F.query(c(p), ...q) : c(p))).docs.map(x => ({ id: x.id, ...x.data() }));
+  let sec = null; // ikinci tətbiq: müəllim çıxmadan şagird hesabı yaratmaq üçün
+  async function newAuthUser(username, pw) {
+    sec ??= initializeApp(FB_CONFIG, 'sec');
+    const sa = A.getAuth(sec);
+    const email = `${username}.${now().toString(36)}@${DOMAIN}`;
+    const cr = await A.createUserWithEmailAndPassword(sa, email, pw);
+    await A.signOut(sa);
+    return { uid: cr.user.uid, email };
+  }
+  let me = null;
+  return {
+    onUser(cb) {
+      A.onAuthStateChanged(auth, async u => {
+        if (!u) { me = null; return cb(null); }
+        try {
+          if ((await F.getDoc(d('admins', u.uid))).exists()) { me = { role: 'admin', uid: u.uid, email: u.email, name: 'Müəllim' }; return cb(me); }
+          const m = await F.getDoc(d('uids', u.uid));
+          if (!m.exists()) { await A.signOut(auth); return cb(null, 'Bu hesab aktiv deyil.'); }
+          const username = m.data().username, s = await F.getDoc(d('students', username));
+          if (!s.exists() || !s.data().active) { await A.signOut(auth); return cb(null, 'Hesabınız müəllim tərəfindən dayandırılıb.'); }
+          const ok = await deviceGate(async () => (await F.getDoc(d('devices', username))).data(), (id, v) => F.setDoc(d('devices', username), { d: { [id]: v } }, { merge: true }),
+            async () => (await F.getDoc(d('logs', username))).data(), v => F.setDoc(d('logs', username), v, { merge: true }));
+          if (!ok) { await A.signOut(auth); return cb(null, DEV_MSG); }
+          me = { role: 'student', uid: u.uid, username, ...s.data() }; delete me.pw; cb(me);
+        } catch (e) { cb(null, azAuthError(e).message); }
+      });
+    },
+    async loginStudent(username, pw) {
+      try {
+        const l = await F.getDoc(d('logins', slugUser(username)));
+        if (!l.exists()) throw err('Belə istifadəçi adı yoxdur.');
+        await A.signInWithEmailAndPassword(auth, l.data().email, pw);
+      } catch (e) { throw azAuthError(e); }
+    },
+    async loginAdmin(email, pw) { try { await A.signInWithEmailAndPassword(auth, email.trim(), pw); } catch (e) { throw azAuthError(e); } },
+    logout: () => A.signOut(auth),
+    // --- qruplar
+    listGroups: () => list('groups'),
+    saveGroup: (g) => F.setDoc(d('groups', g.id), { name: g.name, order: g.order ?? now() }, { merge: true }),
+    delGroup: (id) => F.deleteDoc(d('groups', id)),
+    // --- şagirdlər
+    listStudents: () => list('students'),
+    async createStudent({ name, group, username, pw }) {
+      username = slugUser(username);
+      if (!username) throw err('İstifadəçi adı boşdur.');
+      if ((await F.getDoc(d('logins', username))).exists()) throw err(`“${username}” adı artıq var.`);
+      let u; try { u = await newAuthUser(username, pw); } catch (e) { throw azAuthError(e); }
+      const b = F.writeBatch(db);
+      b.set(d('students', username), { uid: u.uid, email: u.email, name, group, pw, active: true, created: now() });
+      b.set(d('logins', username), { email: u.email });
+      b.set(d('uids', u.uid), { username });
+      await b.commit();
+      return username;
+    },
+    updateStudent: (username, patch) => F.updateDoc(d('students', username), patch),
+    async resetPassword(username, pw) {
+      const s = (await F.getDoc(d('students', username))).data();
+      let u; try { u = await newAuthUser(username, pw); } catch (e) { throw azAuthError(e); }
+      const b = F.writeBatch(db);
+      b.update(d('students', username), { uid: u.uid, email: u.email, pw });
+      b.set(d('logins', username), { email: u.email });
+      b.set(d('uids', u.uid), { username });
+      if (s?.uid) b.delete(d('uids', s.uid));
+      await b.commit();
+    },
+    async deleteStudent(username) {
+      const s = (await F.getDoc(d('students', username))).data();
+      const b = F.writeBatch(db);
+      b.delete(d('students', username)); b.delete(d('logins', username)); b.delete(d('progress', username)); b.delete(d('devices', username)); b.delete(d('logs', username));
+      if (s?.uid) b.delete(d('uids', s.uid));
+      await b.commit();
+    },
+    // --- konspektlər
+    listKonspekts: () => list('konspekts'),
+    myKonspekts: () => list('konspekts', F.where('published', '==', true)),
+    async getKonspekt(id) { const x = await F.getDoc(d('konspektData', id)); if (!x.exists()) throw err('Konspekt tapılmadı.'); return JSON.parse(x.data().json); },
+    async saveKonspekt(meta, data) {
+      const b = F.writeBatch(db);
+      b.set(d('konspekts', meta.id), meta, { merge: true });
+      if (data) b.set(d('konspektData', meta.id), { json: JSON.stringify(data) });
+      await b.commit();
+    },
+    updateKonspekt: (id, patch) => F.updateDoc(d('konspekts', id), patch),
+    async delKonspekt(id) { const b = F.writeBatch(db); b.delete(d('konspekts', id)); b.delete(d('konspektData', id)); await b.commit(); },
+    // --- irəliləyiş
+    async getProgress() { const x = await F.getDoc(d('progress', me.username)); return x.exists() ? x.data() : {}; },
+    saveProgress: (kid, p) => F.setDoc(d('progress', me.username), { k: { [kid]: { ...p, t: now() } }, seen: now(), name: me.name }, { merge: true }),
+    listProgress: () => list('progress'),
+    // --- cihazlar və giriş jurnalı
+    listDevices: () => list('devices'),
+    listLogs: () => list('logs'),
+    async resetDevices(u) { await F.deleteDoc(d('devices', u)); await F.setDoc(d('logs', u), { seen: now() }, { merge: true }); },
+    clearAlert: (u) => F.setDoc(d('logs', u), { seen: now() }, { merge: true }),
+  };
+}
+
+// ================= DEMO (bu kompüterdə, buludsuz) =================
+function demoImpl() {
+  const L = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('kpdemo_' + k) || 'null'); localStorage.setItem('kpdemo_' + k, JSON.stringify(v)); } catch (e) { } };
+  const T = (n) => L(n) || {};
+  const put = (n, id, v) => { const t = T(n); t[id] = v; L(n, t); };
+  const del = (n, id) => { const t = T(n); delete t[id]; L(n, t); };
+  const all = (n) => Object.entries(T(n)).map(([id, v]) => ({ id, ...v }));
+  const wait = (ms = 120) => new Promise(r => setTimeout(r, ms));
+  if (!L('seeded')) {
+    L('groups', { g1: { name: 'Qrup A (şənbə 10:00)', order: 1 }, g2: { name: 'Qrup B (bazar 14:00)', order: 2 } });
+    L('students', { demo: { name: 'Demo Şagird', group: 'g1', pw: '123456', active: true, created: now() } });
+    if (window.DEMO_K) {
+      const k = window.DEMO_K;
+      L('konspekts', { [k.id]: { title: k.title, sub: k.sub, secCount: k.secs.length, published: true, groups: ['g1'], order: 1, updated: now() } });
+      L('konspektData', { [k.id]: k });
+    }
+    L('seeded', 1);
+  }
+  let cb = () => {}, me = null;
+  const emit = () => { const s = L('session'); if (!s) { me = null; return cb(null); }
+    if (s.role === 'admin') { me = { role: 'admin', name: 'Müəllim', email: 'muellim@demo' }; return cb(me); }
+    const st = T('students')[s.username]; if (!st || !st.active) { L('session', null); return cb(null, 'Hesabınız müəllim tərəfindən dayandırılıb.'); }
+    me = { role: 'student', username: s.username, ...st }; delete me.pw; cb(me); };
+  const gate = async (u) => deviceGate(async () => T('devices')[u], async (id, v) => { const o = T('devices')[u] || { d: {} }; o.d[id] = v; put('devices', u, o); },
+    async () => T('logs')[u], async (v) => put('logs', u, { ...T('logs')[u], ...v }));
+  return {
+    onUser(f) { cb = f; setTimeout(emit, 50); },
+    async loginStudent(u, pw) { await wait(); u = slugUser(u); const s = T('students')[u]; if (!s) throw err('Belə istifadəçi adı yoxdur.'); if (s.pw !== pw) throw err('İstifadəçi adı və ya şifrə səhvdir.'); if (!await gate(u)) throw err(DEV_MSG); L('session', { role: 'student', username: u }); emit(); },
+    async loginAdmin(e, pw) { await wait(); if (e.trim() !== 'muellim@demo' || pw !== '123456') throw err('E-poçt və ya şifrə səhvdir.'); L('session', { role: 'admin' }); emit(); },
+    async logout() { L('session', null); emit(); },
+    listGroups: async () => all('groups'),
+    saveGroup: async (g) => put('groups', g.id, { ...T('groups')[g.id], name: g.name, order: g.order ?? now() }),
+    delGroup: async (id) => del('groups', id),
+    listStudents: async () => (await wait(), all('students')),
+    async createStudent({ name, group, username, pw }) { await wait(60); username = slugUser(username); if (!username) throw err('İstifadəçi adı boşdur.'); if (T('students')[username]) throw err(`“${username}” adı artıq var.`); put('students', username, { name, group, pw, active: true, created: now() }); return username; },
+    updateStudent: async (u, p) => put('students', u, { ...T('students')[u], ...p }),
+    resetPassword: async (u, pw) => put('students', u, { ...T('students')[u], pw }),
+    deleteStudent: async (u) => { del('students', u); del('progress', u); del('devices', u); del('logs', u); },
+    listKonspekts: async () => all('konspekts'),
+    myKonspekts: async () => (await wait(), all('konspekts').filter(k => k.published)),
+    getKonspekt: async (id) => { await wait(); const k = T('konspektData')[id]; if (!k) throw err('Konspekt tapılmadı.'); return k; },
+    saveKonspekt: async (meta, data) => { put('konspekts', meta.id, { ...T('konspekts')[meta.id], ...meta }); if (data) put('konspektData', meta.id, data); },
+    updateKonspekt: async (id, p) => put('konspekts', id, { ...T('konspekts')[id], ...p }),
+    delKonspekt: async (id) => { del('konspekts', id); del('konspektData', id); },
+    getProgress: async () => T('progress')[me.username] || {},
+    saveProgress: async (kid, p) => { const o = T('progress')[me.username] || { k: {} }; o.k = { ...o.k, [kid]: { ...p, t: now() } }; o.seen = now(); o.name = me.name; put('progress', me.username, o); },
+    listProgress: async () => all('progress'),
+    listDevices: async () => all('devices'),
+    listLogs: async () => all('logs'),
+    resetDevices: async (u) => { del('devices', u); put('logs', u, { ...T('logs')[u], seen: now() }); },
+    clearAlert: async (u) => put('logs', u, { ...T('logs')[u], seen: now() }),
+  };
+}
+
+async function loadDemo() { if (window.DEMO_K) return; await new Promise(r => { const t = document.createElement('script'); t.src = 'demo.js'; t.onload = t.onerror = r; document.head.append(t); }); }
+export const api = DEMO ? (await loadDemo(), demoImpl()) : await firebaseImpl();

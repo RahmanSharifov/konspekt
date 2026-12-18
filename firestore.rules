@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    function hasUid() { return signedIn() && exists(/databases/$(db)/documents/uids/$(request.auth.uid)); }
+    function myName() { return get(/databases/$(db)/documents/uids/$(request.auth.uid)).data.username; }
+    function isStudent() { return hasUid() && get(/databases/$(db)/documents/students/$(myName())).data.active == true; }
+
+    match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
+    match /logins/{u} { allow get: if true; allow list: if false; allow write: if isAdmin(); }
+    match /uids/{uid} { allow get: if signedIn() && (request.auth.uid == uid || isAdmin()); allow list, write: if isAdmin(); }
+    match /students/{u} { allow read: if isAdmin() || (hasUid() && myName() == u); allow write: if isAdmin(); }
+    match /groups/{g} { allow read: if isAdmin() || isStudent(); allow write: if isAdmin(); }
+    match /konspekts/{k} { allow read: if isAdmin() || (isStudent() && resource.data.published == true); allow write: if isAdmin(); }
+    match /konspektData/{k} { allow read: if isAdmin() || (isStudent() && get(/databases/$(db)/documents/konspekts/$(k)).data.published == true); allow write: if isAdmin(); }
+    // cihaz limiti: hazırda 1 (db.js-də DEV_LIMIT ilə eyni olmalıdır); şagird qeydli cihazı silə bilməz
+    match /devices/{u} {
+      allow read: if isAdmin() || (isStudent() && myName() == u);
+      allow create: if isStudent() && myName() == u && request.resource.data.d.keys().size() <= 1;
+      allow update: if isStudent() && myName() == u && request.resource.data.d.keys().size() <= 1 && request.resource.data.d.keys().hasAll(resource.data.d.keys());
+      allow delete: if isAdmin();
+    }
+    // giriş jurnalı: "seen" sahəsini yalnız müəllim dəyişir
+    match /logs/{u} {
+      allow read: if isAdmin() || (isStudent() && myName() == u);
+      allow create: if isAdmin() || (isStudent() && myName() == u && request.resource.data.e.size() <= 40 && !('seen' in request.resource.data));
+      allow update: if isAdmin() || (isStudent() && myName() == u && request.resource.data.e.size() <= 40 && request.resource.data.get('seen', 0) == resource.data.get('seen', 0));
+      allow delete: if isAdmin();
+    }
+    match /progress/{u} { allow read: if isAdmin() || (isStudent() && myName() == u); allow create, update: if isStudent() && myName() == u; allow delete: if isAdmin(); }
+  }
+}

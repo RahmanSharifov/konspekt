@@ -1,0 +1,438 @@
+// ===== PROQRAM =====
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const low=s=>String(s).toLocaleLowerCase('az');
+const AZ='0123456789aäbcçdeəfgğhxıijkqlmnoöprsştuüvyz';
+const azCmp=(a,b)=>{a=low(a);b=low(b);for(let i=0;i<Math.min(a.length,b.length);i++){if(a[i]!==b[i]){const x=AZ.indexOf(a[i]),y=AZ.indexOf(b[i]);return(x<0?1000+a.charCodeAt(i):x)-(y<0?1000+b.charCodeAt(i):y)}}return a.length-b.length};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let K=null,KID=null,N=0,S={done:[],best:null};
+const save=()=>{try{localStorage.setItem('kp_'+KID,JSON.stringify(S))}catch(e){};window.onKProgress?.(KID,S)};
+const isDone=n=>S.done.includes(n);
+const markDone=n=>{if(!isDone(n)){S.done.push(n);save()}};
+const partOf=n=>K.parts.filter(p=>p.from<=n).pop();
+
+function secBtn(n,cls=''){const s=K.secs[n-1];return `<button class="sec ${isDone(n)?'done':''} ${cls}" data-go="${n}"><span class="num">${isDone(n)?'✓':n}</span><span class="t">${esc(s.t)}</span></button>`}
+function secList(cur){let h='';K.parts.forEach((p,i)=>{const to=(K.parts[i+1]?.from||N+1)-1;h+=`<div class="part">${esc(p.t)}</div>`;for(let n=p.from;n<=to;n++)h+=secBtn(n,n===cur?'cur':'')});return h}
+function progress(){const p=Math.round(S.done.length/N*100);$('#pbar').style.width=p+'%';$('#side').innerHTML=secList(cur);return p}
+
+let cur=0;
+function home(){
+ cur=0;const p=progress();
+ const next=[...Array(N)].map((_,i)=>i+1).find(n=>!isDone(n))||1;
+ $('#app').innerHTML=`<section class="hero fade"><div><button class="back" data-lib>◀ Konspektlərim</button><span class="tag">${esc(K.tag||'Konspekt')}</span><h1>${esc(K.title)}</h1><p>${esc(K.sub||'')} · ${N} bölmə</p></div>
+ <svg class="cyl" viewBox="0 0 140 150" aria-hidden="true"><g class="disk"><ellipse cx="70" cy="28" rx="52" ry="16" fill="var(--red)"/><ellipse cx="70" cy="28" rx="40" ry="10" fill="#ffffff55"/></g><g class="disk"><path d="M18 52a52 16 0 0 0 104 0v22a52 16 0 0 1-104 0z" fill="var(--red)" opacity=".85"/></g><g class="disk"><path d="M18 90a52 16 0 0 0 104 0v22a52 16 0 0 1-104 0z" fill="var(--red)" opacity=".7"/></g><circle cx="112" cy="122" r="22" fill="var(--gold)"/><path d="M104 111v22l18-11z" fill="#a4373a"/></svg></section>
+ <div class="stats"><div class="stat"><b>${S.done.length}/${N}</b><span>bölmə oxunub</span></div><div class="stat"><b>${p}%</b><span>irəliləyiş</span></div><div class="stat"><b>${S.best==null?'—':S.best+'/'+(K.quiz?.length||0)}</b><span>ən yaxşı test</span></div></div>
+ <button class="go" data-go="${next}">${S.done.length?'Davam et':'Başla'} · ${next}. ${esc(K.secs[next-1].t)} ➜</button>
+ ${K.know0?`<div class="cb know"><div class="ct">💡 BİLİRSƏNMİ?</div>${K.know0}</div>`:''}
+ ${secList(-1)}
+ <p class="foot">© Rəhman Şərifov · İnformatika</p>`;
+ scrollTo(0,0);
+}
+
+function block(b){
+ const [k,v,x]=b;
+ if(k==='p')return `<p>${v}</p>`;
+ if(k==='h')return `<h3>${v}</h3>`;
+ if(k==='cap')return `<p class="cap">${v}</p>`;
+ const cb={rem:['📌 YADDA SAXLA!'],warn:['⚠️ DİQQƏT!'],exam:['🎯 TESTDƏ BELƏ SORUŞULUR'],know:['💡 BİLİRSƏNMİ?']}[k];
+ if(cb)return `<div class="cb ${k}"><div class="ct">${cb[0]}</div>${v.startsWith('<p')?v:'<p>'+v+'</p>'}</div>`;
+ if(k==='ul')return `<ul class="ar">${v.map(i=>`<li>${i}</li>`).join('')}</ul>`;
+ if(k==='ol')return `<ol class="st">${v.map(i=>`<li>${i}</li>`).join('')}</ol>`;
+ if(k==='tbl')return `<div class="scroll"><table class="t stack"><thead><tr>${v.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${x.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ if(k==='chain')return `<div class="chain">${chainHTML(v)}</div>`;
+ if(k==='w')return `<div class="w" data-w="${v}"></div>`;
+ return '';
+}
+function chainHTML(v){return v.map((s,i)=>(i?`<em style="animation-delay:${i*.22-.1}s">➜</em>`:'')+`<span style="animation-delay:${i*.22}s">${s[0]}${s[1]?`<small>${s[1]}</small>`:''}</span>`).join('')+`<button aria-label="Yenidən göstər" data-replay>↻</button>`}
+
+function section(n){
+ cur=n;const s=K.secs[n-1];
+ $('#app').innerHTML=`<div class="fade"><div class="sh"><span class="tag">${esc(partOf(n).t.split(' ')[0])} · Bölmə ${n} / ${N}</span><h2>${esc(s.t)}</h2></div>${s.b.map(block).join('')}</div>
+ <div class="nav"><div><button class="nb" data-go="${n-1||''}" ${n===1?'disabled':''} aria-label="Əvvəlki">◀</button><button class="go ${isDone(n)?'done':''}" id="doneBtn">${isDone(n)?'✓ Oxunub':'Oxudum ✓'}${n<N?' · növbəti':''}</button><button class="nb" data-go="${n<N?n+1:''}" ${n===N?'disabled':''} aria-label="Növbəti">▶</button></div></div>`;
+ progress();
+ document.querySelectorAll('[data-w]').forEach(d=>{try{W[d.dataset.w](d)}catch(e){d.innerHTML='<div class="msg bad">Bu hissə açılmadı.</div>';console.error(e)}});
+ $('#doneBtn').onclick=()=>{markDone(n);n<N?go(n+1):home()};
+ scrollTo(0,0);
+}
+function go(n){location.hash='k-'+KID+(n?'-'+n:'')}
+window.Reader={open(id,data,prog,n){if(KID!==id){K=data;KID=id;N=K.secs.length;S={done:[],best:null};try{S=Object.assign(S,JSON.parse(localStorage.getItem('kp_'+id)||'{}'))}catch(e){}
+ if(prog){S.done=[...new Set([...(S.done||[]),...(prog.done||[])])];if(prog.best!=null&&(S.best==null||prog.best>S.best))S.best=prog.best}}
+ n>=1&&n<=N?section(n):home()},state:()=>S,close(){cur=0;KID=null}};
+
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g&&g.dataset.go!==''){go(+g.dataset.go);return}
+ const r=e.target.closest('[data-replay]');if(r){const c=r.parentElement;c.innerHTML=c.innerHTML;}
+});
+// sürüşdürmə ilə keçid
+{let sx=0,sy=0,ok=false;
+ addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;ok=cur>0&&!e.target.closest('.w,.scroll,input,select')},{passive:true});
+ addEventListener('touchend',e=>{if(!ok)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>90&&Math.abs(dy)<50){if(dx<0&&cur<N)go(cur+1);if(dx>0&&cur>1)go(cur-1)}},{passive:true});}
+
+// ===== kiçik köməkçilər =====
+const head=(t,tag='İNTERAKTİV')=>`<div class="wh"><i>${tag}</i>${t}</div>`;
+const seg=(items,on)=>`<div class="seg">${items.map((x,i)=>`<button data-i="${i}" class="${i===on?'on':''}">${x}</button>`).join('')}</div>`;
+function bindSeg(root,fn){root.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{root.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));fn(+b.dataset.i)})}
+const dtable=(h,rows,opt={})=>`<div class="scroll"><table class="dt">${h?`<tr>${h.map((x,i)=>`<th data-c="${i}" class="${opt.pick?'pick':''}">${x}</th>`).join('')}</tr>`:''}${rows.map((r,ri)=>`<tr data-r="${ri}">${r.map((c,ci)=>`<td data-c="${ci}">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+
+// ===== ŞƏRT HESABLAYICI (and / or / not, şablon * ?) =====
+function tokenize(s){
+ const re=/\s*(?:("[^"]*"|“[^”]*”|'[^']*')|(\d+(?:[.,]\d+)?)|(<>|>=|<=|=|>|<)|([()])|([\p{L}_][\p{L}\p{N}_]*))/uy;
+ const out=[];re.lastIndex=0;let m;
+ while(re.lastIndex<s.length){if(!s.slice(re.lastIndex).trim())break;m=re.exec(s);if(!m)throw new Error('Tanınmayan simvol: '+s.slice(re.lastIndex).trim()[0]);
+  if(m[1])out.push({t:'str',v:m[1].slice(1,-1)});else if(m[2])out.push({t:'num',v:+m[2].replace(',','.')});else if(m[3])out.push({t:'op',v:m[3]});else if(m[4])out.push({t:m[4]});else{const w=low(m[5]);out.push(['and','or','not'].includes(w)?{t:w}:{t:'id',v:m[5]})}}
+ return out}
+function parse(src){
+ const tk=tokenize(src);let i=0;const atoms=[];
+ const pk=()=>tk[i],nx=()=>tk[i++];
+ function E(){let a=A();while(pk()?.t==='or'){nx();a={t:'or',a,b:A()}}return a}
+ function A(){let a=U();while(pk()?.t==='and'){nx();a={t:'and',a,b:U()}}return a}
+ function U(){if(pk()?.t==='not'){nx();return{t:'not',a:U()}}return P()}
+ function P(){const t=nx();if(!t)throw new Error('Sorğu yarımçıq qaldı');
+  if(t.t==='('){const e=E();if(nx()?.t!==')')throw new Error('Mötərizə bağlanmayıb');return e}
+  if(t.t!=='id')throw new Error('Sahənin adı gözlənilirdi');
+  const op=nx();if(op?.t!=='op')throw new Error(`“${t.v}” sahəsindən sonra müqayisə işarəsi (=, >, <…) olmalıdır`);
+  const v=nx();if(!v||!['str','num','id'].includes(v.t))throw new Error('Müqayisə üçün qiymət yazılmayıb');
+  const a={t:'cmp',f:t.v,op:op.v,v,src:`${t.v}${op.v}${v.t==='str'?'"'+v.v+'"':v.v}`};atoms.push(a);return a}
+ const ast=E();if(i<tk.length)throw new Error('Artıq simvol var: sorğunu yoxlayın');
+ return{ast,atoms}}
+function fieldVal(row,f){const k=Object.keys(row).find(x=>low(x)===low(f));if(k===undefined)throw new Error(`“${f}” adlı sahə yoxdur`);return row[k]}
+function patRe(p){return new RegExp('^'+[...low(p)].map(c=>c==='*'?'.*':c==='?'?'.':c.replace(/[.+^${}()|[\]\\]/g,'\\$&')).join('')+'$','u')}
+function cmp(row,a){
+ const l=fieldVal(row,a.f);let r=a.v.v;
+ if(a.v.t==='id'){try{r=fieldVal(row,a.v.v)}catch(e){r=a.v.v}}
+ if(typeof r==='string'&&/[*?]/.test(r)&&(a.op==='='||a.op==='<>')){const m=patRe(r).test(low(l));return a.op==='='?m:!m}
+ let x=l,y=r;
+ if(!isNaN(+x)&&!isNaN(+y)&&x!==''&&y!==''){x=+x;y=+y}else{x=low(x);y=low(y)}
+ const c=typeof x==='number'?x-y:azCmp(x,y);
+ return{'=':c===0,'<>':c!==0,'>':c>0,'<':c<0,'>=':c>=0,'<=':c<=0}[a.op]}
+function ev(row,n){if(n.t==='cmp')return cmp(row,n);if(n.t==='not')return!ev(row,n.a);if(n.t==='and')return ev(row,n.a)&&ev(row,n.b);return ev(row,n.a)||ev(row,n.b)}
+const DY=b=>b?'<span class="D">D</span>':'<span class="Y">Y</span>';
+
+// ===== VİDJETLƏR =====
+const W={};
+
+W.dbIntro=el=>{
+ const H=['Ad','Soyad','FİN'],R=[['Aysel','Məmmədova','5XK2LP9'],['Kənan','Əliyev','7MN4QR1'],['Leyla','Quliyeva','2AB8CD3']];
+ const cells=[...H.map((t,c)=>({t,r:0,c,h:1})),...R.flatMap((r,ri)=>r.map((t,c)=>({t,r:ri+1,c})))];
+ el.innerHTML=head('Nizamsız informasiya ➜ verilənlər bazası','ANİMASİYA')+`<div id="dbS" style="position:relative;height:200px;border-radius:12px;background:var(--pan);overflow:hidden"></div><div class="row" style="margin-top:10px"><button class="btn" id="dbB">Nizamla ➜</button><span id="dbM" style="font-size:14px;color:var(--mut)">Kağızlara səpələnmiş məlumatda axtarış çətindir.</span></div>`;
+ const st=el.querySelector('#dbS');
+ st.innerHTML=cells.map((c,i)=>`<span data-i="${i}" style="position:absolute;padding:4px 8px;border-radius:7px;font-size:13px;font-weight:${c.h?700:500};background:${c.h?'var(--redb)':'var(--bg)'};color:${c.h?'#fff':'var(--ink)'};box-shadow:0 1px 3px #0002;transition:all .8s cubic-bezier(.5,0,.2,1) ${i*.04}s;white-space:nowrap">${c.t}</span>`).join('');
+ let ord=false;const sp=[...st.children];
+ const mess=()=>sp.forEach(s=>{s.style.left=(5+Math.random()*62)+'%';s.style.top=(6+Math.random()*72)+'%';s.style.transform=`rotate(${(Math.random()*40-20)|0}deg)`});
+ const order=()=>sp.forEach((s,i)=>{const c=cells[i];s.style.left=(6+c.c*31)+'%';s.style.top=(12+c.r*44)+'px';s.style.transform='none'});
+ mess();
+ el.querySelector('#dbB').onclick=e=>{ord=!ord;ord?order():mess();e.target.textContent=ord?'↺ Qarışdır':'Nizamla ➜';el.querySelector('#dbM').textContent=ord?'İndi hər abituriyent bir sətirdə, hər xarakteristika bir sütunda — axtarış asandır.':'Kağızlara səpələnmiş məlumatda axtarış çətindir.'};
+};
+
+W.models=el=>{
+ const M=[{n:'İyerarxik',N:{A:[180,30],B1:[80,105],B2:[180,105],B3:[280,105],C1:[30,185],C2:[80,185],C3:[130,185],C4:[230,185],C5:[280,185],C6:[330,185]},E:[['A','B1'],['A','B2'],['A','B3'],['B1','C1'],['B1','C2'],['B1','C3'],['B3','C4'],['B3','C5'],['B3','C6']]},
+ {n:'Şəbəkə',N:{A1:[125,30],A2:[235,30],B1:[60,105],B2:[180,105],B3:[300,105],C1:[25,185],C2:[95,185],C3:[165,185],C4:[245,185],C5:[330,185]},E:[['A1','B1'],['A1','B2'],['A1','B3'],['A2','B2'],['A2','B3'],['B1','C1'],['B1','C2'],['B1','C3'],['B2','C3'],['B2','C4'],['B2','C5'],['B3','C4'],['B3','C5']]}];
+ el.innerHTML=head('İyerarxik və şəbəkə modeli')+seg(M.map(m=>m.n),0)+`<svg viewBox="0 0 360 215" style="width:100%;display:block"></svg><div class="msg">Bir bəndə (dairəyə) toxunun — onun kökə gedən yolları işıqlanacaq.</div>`;
+ const svg=el.querySelector('svg'),msg=el.querySelector('.msg');let m=M[0];
+ const col=k=>k[0]==='A'?'#c3262d':k[0]==='B'?'#2d55c8':'#178a3e';
+ const parents=k=>m.E.filter(e=>e[1]===k).map(e=>e[0]);
+ const paths=k=>{const p=parents(k);return p.length?p.flatMap(x=>paths(x).map(q=>[...q,k])):[[k]]};
+ function draw(){
+  svg.innerHTML=(m.n==='İyerarxik'?['I','II','III'].map((l,i)=>`<text x="2" y="${34+i*77}" font-size="10" fill="var(--mut)">${l}</text>`).join(''):'')+m.E.map((e,i)=>{const a=m.N[e[0]],b=m.N[e[1]];return `<line data-e="${e[0]}-${e[1]}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--mut)" stroke-width="2.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="transition:stroke .3s"><animate attributeName="stroke-dashoffset" from="1" to="0" dur=".5s" begin="${i*.07}s" fill="freeze"/></line>`}).join('')+
+  Object.entries(m.N).map(([k,[x,y]])=>`<g data-n="${k}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="19" fill="var(--bg)" stroke="${col(k)}" stroke-width="3"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="700" fill="${col(k)}">${k}</text></g>`).join('');
+  svg.querySelectorAll('[data-n]').forEach(g=>g.onclick=()=>pick(g.dataset.n));
+ }
+ function pick(k){
+  const ps=paths(k);svg.querySelectorAll('line').forEach(l=>{l.setAttribute('stroke','var(--line)');l.setAttribute('stroke-width','2')});
+  ps.forEach(p=>p.forEach((x,i)=>{if(i){const l=svg.querySelector(`[data-e="${p[i-1]}-${x}"]`);l.setAttribute('stroke','#e0a100');l.setAttribute('stroke-width','5')}}));
+  svg.querySelectorAll('circle').forEach(c=>c.setAttribute('stroke-width',c.parentNode.dataset.n===k?6:3));
+  const par=parents(k);
+  msg.innerHTML=!par.length?`<b>${k}</b> — ${m.n==='İyerarxik'?'kök təpəsidir (yalnız bir olur).':'ən yuxarı səviyyədəki element.'}`:
+   `<b>${k}</b>: ${par.length} “valideyn” (${par.join(', ')}) · yuxarıya <b>${ps.length}</b> yol. ${ps.length===1?'Hər elementə kökdən yalnız bir yol — <b>iyerarxik</b> quruluş.':'Bir neçə yol var — bu <b>şəbəkə</b> modelidir.'}`;
+ }
+ bindSeg(el,i=>{m=M[i];draw();msg.textContent='Bir bəndə (dairəyə) toxunun — onun kökə gedən yolları işıqlanacaq.'});draw();
+};
+
+W.anatomy=el=>{
+ const H=['🔑 ID','Ad','Soyad','İxtisasKodu','Bal'],R=[[1,'Səid','Müslümzadə',1,612],[2,'Əli','İbiyev',1,587],[3,'Qüdrət','Aslanov',3,645],[4,'Nigar','Həsənova',2,598]];
+ el.innerHTML=head('Cədvəlin quruluşu')+seg(['Sahə = sütun','Yazı = sətir','Başlıca açar','Xana'],0)+dtable(H,R)+`<div class="msg"></div>`;
+ let mode=0;const msg=el.querySelector('.msg');
+ function show(r,c){
+  el.querySelectorAll('td,th').forEach(x=>x.classList.remove('hl'));el.querySelectorAll('tr').forEach(x=>x.classList.remove('hr'));
+  if(mode===0){el.querySelectorAll(`[data-c="${c}"]`).forEach(x=>x.classList.add('hl'));msg.innerHTML=`<b>Sahə (field)</b> “${H[c].replace('🔑 ','')}” — obyektin bir xarakteristikası. Cədvəldə <b>${H.length} sahə</b> var.`}
+  if(mode===1){el.querySelector(`tr[data-r="${r}"]`).classList.add('hr');msg.innerHTML=`<b>Yazı (record)</b> №${r+1} — bir abituriyent (${R[r][1]} ${R[r][2]}) haqqında bütün verilənlər. Başlıq sətri yazı deyil: cədvəldə <b>${R.length} yazı</b> var.`}
+  if(mode===2){el.querySelectorAll('[data-c="0"]').forEach(x=>x.classList.add('hl'));msg.innerHTML='<b>Başlıca açar</b> — ID. Qiymətləri təkrarlanmır: 1, 2, 3, 4. Hər yazını birmənalı tanıdır.'}
+  if(mode===3){const td=el.querySelector(`tr[data-r="${r}"] td[data-c="${c}"]`);td.classList.add('hl');el.querySelector(`tr[data-r="${r}"]`).classList.add('hr');el.querySelectorAll(`td[data-c="${c}"]`).forEach(x=>x.classList.add('hl'));msg.innerHTML=`Sahə ilə yazının kəsişməsi — <b>bir verilən elementi</b> (xana): <b>${R[r][c]}</b>`}
+ }
+ el.querySelectorAll('td').forEach(td=>td.onclick=()=>show(+td.parentNode.dataset.r,+td.dataset.c));
+ bindSeg(el,i=>{mode=i;show(2,2)});show(0,2);
+};
+
+W.count=el=>{
+ const pool={ID:i=>i+1,Ad:()=>shuffle(['Aysel','Kənan','Leyla','Orxan','Nərgiz','Tural','Səbinə','Murad'])[0],Soyad:()=>shuffle(['Əliyev','Quliyeva','Həsənov','Rzayeva','Babayev'])[0],Sinif:()=>shuffle(['9A','10B','11A','10A','11B'])[0],Bal:()=>300+(Math.random()*400|0),Yaş:()=>15+(Math.random()*3|0),Şəhər:()=>shuffle(['Bakı','Sumqayıt','Gəncə','Şəki'])[0]};
+ let c,r,g={s:0,y:0};
+ function gen(){c=3+(Math.random()*4|0);r=2+(Math.random()*5|0);const fs=['ID',...shuffle(Object.keys(pool).slice(1))].slice(0,c);g={s:0,y:0};
+  el.innerHTML=head('Neçə sahə, neçə yazı?','MƏŞQ')+dtable(fs,[...Array(r)].map((_,i)=>fs.map(f=>pool[f](i))))+
+  `<div class="row" style="margin-top:12px;gap:14px">${['s','y'].map(k=>`<div class="row"><b style="width:52px">${k==='s'?'Sahə':'Yazı'}:</b><button class="btn g" data-k="${k}" data-d="-1">−</button><b data-v="${k}" style="min-width:24px;text-align:center;font-size:20px">0</b><button class="btn g" data-k="${k}" data-d="1">+</button></div>`).join('')}</div>
+  <div class="row" style="margin-top:10px"><button class="btn" id="cC">Yoxla</button><button class="btn g" id="cN">Yeni cədvəl</button></div><div class="msg" hidden></div>`;
+  el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;g[k]=Math.max(0,g[k]+ +b.dataset.d);el.querySelector(`[data-v="${k}"]`).textContent=g[k]});
+  el.querySelector('#cN').onclick=gen;
+  el.querySelector('#cC').onclick=()=>{const m=el.querySelector('.msg');m.hidden=false;const ok=g.s===c&&g.y===r;m.className='msg '+(ok?'ok':'bad');m.textContent=ok?`Düzdür! ${c} sahə, ${r} yazı.`:`Yenidən sayın. İpucu: sahə = sütun; başlıq sətri yazı sayılmır.${g.y===r+1?' (Başlıq sətrini də saymısınız!)':''}`};
+ }
+ gen();
+};
+
+W.pkey=el=>{
+ const T=[{n:'Şagirdlər',h:['Ad','Soyad','Sinif','FİN','Bal'],r:[['Aysel','Əliyeva','10A','5XK2LP9','612'],['Kənan','Əliyev','10A','7MN4QR1','587'],['Aysel','Quliyeva','11B','2AB8CD3','645'],['Murad','Həsənov','10B','9TT3ZE5','587']]},
+ {n:'Kitablar',h:['Kitab_adı','Müəllif','Ştrix_kod','Qiymət','Nəşr_ili'],r:[['Hekayələr','C. Məmmədquluzadə','4760001','5','2019'],['Sərgüzəşt','M.F. Axundzadə','4760002','7','2019'],['Hekayələr','Ə. Haqverdiyev','4760003','5','2021'],['Dədə Qorqud','—','4760004','9','2016']]}];
+ let k=0;
+ function show(){const t=T[k];el.innerHTML=head(`“${t.n}” cədvəlində açar sahəni tapın`,'MƏŞQ')+`<p style="margin:0 0 8px;font-size:15px">Sütun başlığına toxunun:</p>`+dtable(t.h,t.r,{pick:1})+`<div class="msg">Heç bir qiyməti təkrarlanmayan sahə açar ola bilər.</div>`;
+  el.querySelectorAll('th').forEach(th=>th.onclick=()=>{const c=+th.dataset.c,vals=t.r.map(r=>r[c]),dup=vals.filter((v,i)=>vals.indexOf(v)!==i);
+   el.querySelectorAll('td').forEach(td=>td.classList.remove('dup','uq'));
+   el.querySelectorAll(`td[data-c="${c}"]`).forEach(td=>td.classList.add(dup.includes(td.textContent)?'dup':'uq'));
+   const m=el.querySelector('.msg');
+   if(dup.length){m.className='msg bad';m.innerHTML=`“${t.h[c]}” açar ola bilməz: <b>${[...new Set(dup)].join(', ')}</b> təkrarlanır.`}
+   else{m.className='msg ok';m.innerHTML=`Düzdür! “${t.h[c]}” sahəsində təkrar yoxdur — başlıca açar ola bilər. 🔑 `+(k<T.length-1?'<button class="btn" style="margin-left:6px">Növbəti cədvəl ➜</button>':'');const b=m.querySelector('button');if(b)b.onclick=()=>{k++;show()}}
+  })}
+ show();
+};
+
+const RELS=[
+ {n:'Birin birə · 1 : 1',L:'Ölkələr',R:'Paytaxtlar',l:['Azərbaycan','Gürcüstan','Türkiyə'],r:['Bakı','Tbilisi','Ankara'],e:[[0,0],[1,1],[2,2]],t:'Hər ölkənin <b>yalnız bir</b> paytaxtı, hər paytaxtın bir ölkəsi var.'},
+ {n:'Birin çoxa · 1 : Ç',L:'İxtisaslar',R:'Abituriyentlər',l:['Komp. elmləri','Riyaziyyat'],r:['Aysel','Kənan','Leyla','Orxan'],e:[[0,0],[0,1],[1,2],[1,3]],t:'Bir ixtisası <b>bir neçə</b> abituriyent seçir, hər abituriyent isə bir ixtisas.'},
+ {n:'Çoxun birə · Ç : 1',L:'Abituriyentlər',R:'Ali məktəblər',l:['Aysel','Kənan','Leyla','Orxan'],r:['BDU','ADA'],e:[[0,0],[1,0],[2,1],[3,0]],t:'<b>Bir neçə</b> abituriyentə bir ali məktəb uyğundur.'},
+ {n:'Çoxun çoxa · Ç : Ç',L:'Müəllimlər',R:'Şagirdlər',l:['Rəhman m.','Nigar m.','Elçin m.'],r:['Aysel','Kənan','Leyla'],e:[[0,0],[0,1],[0,2],[1,0],[1,2],[2,1],[2,2]],t:'Bir müəllim çox şagirdə dərs deyir, bir şagird də çox müəllimdən dərs alır.'}];
+W.rel=el=>{
+ el.innerHTML=head('4 əlaqə tipi')+seg(RELS.map(r=>r.n.split(' · ')[1]),1)+`<svg viewBox="0 0 360 230" style="width:100%;display:block"></svg><div class="msg"></div>`;
+ const svg=el.querySelector('svg');
+ function show(i){const d=RELS[i];const Y=(n,k)=>50+k*(170/n)+(170/n-34)/2;
+  const box=(x,list,side)=>list.map((t,k)=>`<g><rect x="${x}" y="${Y(list.length,k)}" width="118" height="34" rx="9" fill="${side?'var(--tealt)':'var(--redt)'}" stroke="${side?'var(--teal)':'var(--red)'}"/><text x="${x+59}" y="${Y(list.length,k)+22}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${t}</text></g>`).join('');
+  svg.innerHTML=`<text x="70" y="28" text-anchor="middle" font-weight="800" font-size="14" fill="var(--red)">${d.L}</text><text x="290" y="28" text-anchor="middle" font-weight="800" font-size="14" fill="var(--teal)">${d.R}</text>`+
+  d.e.map(([a,b],k)=>`<path d="M129 ${Y(d.l.length,a)+17} C180 ${Y(d.l.length,a)+17},180 ${Y(d.r.length,b)+17},231 ${Y(d.r.length,b)+17}" fill="none" stroke="#e0a100" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" from="1" to="0" dur=".45s" begin="${k*.18}s" fill="freeze"/></path>`).join('')+box(11,d.l,0)+box(231,d.r,1);
+  el.querySelector('.msg').innerHTML=`<b>${d.n}</b> — ${d.t}`}
+ bindSeg(el,show);show(1);
+};
+
+W.abtSchema=el=>{
+ el.innerHTML=head('“Abituriyent” bazasının sxemi','ANİMASİYA')+`<svg viewBox="0 0 360 250" style="width:100%;display:block"><style>.fl{stroke-dasharray:6 6;animation:fw 1s linear infinite}@keyframes fw{to{stroke-dashoffset:-12}}</style>
+ <path class="fl" d="M118 52 H150 V190 H128" fill="none" stroke="#c3262d" stroke-width="2.5"/><path class="fl" d="M242 52 H215 V200 H236" fill="none" stroke="#c3262d" stroke-width="2.5"/>
+ ${[[4,8,'İxtisaslar','#2d55c8',['🔑 İxtisasKodu','İxtisasın şifri','İxtisasın adı']],[244,8,'Ali məktəblər','#c4570c',['🔑 AliməktəbKodu','Ali məktəbin adı']],[120,120,'Abituriyent','#0b7a68',['🔑 AbituriyentKodu','Ad, Soyad','İxtisasKodu','AliməktəbKodu']]].map(([x,y,n,c,f])=>`<g><rect x="${x}" y="${y}" width="114" height="${26+f.length*21}" rx="8" fill="var(--bg)" stroke="${c}" stroke-width="2"/><rect x="${x}" y="${y}" width="114" height="24" rx="8" fill="${c}"/><text x="${x+57}" y="${y+17}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${n}</text>${f.map((t,i)=>`<text x="${x+8}" y="${y+42+i*21}" font-size="11" fill="var(--ink)" font-weight="${i?500:700}">${t}</text>`).join('')}</g>`).join('')}
+ <text x="124" y="46" font-size="14" font-weight="800" fill="#c3262d">1</text><text x="104" y="186" font-size="16" font-weight="800" fill="#c3262d">∞</text><text x="226" y="46" font-size="14" font-weight="800" fill="#c3262d">1</text><text x="238" y="196" font-size="16" font-weight="800" fill="#c3262d">∞</text>
+ <text x="4" y="232" font-size="11" fill="var(--mut)">“1” tərəfi — aparıcı cədvəl</text><text x="356" y="232" text-anchor="end" font-size="11" fill="var(--mut)">“∞ / çox” tərəfi — asılı cədvəl</text></svg>`;
+};
+
+W.relGame=el=>{
+ const Q=shuffle([['Ölkələr','Paytaxtlar',0],['Şairlər','Şeirlər',1],['Müəllimlər','Tələbələr',3],['Rayonlar','Kəndlər',1],['Nazirliklər','Şöbələr',1],['Abituriyentlər','Ali məktəb',2],['Vətəndaşlar','Şəxsiyyət vəsiqələri',0],['Aktyorlar','Filmlər',3]]);
+ const O=['1 : 1','1 : Ç','Ç : 1','Ç : Ç','1 : 2'];let i=0,sc=0;
+ function show(){if(i>=Q.length){el.innerHTML=head('Əlaqənin tipini tap','OYUN')+`<div class="msg ok">Nəticə: ${sc} / ${Q.length}</div><button class="btn" style="margin-top:10px">Yenidən</button>`;el.querySelector('.btn').onclick=()=>{i=0;sc=0;show()};return}
+  const q=Q[i];el.innerHTML=head(`Əlaqənin tipini tap · ${i+1}/${Q.length}`,'OYUN')+`<p class="q">${q[0]} — ${q[1]}</p><div class="opt">${O.map((o,k)=>`<button data-k="${k}">${o}</button>`).join('')}</div><div class="msg" hidden></div>`;
+  el.querySelectorAll('.opt button').forEach(b=>b.onclick=()=>{if(el.querySelector('.opt .ok'))return;const k=+b.dataset.k,ok=k===q[2];if(ok)sc++;b.classList.add(ok?'ok':'bad');el.querySelector(`[data-k="${q[2]}"]`).classList.add('ok');const m=el.querySelector('.msg');m.hidden=false;m.className='msg '+(ok?'ok':'bad');m.innerHTML=(ok?'Düzdür!':k===4?'“Birin ikiyə” adlı əlaqə tipi yoxdur!':'Səhv.')+` <button class="btn" style="margin-left:6px">Növbəti ➜</button>`;m.querySelector('button').onclick=()=>{i++;show()}})}
+ show();
+};
+
+W.vbis=el=>{
+ const I=shuffle([['Access',1],['MySQL',1],['PostgreSQL',1],['Oracle',1],['Yukon',1],['Open Office Database',1],['Excel',0,'cədvəl prosessoru'],['CorelDraw',0,'qrafik redaktor'],['Pascal',0,'proqramlaşdırma dili'],['Word',0,'mətn redaktoru'],['PowerPoint',0,'təqdimat proqramı']]);
+ el.innerHTML=head('Hansılar VBİS-dir? Toxunun','OYUN')+`<div class="chips">${I.map((x,i)=>`<button class="chip" data-i="${i}">${x[0]}</button>`).join('')}</div><div class="msg">Tapılan VBİS: 0 / 6</div>`;
+ let f=0;el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const x=I[+b.dataset.i];if(b.dataset.done)return;b.dataset.done=1;
+  b.style.background=x[1]?'var(--okb)':'var(--badt)';b.style.color=x[1]?'#fff':'var(--bad)';b.style.borderColor='transparent';
+  if(x[1])f++;else b.innerHTML=`${x[0]} ✘ <small>— ${x[2]}</small>`;
+  const m=el.querySelector('.msg');m.className='msg'+(f===6?' ok':'');m.textContent=f===6?'Əla! 6 VBİS-in hamısını tapdınız.':`Tapılan VBİS: ${f} / 6`});
+};
+
+function flipCards(el,title,cards){
+ el.innerHTML=head(title,'KARTLAR')+`<p style="margin:0 0 8px;font-size:14px;color:var(--mut)">Karta toxunun — çevrilsin.</p><div class="cards">${cards.map(c=>`<button class="fc"><span class="in"><span class="f"><b>${c[0]}</b><span>${c[1]}</span></span><span class="bk">${c[2]}${c[3]?`<em>${c[3]}</em>`:''}</span></span></button>`).join('')}</div>`;
+ el.querySelectorAll('.fc').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+}
+W.objects=el=>flipCards(el,'Access-in 4 əsas obyekti',[['Table','Cədvəl','Verilənləri yazılar və sahələr şəklində saxlayır — bazanın əsası.'],['Query','Sorğu','Bir və ya bir neçə cədvəldən lazımi verilənləri seçir, hesablayır.'],['Form','Forma','Verilənləri daxil etmək, baxmaq, redaktə etmək üçün elektron blank.'],['Report','Hesabat','Verilənləri çap formasında təqdim edir.']]);
+const TYPES=[['Text','Mətn','Mətn tipli verilənlər; 1–255 simvol.','Ad, Ünvan, Telefon'],['Number','Ədəd','Tam və həqiqi ədədlər.','Bal, Yaş, Say'],['Date/Time','Tarix/Vaxt','Tarix və vaxtın daxil edilməsi.','03.01.2022'],['AutoNumber','Sayğac','Avtomatik artan tam ədəd; adətən açar sahə üçün.','ID: 1, 2, 3 …'],['Currency','Pul','Pulun məbləği və pul vahidi.','750,00 ₼'],['MEMO','Yaddaş','Böyük mətn; sahədə onun yerinin göstəricisi qalır.','Tərcümeyi-hal'],['Yes/No','Məntiqi','Yalnız iki qiymət: 1/0, Bəli/Xeyr.','Ödənilib?'],['Hyperlink','Hiperistinad','Hiperistinadların saxlanması.','www.dim.gov.az'],['Attachment','Qoşma','Bir xanada bir və ya bir neçə fayl; xanada 📎 və sayı görünür.','Şəkil, sənəd']];
+W.types=el=>flipCards(el,'Access-də 9 verilənlər tipi',TYPES);
+W.typeQuiz=el=>{
+ const Q=shuffle([['Telefon nömrəsi (+994 …)',0],['Abituriyentin balı',1],['Doğum tarixi',2],['Hər yeni yazıda avtomatik 1, 2, 3 … olan ID',3],['Təqaüdün məbləği (₼)',4],['Uzun tərcümeyi-hal mətni',5],['Ödəniş edilib? (Bəli/Xeyr)',6],['Məktəbin saytının ünvanı',7],['Şagirdin şəkli və ərizəsi',8]]);let i=0,sc=0;
+ function show(){if(i>=Q.length){el.innerHTML=head('Bu sahə hansı tipdə olmalıdır?','OYUN')+`<div class="msg ok">Nəticə: ${sc} / ${Q.length}</div><button class="btn" style="margin-top:10px">Yenidən</button>`;el.querySelector('.btn').onclick=()=>{i=0;sc=0;show()};return}
+  const q=Q[i],opts=shuffle([q[1],...shuffle([...Array(9).keys()].filter(x=>x!==q[1])).slice(0,3)]);
+  el.innerHTML=head(`Bu sahə hansı tipdə olmalıdır? · ${i+1}/${Q.length}`,'OYUN')+`<p class="q">${q[0]}</p><div class="opt">${opts.map(k=>`<button data-k="${k}">${TYPES[k][0]}</button>`).join('')}</div><div class="msg" hidden></div>`;
+  el.querySelectorAll('.opt button').forEach(b=>b.onclick=()=>{if(el.querySelector('.opt .ok'))return;const ok=+b.dataset.k===q[1];if(ok)sc++;b.classList.add(ok?'ok':'bad');el.querySelector(`[data-k="${q[1]}"]`).classList.add('ok');const m=el.querySelector('.msg');m.hidden=false;m.className='msg '+(ok?'ok':'bad');m.innerHTML=`${ok?'Düzdür!':'Səhv.'} ${TYPES[q[1]][0]} — ${TYPES[q[1]][2]} <button class="btn" style="margin-left:6px">Növbəti ➜</button>`;m.querySelector('button').onclick=()=>{i++;show()}})}
+ show();
+};
+
+W.views=el=>{
+ const F=[['ID','AutoNumber','Long Integer · Indexed: Yes (No Duplicates)'],['Ad','Text','Field Size: 255'],['Soyad','Text','Field Size: 255'],['Doğum_tarixi','Date/Time','Format: Short Date'],['Bal','Number','Field Size: Long Integer']];
+ const R=[[1,'Aysel','Məmmədova','12.03.2009',612],[2,'Kənan','Əliyev','05.11.2008',587]];
+ let v=0,sel=0;
+ el.innerHTML=head('Datasheet View ⇄ Design View')+`<div class="acc"><div class="tb"><button class="vbtn pulse" id="vB">View ▾</button><span id="vN"></span>Table1</div><div class="stage" id="vS"></div></div>`;
+ function draw(){const s=el.querySelector('#vS');el.querySelector('#vN').textContent=v?'Design View · ':'Datasheet View · ';
+  s.innerHTML=v?`<div>${dtable(['','Field Name','Data Type'],F.map((f,i)=>[i?'':'<span class="key">🔑</span>',f[0],f[1]]))}<div class="msg" style="font-size:14px"><b>Field Properties · ${F[sel][0]}:</b> ${F[sel][2]}</div><p style="font-size:13px;color:var(--mut);margin:6px 0 0">Sətrə toxunun — sahənin xassələri görünsün.</p></div>`
+  :`<div>${dtable(F.map(f=>f[0]),[...R,['(New)','','','','']])}<p style="font-size:13px;color:var(--mut);margin:8px 0 0">Burada <b>verilənlər</b> daxil edilir. Strukturu dəyişmək üçün <b>View</b> ➜ Design View.</p></div>`;
+  if(v)s.querySelectorAll('tr[data-r]').forEach(tr=>{tr.style.cursor='pointer';if(+tr.dataset.r===sel)tr.classList.add('hr');tr.onclick=()=>{sel=+tr.dataset.r;draw()}});
+ }
+ el.querySelector('#vB').onclick=e=>{v^=1;e.target.classList.remove('pulse');draw()};draw();
+};
+
+W.relBuild=el=>{
+ el.innerHTML=head('Əlaqənin qurulması və tamlıq','SİMULYATOR')+`<svg viewBox="0 0 360 120" style="width:100%;display:block">
+ <rect x="6" y="6" width="140" height="78" rx="8" fill="var(--bg)" stroke="#2d55c8" stroke-width="2"/><rect x="6" y="6" width="140" height="22" rx="8" fill="#2d55c8"/><text x="76" y="22" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">İxtisaslar</text><text x="14" y="48" font-size="12" font-weight="700" fill="var(--ink)">🔑 İxtisasKodu</text><text x="14" y="70" font-size="12" fill="var(--ink)">İxtisasın_adı</text>
+ <rect x="214" y="6" width="140" height="100" rx="8" fill="var(--bg)" stroke="#0b7a68" stroke-width="2"/><rect x="214" y="6" width="140" height="22" rx="8" fill="#0b7a68"/><text x="284" y="22" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Abituriyent</text><text x="222" y="48" font-size="12" font-weight="700" fill="var(--ink)">🔑 AbituriyentKodu</text><text x="222" y="70" font-size="12" fill="var(--ink)">Ad</text><text x="222" y="92" font-size="12" fill="var(--ink)">İxtisasKodu</text>
+ <path id="rl" d="M146 44 H180 V88 H214" fill="none" stroke="#c3262d" stroke-width="2.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/><circle id="rd" r="7" cx="100" cy="44" fill="#e0a100" opacity="0"/>
+ <text id="r1" x="150" y="38" font-size="13" font-weight="800" fill="#c3262d" opacity="0">1</text><text id="r2" x="196" y="84" font-size="15" font-weight="800" fill="#c3262d" opacity="0">∞</text></svg>
+ <button class="btn" id="rP">▶ Drag and Drop</button>
+ <div id="rD" hidden style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--pan)"><b style="font-size:14px">Edit Relationships</b> · <span style="font-size:13px;color:var(--mut)">İxtisaslar ➜ Abituriyent · One-To-Many</span>
+ ${[['eR','Enforce Referential Integrity'],['cU','Cascade Update Related Fields'],['cD','Cascade Delete Related Records']].map(([i,t])=>`<label style="display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px"><input type="checkbox" id="${i}" style="width:20px;height:20px">${t}</label>`).join('')}
+ <div id="rT"></div><div class="row" style="margin-top:8px"><button class="btn" id="bDel">“Riyaziyyat” yazısını sil</button><button class="btn" id="bUpd">Kodu 1 ➜ 7 dəyiş</button><button class="btn g" id="bRes">↺ Bərpa et</button></div><div class="msg" id="rM">Parametrləri seçin və düymələri sınayın.</div></div>`;
+ let I,A,bad=[];const $$=s=>el.querySelector(s);
+ const reset=()=>{I=[[1,'Kompüter elmləri'],[2,'Riyaziyyat']];A=[[1,'Aysel',1],[2,'Kənan',2],[3,'Leyla',2],[4,'Orxan',1]];bad=[];tbl()};
+ function tbl(hl=[]){$$('#rT').innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px"><div><b style="font-size:13px">İxtisaslar</b>${dtable(['🔑 Kod','Ad'],I)}</div><div><b style="font-size:13px">Abituriyent</b>${dtable(['🔑','Ad','İxtisasKodu'],A)}</div></div>`;
+  $$('#rT').querySelectorAll('div:last-child tr[data-r]').forEach(tr=>{const a=A[+tr.dataset.r];if(!I.some(x=>x[0]===a[2])){tr.querySelectorAll('td').forEach(td=>td.classList.add('dup'))}else if(hl.includes(a[0]))tr.classList.add('hr')})}
+ const sync=()=>{const e=$$('#eR').checked;['#cU','#cD'].forEach(s=>{$$(s).disabled=!e;if(!e)$$(s).checked=false})};
+ $$('#eR').onchange=sync;sync();
+ const msg=(t,c='')=>{const m=$$('#rM');m.className='msg '+c;m.innerHTML=t};
+ $$('#bDel').onclick=()=>{if(!I.some(x=>x[0]===2))return msg('Bu yazı artıq silinib. “Bərpa et” basın.');const e=$$('#eR').checked,c=$$('#cD').checked;
+  if(e&&!c)return msg('Access silməyə icazə vermir: “Abituriyent” cədvəlində bu ixtisasa bağlı yazılar var.','bad');
+  I=I.filter(x=>x[0]!==2);if(e&&c){A=A.filter(a=>a[2]!==2);tbl();msg('Cascade Delete: ixtisas silindi və ona bağlı <b>Kənan</b>, <b>Leyla</b> yazıları da avtomatik silindi.','ok')}
+  else{tbl();msg('Tamlıq yoxlanmadı: ixtisas silindi, amma Kənan və Leyla <b>mövcud olmayan</b> ixtisasa (2) bağlı qaldı — qırmızı yazılar.','bad')}};
+ $$('#bUpd').onclick=()=>{if(!I.some(x=>x[0]===1))return msg('Kod 1 artıq yoxdur. “Bərpa et” basın.');const e=$$('#eR').checked,c=$$('#cU').checked;
+  if(e&&!c)return msg('Access dəyişməyə icazə vermir: əlaqəli yazılar var. Cascade Update lazımdır.','bad');
+  I=I.map(x=>x[0]===1?[7,x[1]]:x);if(e&&c){A=A.map(a=>a[2]===1?[a[0],a[1],7]:a);tbl([1,4]);msg('Cascade Update: açar 7 oldu və Aysel, Orxan yazılarında da İxtisasKodu avtomatik <b>7</b> oldu.','ok')}
+  else{tbl();msg('Tamlıq yoxlanmadı: açar 7 oldu, amma Aysel və Orxan hələ də “1”-ə bağlıdır — belə ixtisas yoxdur.','bad')}};
+ $$('#bRes').onclick=()=>{reset();msg('Verilənlər bərpa olundu.')};
+ $$('#rP').onclick=()=>{const d=$$('#rd'),l=$$('#rl');d.setAttribute('opacity',1);let t0=null;
+  const step=ts=>{t0??=ts;const p=Math.min(1,(ts-t0)/900),x=100+p*170,y=44+p*44;d.setAttribute('cx',x);d.setAttribute('cy',y);
+   if(p<1)requestAnimationFrame(step);else{d.setAttribute('opacity',0);l.style.transition='stroke-dashoffset .6s';l.setAttribute('stroke-dashoffset',0);$$('#r1').setAttribute('opacity',1);$$('#r2').setAttribute('opacity',1);$$('#rD').hidden=false}};
+  l.style.transition='none';l.setAttribute('stroke-dashoffset',1);requestAnimationFrame(step)};
+ reset();
+};
+
+W.records=el=>{
+ let R=[[1,'Aysel','10A'],[2,'Kənan','10B'],[3,'Leyla','11A'],[4,'Orxan','9A']],sel=new Set(),id=5;const nm=['Nərgiz','Tural','Səbinə','Murad','Elvin'];
+ el.innerHTML=head('Yazıları seçin, silin, əlavə edin','MƏŞQ')+`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px"><input type="checkbox" id="sh" style="width:20px;height:20px"><span class="kbd">Shift</span> basılı saxla (bir neçə yazı seçmək)</label><div id="rt"></div><div class="row" style="margin-top:10px"><button class="btn" id="dl">Delete Record</button><button class="btn g" id="nw">New Record</button></div><div class="msg">Sətrin solundakı ▸ yazı seçicisinə toxunun.</div>`;
+ const m=el.querySelector('.msg');
+ function draw(){el.querySelector('#rt').innerHTML=`<div class="scroll"><table class="dt"><tr><th></th><th>ID</th><th>Ad</th><th>Sinif</th></tr>${R.map(r=>`<tr data-id="${r[0]}" class="${sel.has(r[0])?'hr':''}"><td style="cursor:pointer;width:34px;text-align:center;background:var(--pan2)">${sel.has(r[0])?'▶':'▸'}</td><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}<tr><td style="background:var(--pan2)">*</td><td style="color:var(--mut)">(New)</td><td></td><td></td></tr></table></div>`;
+  el.querySelectorAll('tr[data-id] td:first-child').forEach(td=>td.onclick=()=>{const i=+td.parentNode.dataset.id;if(!el.querySelector('#sh').checked)sel=new Set(sel.has(i)&&sel.size===1?[]:[i]);else sel.has(i)?sel.delete(i):sel.add(i);m.className='msg';m.textContent=`Seçilmiş yazı: ${sel.size}`;draw()})}
+ el.querySelector('#dl').onclick=()=>{if(!sel.size){m.className='msg bad';m.textContent='Əvvəlcə yazını seçin.';return}const k=sel.size;R=R.filter(r=>!sel.has(r[0]));sel.clear();draw();m.className='msg ok';m.textContent=`${k} yazı silindi.`};
+ el.querySelector('#nw').onclick=()=>{R.push([id,nm[(id-5)%nm.length],'10A']);id++;draw();m.className='msg ok';m.textContent='Yeni yazı (New) sətrinə əlavə olundu; ID (AutoNumber) avtomatik artdı.'};
+ draw();
+};
+
+W.pattern=el=>{
+ const words=['arıq','ayıq','açıq','sıq','balıq','qoruq','Nərgiz','Nazim','Lalə','Aida','Rəna','bina','kitab','İnformatika','informasiya','Sabir','Elçin','Abbas'];
+ const P=['?ıq','a?ıq','a*ıq','*ıq','???a','N*','*b*','*informa?i?a*'];
+ el.innerHTML=head('Şablon yoxlayıcı')+`<div class="row" style="flex-wrap:nowrap"><code style="white-space:nowrap">Ad =</code><input class="inp" id="pI" value="a?ıq" aria-label="Şablon" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="chips">${P.map(p=>`<button class="chip mono">${p}</button>`).join('')}</div><div id="pW"></div><div class="msg"></div>`;
+ const inp=el.querySelector('#pI');
+ function run(){let p=inp.value.trim().replace(/^["“']|["”']$/g,'');let re;try{re=patRe(p||'')}catch(e){return}
+  let n=0;el.querySelector('#pW').innerHTML=words.map(w=>{const y=p&&re.test(low(w));n+=y;return `<span class="wrd ${y?'y':''}">${w}</span>`}).join('');
+  el.querySelector('.msg').innerHTML=p?`<b>"${esc(p)}"</b> şablonuna <b>${n}</b> söz uyğun gəlir. ${/\?/.test(p)?'Hər <b>?</b> düz bir simvol tutur. ':''}${/\*/.test(p)?'<b>*</b> istənilən sayda (0 da ola bilər) simvol tutur.':''}`:'Şablon yazın.'}
+ inp.oninput=run;el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{inp.value=b.textContent;run()});run();
+};
+
+W.logic=el=>{
+ const D=[{n:'Qiymətlər',h:['№','Soyadı','Riyaziyyat','Fizika','İnformatika'],r:[[1,'İbiyev',4,5,5],[2,'Müslümzadə',5,4,5],[3,'Aslanlı',5,4,4],[4,'Babayev',5,5,4],[5,'Əliyev',4,3,5]],p:['(Fizika=5 or İnformatika=5) and Riyaziyyat=5','Fizika=5 and İnformatika=5','not (Riyaziyyat=5)','Fizika=5 or İnformatika=5 and Riyaziyyat=4','Soyadı="*ev"']},
+ {n:'Şagirdlər',h:['№','Ad','Cins','Riyaziyyat','Fizika'],r:[[1,'Anar','K',85,70],[2,'Leyla','Q',92,88],[3,'Murad','K',60,95],[4,'Nərgiz','Q',78,64],[5,'Tural','K',90,91]],p:['(Cins="K" and Riyaziyyat>80) or Fizika>90','not (Cins="Q") and Fizika>=91','Riyaziyyat>=85 and not (Fizika<80)','Ad="?????"','Cins<>"K" or Riyaziyyat<70']}];
+ let d=0;
+ el.innerHTML=head('Məntiqi sorğu simulyatoru','SİMULYATOR')+seg(D.map(x=>x.n),0)+`<div id="lT"></div><input class="inp" id="lI" aria-label="Sorğu" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:10px"><div class="chips" id="lP"></div><div class="row"><button class="btn" id="lS">▶ Addım-addım</button></div><div class="msg"></div>`;
+ const inp=el.querySelector('#lI'),msg=el.querySelector('.msg');let timer;
+ function run(stepMode){clearTimeout(timer);const ds=D[d],rows=ds.r.map(r=>Object.fromEntries(ds.h.map((h,i)=>[h,r[i]])));
+  let P;try{P=parse(inp.value);rows.forEach(r=>ev(r,P.ast))}catch(e){el.querySelector('#lT').innerHTML=dtable(ds.h,ds.r);msg.className='msg bad';msg.textContent='⚠ '+e.message;return}
+  const at=P.atoms,res=rows.map(r=>ev(r,P.ast));
+  const H=[...ds.h,...at.map(a=>`<span class="mono" style="font-weight:600">${esc(a.src)}</span>`),'Nəticə'];
+  const body=rows.map((r,i)=>[...ds.r[i],...at.map(a=>DY(cmp(r,a))),`<b>${DY(res[i])}</b>`]);
+  el.querySelector('#lT').innerHTML=dtable(H,body);
+  const tb=el.querySelector('#lT table'),nC=ds.h.length,tot=nC+at.length+1;
+  const fin=()=>{tb.querySelectorAll('tr[data-r]').forEach(tr=>{if(res[+tr.dataset.r])tr.classList.add('hr')});const ok=res.map((x,i)=>x?ds.r[i][0]:null).filter(x=>x!==null);msg.className='msg ok';msg.innerHTML=ok.length?`Cavab: <b>${ok.join(', ')}</b> nömrəli yazılar (${ok.length} yazı).`:'Heç bir yazı sorğuya cavab vermir (0 yazı).'};
+  if(!stepMode){fin();return}
+  for(let c=nC;c<tot;c++)tb.querySelectorAll(`[data-c="${c}"]`).forEach(x=>x.style.visibility='hidden');
+  msg.className='msg';msg.textContent='Hər şərt üçün hər yazıya D və ya Y qoyuruq…';
+  let c=nC;const nxt=()=>{tb.querySelectorAll(`[data-c="${c}"]`).forEach(x=>{x.style.visibility='';x.classList.add('hl')});
+   setTimeout(()=>tb.querySelectorAll(`[data-c="${c-1}"]`).forEach(x=>x.classList.remove('hl')),10);
+   if(c===tot-1){msg.textContent='Son addım: NOT ➜ AND ➜ OR ardıcıllığı ilə (mötərizələr birinci) nəticəni hesablayırıq.';timer=setTimeout(fin,1300)}
+   c++;if(c<tot)timer=setTimeout(nxt,1100)};
+  timer=setTimeout(nxt,500)}
+ function load(){const ds=D[d];inp.value=ds.p[0];el.querySelector('#lP').innerHTML=ds.p.map(p=>`<button class="chip mono" style="font-size:13px">${esc(p)}</button>`).join('');el.querySelectorAll('#lP .chip').forEach(b=>b.onclick=()=>{inp.value=b.textContent;run()});run()}
+ inp.oninput=()=>run();el.querySelector('#lS').onclick=()=>run(true);bindSeg(el,i=>{d=i;load()});load();
+ el.insertAdjacentHTML('beforeend','<p style="font-size:13px;color:var(--mut);margin:8px 0 0">Öz sorğunuzu da yaza bilərsiniz: sahə adları cədvəldəki kimi; mətn dırnaqda (“K”); and, or, not, =, &lt;&gt;, &gt;, &lt;, &gt;=, &lt;=, şablonlar * və ?.</p>');
+};
+
+W.multi=el=>{
+ const B=[[1,'Hacı Murad','Lev Tolstoy'],[2,'Ata və oğullar','İ. Turgenev'],[3,'Dirilik','Lev Tolstoy'],[4,'Ölü canlar','N. Qoqol']],O=[[11,'Aysel'],[12,'Kənan'],[13,'Leyla'],[14,'Orxan']],G=[[1,12],[2,11],[3,14],[4,13],[1,13]];
+ el.innerHTML=head('Lev Tolstoyun kitablarını hansı şagirdlər oxuyub?','ADDIM-ADDIM')+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"><div><b style="font-size:13px">Kitablar</b>${dtable(['KitabID','Ad','Müəllif'],B)}</div><div><b style="font-size:13px">Götürmə</b>${dtable(['KitabID','ŞagirdID'],G)}</div><div><b style="font-size:13px">Şagirdlər</b>${dtable(['ŞagirdID','Ad'],O)}</div></div><div class="row" style="margin-top:10px"><button class="btn" id="mN">Addım 1 ➜</button><button class="btn g" id="mR">↺</button></div><div class="msg">“Addım” düyməsinə basın.</div>`;
+ const tbs=el.querySelectorAll('table'),m=el.querySelector('.msg');let s=0;
+ const mark=(t,f)=>tbs[t].querySelectorAll('tr[data-r]').forEach(tr=>{if(f(+tr.dataset.r))tr.classList.add('hr')});
+ const ids=B.filter(b=>b[2]==='Lev Tolstoy').map(b=>b[0]),sid=G.filter(g=>ids.includes(g[0])).map(g=>g[1]);
+ el.querySelector('#mN').onclick=e=>{s++;
+  if(s===1){mark(0,r=>ids.includes(B[r][0]));m.innerHTML=`1) “Kitablar”da müəllifi Lev Tolstoy olanları tapırıq ➜ KitabID: <b>${ids.join(', ')}</b>`}
+  if(s===2){mark(1,r=>ids.includes(G[r][0]));m.innerHTML=`2) “Götürmə” cədvəlində KitabID = ${ids.join(' və ya ')} olan sətirlər ➜ ŞagirdID: <b>${[...new Set(sid)].join(', ')}</b>`}
+  if(s===3){mark(2,r=>sid.includes(O[r][0]));m.className='msg ok';m.innerHTML=`3) Bu ID-lərə görə “Şagirdlər”dən adları oxuyuruq ➜ <b>${O.filter(o=>sid.includes(o[0])).map(o=>o[1]).join(', ')}</b>`;e.target.disabled=true}
+  e.target.textContent=`Addım ${s+1} ➜`};
+ el.querySelector('#mR').onclick=()=>W.multi(el);
+};
+
+W.qbe=el=>{
+ const F=[['Ad','Oxucu'],['Soyad','Oxucu'],['Kitabın_adı','Kitablar'],['Nəşr_ili','Kitablar']];
+ const R=[['Aysel','Məmmədova','İnformatika 10',2018],['Kənan','Əliyev','Riyaziyyat 9',2015],['Leyla','Quliyeva','Python əsasları',2021],['Murad','Babayev','Fizika 11',2012],['Nigar','Hüseynova','Verilənlər bazası',2019],['Elçin','Mirzəyev','Alqoritmlər',2016],['Səbinə','Rzayeva','Kimya 10',2017]];
+ const PR=[{n:'Şəkil 5',s:['','Ascending','',''],w:[1,1,1,0],c:['','','','>2016'],o:['','','','']},{n:'Soyadı “M” ilə',s:['','','',''],w:[1,1,1,1],c:['','"M*"','',''],o:['','','','']},{n:'2015–2018 arası',s:['','','','Descending'],w:[1,1,0,1],c:['','','','>=2015 and <=2018'],o:['','','','']},{n:'or sətri',s:['','','',''],w:[1,1,1,1],c:['','','','<2014'],o:['','','','>2020']}];
+ el.innerHTML=head('Sorğu blankı (Query Design)','SİMULYATOR')+`<div class="chips">${PR.map((p,i)=>`<button class="chip" data-p="${i}">${p.n}</button>`).join('')}</div><div class="scroll"><table class="qbe"><tr><th>Field:</th>${F.map(f=>`<td><b>${f[0]}</b></td>`).join('')}</tr><tr><th>Table:</th>${F.map(f=>`<td>${f[1]}</td>`).join('')}</tr><tr><th>Sort:</th>${F.map((f,i)=>`<td><select id="qs${i}" aria-label="Sort ${f[0]}"><option value=""></option><option>Ascending</option><option>Descending</option></select></td>`).join('')}</tr><tr><th>Show:</th>${F.map((f,i)=>`<td class="c"><input type="checkbox" id="qw${i}" aria-label="Show ${f[0]}"></td>`).join('')}</tr><tr><th>Criteria:</th>${F.map((f,i)=>`<td><input type="text" id="qc${i}" aria-label="Criteria ${f[0]}" autocomplete="off" spellcheck="false"></td>`).join('')}</tr><tr><th>or:</th>${F.map((f,i)=>`<td><input type="text" id="qo${i}" aria-label="or ${f[0]}" autocomplete="off" spellcheck="false"></td>`).join('')}</tr></table></div><div class="row" style="margin:10px 0 4px"><button class="btn" id="qR">! Run</button><span style="font-size:13px;color:var(--mut)">Nəticə hər dəyişiklikdə yenilənir.</span></div><div id="qO"></div><div class="msg" hidden></div>`;
+ const g=id=>el.querySelector('#'+id);
+ function crit(field,s){s=s.trim();if(!s)return'';return '('+s.split(/\s+(and|or)\s+/i).map(p=>{if(/^(and|or)$/i.test(p))return p;let neg='';if(/^not\s+/i.test(p)){neg='not ';p=p.replace(/^not\s+/i,'')}if(/^(<>|>=|<=|=|>|<)/.test(p))return neg+field+p;if(!/^["“']/.test(p)&&isNaN(+p))p='"'+p+'"';return neg+field+'='+p}).join(' ')+')'}
+ function run(){const rows=R.map(r=>Object.fromEntries(F.map((f,i)=>[f[0],r[i]])));const m=el.querySelector('.msg');m.hidden=true;
+  const line=k=>F.map((f,i)=>crit(f[0],g(k+i).value)).filter(Boolean).join(' and ');
+  const a=line('qc'),b=line('qo'),q=[a,b].filter(Boolean).map(x=>'('+x+')').join(' or ');
+  let out=rows;try{if(q){const P=parse(q);out=rows.filter(r=>ev(r,P.ast))}}catch(e){m.hidden=false;m.className='msg bad';m.textContent='⚠ Criteria səhvdir: '+e.message;return}
+  F.forEach((f,i)=>{const s=g('qs'+i).value;if(s)out=out.slice().sort((x,y)=>{const u=x[f[0]],v=y[f[0]],c=typeof u==='number'?u-v:azCmp(u,v);return s==='Ascending'?c:-c})});
+  const vis=F.filter((f,i)=>g('qw'+i).checked).map(f=>f[0]);
+  g('qO').innerHTML=`<b style="font-size:13px">Query1 · nəticə (${out.length} yazı)</b>`+(vis.length?dtable(vis,out.map(r=>vis.map(v=>r[v]))):'<div class="msg">Show-da heç bir sahə işarələnməyib.</div>');
+  if(q){m.hidden=false;m.className='msg';m.innerHTML=`Access bunu belə oxuyur: <code>${esc(q)}</code>`}}
+ function load(p){F.forEach((f,i)=>{g('qs'+i).value=p.s[i];g('qw'+i).checked=!!p.w[i];g('qc'+i).value=p.c[i];g('qo'+i).value=p.o[i]});run()}
+ el.querySelectorAll('select,input').forEach(x=>x.addEventListener(x.type==='text'?'input':'change',run));g('qR').onclick=run;
+ el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>load(PR[+b.dataset.p]));load(PR[0]);
+};
+
+W.formNav=el=>{
+ const R=[['Aysel','Məmmədova','10A',612],['Kənan','Əliyev','10B',587],['Leyla','Quliyeva','11A',645],['Orxan','Həsənov','9A',598],['Səbinə','Rzayeva','11B',633]];let i=1;
+ el.innerHTML=head('Forma: bir yazı, naviqasiya düymələri')+`<div id="fC"></div><div class="navbar"><b style="padding:0 4px">Record:</b><button data-a="f" aria-label="Birinci yazı">|◀</button><button data-a="p" aria-label="Əvvəlki yazı">◀</button><span class="ct" id="fN"></span><button data-a="n" aria-label="Sonrakı yazı">▶</button><button data-a="l" aria-label="Sonuncu yazı">▶|</button><button data-a="w" aria-label="Yeni boş yazı">▶*</button></div><div class="msg">Düymələrə basın.</div>`;
+ const name={f:'Birinci yazı (First Record)',p:'Öndəki — əvvəlki yazı (Previous Record)',n:'Sonrakı yazı (Next Record)',l:'Sonuncu yazı (Last Record)',w:'Yeni (boş) yazı — New (blank) record'};
+ function draw(dir){const r=R[i]||['','','',''];el.querySelector('#fC').innerHTML=`<div class="rec ${dir}">${['Ad','Soyad','Sinif','Bal'].map((l,k)=>`<label>${l}</label><div class="tbx">${r[k]}</div>`).join('')}</div>`;el.querySelector('#fN').textContent=i<R.length?`${i+1} of ${R.length}`:`(New)`}
+ el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a,o=i;i=a==='f'?0:a==='p'?Math.max(0,i-1):a==='n'?Math.min(R.length,i+1):a==='l'?R.length-1:R.length;draw(i>o?'sl':i<o?'sr':'');el.querySelector('.msg').innerHTML=`<b>${b.textContent}</b> — ${name[a]}`});
+ draw('');
+};
+
+W.sort=el=>{
+ const R=[['Rəşad',6],['Əli',5],['Səbinə',8],['Kamran',3],['Lalə',7]];let col=1,cur=R.slice();
+ el.innerHTML=head('Çeşidləmə (Sort)','SİMULYATOR')+seg(['Sahə: Ad','Sahə: İş_stajı'],1)+`<div class="row" style="margin-bottom:10px"><button class="btn" data-s="a">A↓Z Ascending</button><button class="btn" data-s="d">Z↓A Descending</button><button class="btn g" data-s="r">Remove Sort</button></div><div id="sL" style="position:relative"></div><div class="msg" id="sM">Çeşidləmə növünü seçin.</div>
+ <div style="margin-top:12px"><p class="q" style="font-size:15px">Sual: iş stajına görə <b>azalma</b> sırası ilə çeşidlənsə, Əli neçənci sətirdə olar?</p><div class="opt">${[1,2,3,4,5].map(n=>`<button data-n="${n}">${n}</button>`).join('')}</div><div class="msg" id="sA" hidden></div></div>`;
+ const L=el.querySelector('#sL');
+ function draw(){const first=new Map([...L.children].map(c=>[c.dataset.k,c.getBoundingClientRect().top]));
+  L.innerHTML=`<div style="display:grid;grid-template-columns:40px 1fr 1fr;font-weight:700;font-size:13px;background:var(--pan2);border-radius:8px 8px 0 0;padding:6px 8px"><span>#</span><span>Ad</span><span>İş_stajı</span></div>`+cur.map((r,i)=>`<div data-k="${r[0]}" style="display:grid;grid-template-columns:40px 1fr 1fr;padding:8px;border-bottom:1px solid var(--line);background:${r[0]==='Əli'?'var(--ambt)':'var(--bg)'}"><span style="color:var(--mut)">${i+1}</span><span>${r[0]}</span><span><b>${r[1]}</b></span></div>`).join('');
+  [...L.children].forEach(c=>{const f=first.get(c.dataset.k);if(f==null)return;const dy=f-c.getBoundingClientRect().top;if(dy){c.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:550,easing:'cubic-bezier(.3,0,.2,1)'})}})}
+ el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const s=b.dataset.s;const k=col;cur=s==='r'?R.slice():R.slice().sort((x,y)=>{const c=k?x[k]-y[k]:azCmp(x[k],y[k]);return s==='a'?c:-c});draw();
+  el.querySelector('#sM').innerHTML=s==='r'?'Yazılar ilkin ardıcıllığa qayıtdı.':`“${k?'İş_stajı':'Ad'}” sahəsinə görə <b>${s==='a'?'artma':'azalma'}</b> sırası: ${s==='a'?(k?'kiçikdən böyüyə':'A-dan Z-yə'):(k?'böyükdən kiçiyə':'Z-dən A-ya')}. Əvvəlki çeşidləmə ləğv olundu.`});
+ bindSeg(el,i=>{col=i});
+ el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const ok=b.dataset.n==='4';el.querySelectorAll('[data-n]').forEach(x=>x.classList.remove('ok','bad'));b.classList.add(ok?'ok':'bad');const a=el.querySelector('#sA');a.hidden=false;a.className='msg '+(ok?'ok':'bad');a.innerHTML=ok?'Düzdür! 8, 7, 6, <b>5</b>, 3 — Əli 4-cü sətirdə.':'Yoxlamaq üçün yuxarıda “İş_stajı” ➜ Descending basın.'});
+ draw();
+};
+
+W.filter=el=>{
+ const R=[['Hekayələr',2014],['Python əsasları',2021],['İnformatika 10',2018],['Fizika 11',2012],['Verilənlər bazası',2019],['Alqoritmlər',2016],['Kimya 10',2017]];let on=true,v=2016;
+ el.innerHTML=head('Süzgəc (Filter)','SİMULYATOR')+`<label style="display:block;font-size:14px;font-weight:600">Nəşr_ili ➜ Number Filters ➜ Greater Than or Equal To: <b id="fV">2016</b></label><input type="range" id="fR" min="2010" max="2022" value="2016" style="width:100%;height:36px" aria-label="Nəşr ili həddi"><div class="row" style="margin-bottom:8px"><button class="btn" id="fT">Toggle Filter</button></div><div id="fL"></div><div class="msg"></div>`;
+ function draw(){el.querySelector('#fV').textContent=v;const vis=R.filter(r=>!on||r[1]>=v);
+  el.querySelector('#fL').innerHTML=dtable(['Kitabın_adı','Nəşr_ili'],vis);
+  el.querySelector('.msg').innerHTML=on?`Süzgəc aktivdir: <b>${vis.length}</b> / ${R.length} yazı göstərilir, qalanları müvəqqəti gizlədilib.`:`Süzgəc söndürülüb: bütün ${R.length} yazı görünür.`;
+  el.querySelector('#fT').classList.toggle('g',!on)}
+ el.querySelector('#fR').oninput=e=>{v=+e.target.value;on=true;draw()};el.querySelector('#fT').onclick=()=>{on=!on;draw()};draw();
+};
+
+W.report=el=>{
+ const B=[['RH','Report Header','#b9302f','hesabatın başlığı — yalnız 1-ci səhifədə, bir dəfə'],['PH','Page Header','#d9661f','səhifənin başlığı — hər səhifədə (sütun adları)'],['GH','Kitabın_adı Header','#d79a00','qrup başlığı — hər qrupun əvvəlində'],['D','Detail','#1f9a52','verilənlər — hər yazı üçün təkrarlanır'],['PF','Page Footer','#2f6fc0','səhifənin sonluğu — tarix =Now(), səhifə nömrəsi'],['RF','Report Footer','#8540a8','hesabatın sonluğu — yekunlar, sonda bir dəfə']];
+ const P=[[['RH','Kitab_hesabat'],['PH','Ad · Soyad · Tarix'],['GH','▸ Alqoritmlər'],['D','Aysel Məmmədova'],['D','Kənan Əliyev'],['GH','▸ Fizika 11'],['D','Leyla Quliyeva'],['sp'],['PF','18.12.2026 · Səh. 1']],[['PH','Ad · Soyad · Tarix'],['D','Murad Babayev'],['GH','▸ Kimya 10'],['D','Nigar Hüseynova'],['D','Elçin Mirzəyev'],['RF','Cəmi: 6 oxucu'],['sp'],['PF','18.12.2026 · Səh. 2']]];
+ el.innerHTML=head('Hesabatın bölmələri')+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"><div>${B.map(b=>`<button class="band" data-b="${b[0]}" style="background:${b[2]}">▼ ${b[1]}</button>`).join('')}</div><div class="pages">${P.map(p=>`<div class="pg">${p.map(([k,t])=>k==='sp'?'<div class="sp"></div>':`<div data-k="${k}">${t}</div>`).join('')}</div>`).join('')}</div></div><div class="msg"></div>`;
+ function pick(k){const b=B.find(x=>x[0]===k);el.querySelectorAll('.band').forEach(x=>x.classList.toggle('off',x.dataset.b!==k));el.querySelectorAll('.pg [data-k]').forEach(d=>{const on=d.dataset.k===k;d.classList.toggle('lit',on);d.style.background=on?b[2]:''});el.querySelector('.msg').innerHTML=`<b>${b[1]}</b> — ${b[3]}.`}
+ el.querySelectorAll('.band').forEach(x=>x.onclick=()=>pick(x.dataset.b));pick('PH');
+};
+
+W.quiz=el=>{
+ let i=0,A=Array(K.quiz.length).fill(null);
+ function show(){
+  if(i>=K.quiz.length){const sc=A.filter((a,k)=>a===K.quiz[k].a).length;if(S.best==null||sc>S.best){S.best=sc;save()}markDone(N);progress();
+   const p=sc/K.quiz.length,C=2*Math.PI*52;
+   el.innerHTML=head('Nəticə','TEST')+`<div class="row" style="gap:18px"><svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--pan2)" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="${p>=.7?'var(--ok)':'var(--amb)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 60 60)"><animate attributeName="stroke-dashoffset" from="${C}" to="${C*(1-p)}" dur="1s" fill="freeze"/></circle><text x="60" y="68" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">${sc}/${K.quiz.length}</text></svg><div><p class="q">${p===1?'Əla! Hamısı düzdür.':p>=.7?'Yaxşı nəticə!':'Bir az da təkrar edin.'}</p><p style="margin:0;color:var(--mut)">Ən yaxşı nəticə: ${S.best}/${K.quiz.length}</p></div></div>${A.some((a,k)=>a!==K.quiz[k].a)?`<p class="q" style="margin-top:14px">Səhv cavablar:</p><ul class="ar">${K.quiz.map((q,k)=>A[k]!==q.a?`<li>${k+1}. ${q.q} — düzgün: <b>${'ABCDE'[q.a]}) ${q.o[q.a]}</b></li>`:'').join('')}</ul>`:''}<button class="btn" id="qA">Yenidən başla</button>`;
+   el.querySelector('#qA').onclick=()=>{i=0;A=A.fill(null);show()};return}
+  const q=K.quiz[i],a=A[i];
+  el.innerHTML=head(`Sual ${i+1} / ${K.quiz.length}`,'TEST')+`<div style="height:6px;background:var(--pan2);border-radius:9px;overflow:hidden;margin-bottom:10px"><i style="display:block;height:100%;width:${i/K.quiz.length*100}%;background:var(--red)"></i></div><p class="q">${q.q}</p>${q.t?dtable(q.t[0],q.t.slice(1)):''}<div class="qz" style="border:0;padding:0;margin:0"><div class="qo">${q.o.map((o,k)=>`<button data-k="${k}" class="${a==null?'':k===q.a?'ok':k===a?'bad':''}"><b>${'ABCDE'[k]})</b>${o}</button>`).join('')}</div></div><div class="msg ${a==null?'':a===q.a?'ok':'bad'}" ${a==null?'hidden':''}>${a==null?'':(a===q.a?'Düzdür! ':'Səhv. ')+q.e}</div><div class="row" style="margin-top:12px;justify-content:space-between"><button class="btn g" id="qP" ${i?'':'disabled'}>◀ Əvvəlki</button><button class="btn" id="qN" ${a==null?'disabled':''}>${i===K.quiz.length-1?'Nəticəni gör':'Növbəti ▶'}</button></div>`;
+  el.querySelectorAll('.qo button').forEach(b=>b.onclick=()=>{if(A[i]!=null)return;A[i]=+b.dataset.k;show()});
+  el.querySelector('#qP').onclick=()=>{i--;show()};el.querySelector('#qN').onclick=()=>{i++;show()};
+ }
+ show();
+};
+
