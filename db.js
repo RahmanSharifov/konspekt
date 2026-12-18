@@ -61,9 +61,11 @@ async function firebaseImpl() {
     import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
   const app = initializeApp(FB_CONFIG);
   const auth = A.getAuth(app);
+  // yaddaş keşi brauzerdə deyil (köhnə məlumat göstərməsin, yazılar ilişib qalmasın); zəif şəbəkədə long-polling
   let db;
-  try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+  try { db = F.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }); }
   catch (e) { db = F.getFirestore(app); }
+  const within = (p, ms = 20000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(err('Serverə çatmaq olmadı. İnterneti yoxlayıb yenidən cəhd edin.')), ms))]);
   const d = (...p) => F.doc(db, ...p), c = (p) => F.collection(db, p);
   const list = async (p, ...q) => (await F.getDocs(q.length ? F.query(c(p), ...q) : c(p))).docs.map(x => ({ id: x.id, ...x.data() }));
   let sec = null; // ikinci tətbiq: müəllim çıxmadan şagird hesabı yaratmaq üçün
@@ -72,8 +74,7 @@ async function firebaseImpl() {
     const sa = A.getAuth(sec);
     const email = `${username}.${now().toString(36)}@${DOMAIN}`;
     const cr = await A.createUserWithEmailAndPassword(sa, email, pw);
-    await A.signOut(sa);
-    return { uid: cr.user.uid, email };
+    return { uid: cr.user.uid, email, user: cr.user, done: () => A.signOut(sa) };
   }
   let me = null;
   return {
@@ -104,7 +105,7 @@ async function firebaseImpl() {
     logout: () => A.signOut(auth),
     // --- qruplar
     listGroups: () => list('groups'),
-    saveGroup: (g) => F.setDoc(d('groups', g.id), { name: g.name, order: g.order ?? now() }, { merge: true }),
+    saveGroup: (g) => within(F.setDoc(d('groups', g.id), { name: g.name, order: g.order ?? now() }, { merge: true })),
     delGroup: (id) => F.deleteDoc(d('groups', id)),
     // --- şagirdlər
     listStudents: () => list('students'),
@@ -113,23 +114,31 @@ async function firebaseImpl() {
       if (!username) throw err('İstifadəçi adı boşdur.');
       if ((await F.getDoc(d('logins', username))).exists()) throw err(`“${username}” adı artıq var.`);
       let u; try { u = await newAuthUser(username, pw); } catch (e) { throw azAuthError(e); }
-      const b = F.writeBatch(db);
-      b.set(d('students', username), { uid: u.uid, email: u.email, name, group, pw, active: true, created: now() });
-      b.set(d('logins', username), { email: u.email });
-      b.set(d('uids', u.uid), { username });
-      await b.commit();
+      try {
+        const b = F.writeBatch(db);
+        b.set(d('students', username), { uid: u.uid, email: u.email, name, group, pw, active: true, created: now() });
+        b.set(d('logins', username), { email: u.email });
+        b.set(d('uids', u.uid), { username });
+        await within(b.commit());
+        // yoxlama: serverdə həqiqətən varmı
+        if (!(await within(F.getDocFromServer(d('logins', username)))).exists()) throw err('Şagird serverə yazılmadı.');
+      } catch (e) { await u.user.delete().catch(() => { }); await u.done(); throw azAuthError(e); }
+      await u.done();
       return username;
     },
-    updateStudent: (username, patch) => F.updateDoc(d('students', username), patch),
+    updateStudent: (username, patch) => within(F.updateDoc(d('students', username), patch)),
     async resetPassword(username, pw) {
       const s = (await F.getDoc(d('students', username))).data();
       let u; try { u = await newAuthUser(username, pw); } catch (e) { throw azAuthError(e); }
-      const b = F.writeBatch(db);
-      b.update(d('students', username), { uid: u.uid, email: u.email, pw });
-      b.set(d('logins', username), { email: u.email });
-      b.set(d('uids', u.uid), { username });
-      if (s?.uid) b.delete(d('uids', s.uid));
-      await b.commit();
+      try {
+        const b = F.writeBatch(db);
+        b.update(d('students', username), { uid: u.uid, email: u.email, pw });
+        b.set(d('logins', username), { email: u.email });
+        b.set(d('uids', u.uid), { username });
+        if (s?.uid) b.delete(d('uids', s.uid));
+        await within(b.commit());
+      } catch (e) { await u.user.delete().catch(() => { }); await u.done(); throw azAuthError(e); }
+      await u.done();
     },
     async deleteStudent(username) {
       const s = (await F.getDoc(d('students', username))).data();
@@ -141,14 +150,21 @@ async function firebaseImpl() {
     // --- konspektlər
     listKonspekts: () => list('konspekts'),
     myKonspekts: () => list('konspekts', F.where('published', '==', true)),
-    async getKonspekt(id) { const x = await F.getDoc(d('konspektData', id)); if (!x.exists()) throw err('Konspekt tapılmadı.'); return JSON.parse(x.data().json); },
+    async getKonspekt(id) {
+      // internet yoxdursa, telefonda saxlanmış nüsxəni aç
+      try {
+        const x = await within(F.getDoc(d('konspektData', id)), 15000); if (!x.exists()) throw err('Konspekt tapılmadı.');
+        try { localStorage.setItem('kpk_' + id, x.data().json); } catch (e) { }
+        return JSON.parse(x.data().json);
+      } catch (e) { let c = null; try { c = localStorage.getItem('kpk_' + id); } catch (_) { } if (c) return JSON.parse(c); throw azAuthError(e); }
+    },
     async saveKonspekt(meta, data) {
       const b = F.writeBatch(db);
       b.set(d('konspekts', meta.id), meta, { merge: true });
       if (data) b.set(d('konspektData', meta.id), { json: JSON.stringify(data) });
-      await b.commit();
+      await within(b.commit(), 30000);
     },
-    updateKonspekt: (id, patch) => F.updateDoc(d('konspekts', id), patch),
+    updateKonspekt: (id, patch) => within(F.updateDoc(d('konspekts', id), patch)),
     async delKonspekt(id) { const b = F.writeBatch(db); b.delete(d('konspekts', id)); b.delete(d('konspektData', id)); await b.commit(); },
     // --- irəliləyiş
     async getProgress() { const x = await F.getDoc(d('progress', me.username)); return x.exists() ? x.data() : {}; },
