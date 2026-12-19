@@ -159,7 +159,7 @@ async function aKons(el) {
     <select class="sel" data-cat style="width:auto">${CATS.map(([c, t]) => `<option value="${c}" ${catOf(k) === c ? 'selected' : ''}>${t} bölməsi</option>`).join('')}</select>
     ${catOf(k) === 'py' ? `<label class="mt" style="display:flex;align-items:center;gap:6px">Dərs №<input class="sel" data-les type="number" min="1" value="${k.lesson ?? ''}" style="width:76px"></label>` : ''}</div>
     <div class="mt" style="margin-top:8px">Hansı qruplar görür:</div>${gChecks(k.groups || [], 'g_' + k.id)}
-    ${k.hasBank ? `<div class="mt" style="margin-top:10px">🔒 Test bankı açıq olan qruplar <small>(dərsi keçəndən sonra açın)</small>:</div><div data-bank>${gChecks(k.bankGroups || [], 'b_' + k.id)}</div>` : ''}</div>`).join('') : '<div class="empty">Bu bölmədə hələ konspekt yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+    ${k.hasBank ? `<div class="mt" style="margin-top:12px;padding:8px 10px;border-radius:10px;background:var(--ambt)">🔒 <b>«${E(k.title)}»</b> dərsinin test bankı — yalnız işarələnən qruplara açıqdır <small>(dərsi keçəndən sonra işarələyin)</small>:</div><div data-bank>${gChecks(k.bankGroups || [], 'b_' + k.id)}</div>` : ''}</div>`).join('') : '<div class="empty">Bu bölmədə hələ konspekt yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
   el.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { localStorage.setItem('kp_acat', b.dataset.acat); aKons(el); });
   el.querySelector('#kf').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
