@@ -90,10 +90,16 @@ async function route() {
   library();
 }
 
+const META = {};
 async function openK(id, n) {
   try {
     if (!KCACHE[id]) { setMode(false); app.innerHTML = '<p style="padding:40px 0;color:var(--mut)">Konspekt yüklənir…</p>'; KCACHE[id] = await api.getKonspekt(id); }
     setMode(true);
+    if (ME.role === 'admin') window.KP_BANK_OK = true;
+    else {
+      if (!META.t || Date.now() - META.t > 30000) { try { META.list = await api.myKonspekts(); META.t = Date.now(); } catch (e) { } }
+      const m = (META.list || []).find(k => k.id === id); window.KP_BANK_OK = !!m && (m.bankGroups || []).includes(ME.group);
+    }
     window.Reader.open(id, KCACHE[id], PROG[id], n);
   } catch (e) { setMode(false); app.innerHTML = `<div class="empty">${E(e.message)}<br><br><button class="btn" data-lib>◀ Geri</button></div>`; }
 }
@@ -152,21 +158,23 @@ async function aKons(el) {
     <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><label class="sw"><input type="checkbox" data-pub ${k.published ? 'checked' : ''}>Şagirdlərə açıq</label>
     <select class="sel" data-cat style="width:auto">${CATS.map(([c, t]) => `<option value="${c}" ${catOf(k) === c ? 'selected' : ''}>${t} bölməsi</option>`).join('')}</select>
     ${catOf(k) === 'py' ? `<label class="mt" style="display:flex;align-items:center;gap:6px">Dərs №<input class="sel" data-les type="number" min="1" value="${k.lesson ?? ''}" style="width:76px"></label>` : ''}</div>
-    <div class="mt" style="margin-top:8px">Hansı qruplar görür:</div>${gChecks(k.groups || [], 'g_' + k.id)}</div>`).join('') : '<div class="empty">Bu bölmədə hələ konspekt yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+    <div class="mt" style="margin-top:8px">Hansı qruplar görür:</div>${gChecks(k.groups || [], 'g_' + k.id)}
+    ${k.hasBank ? `<div class="mt" style="margin-top:10px">🔒 Test bankı açıq olan qruplar <small>(dərsi keçəndən sonra açın)</small>:</div><div data-bank>${gChecks(k.bankGroups || [], 'b_' + k.id)}</div>` : ''}</div>`).join('') : '<div class="empty">Bu bölmədə hələ konspekt yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
   el.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { localStorage.setItem('kp_acat', b.dataset.acat); aKons(el); });
   el.querySelector('#kf').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     let K; try { K = JSON.parse(await f.text()); if (!K.id || !K.title || !Array.isArray(K.secs)) throw 0; } catch (er) { toast('Bu fayl konspekt faylı deyil.'); return; }
     const old = all.find(k => k.id === K.id);
     if (old && !await ask(`“${E(K.title)}” artıq var. Məzmunu yeni faylla əvəz edilsin?`, 'Yenilə', false)) return;
-    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: K.cat === 'py' ? 'py' : 'info', ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
+    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: K.cat === 'py' ? 'py' : 'info', hasBank: Array.isArray(K.bank) && K.bank.length > 0, ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
     delete KCACHE[K.id]; localStorage.setItem('kp_acat', K.cat === 'py' ? 'py' : 'info'); toast(old ? 'Konspekt yeniləndi ✓' : 'Konspekt əlavə olundu ✓ — qrupları seçib açın'); aKons(el);
   };
   el.querySelectorAll('.it').forEach(it => {
     const id = it.dataset.id;
     it.querySelector('[data-v]').onclick = () => location.hash = 'k-' + id;
     it.querySelector('[data-pub]').onchange = async e => { await api.updateKonspekt(id, { published: e.target.checked }); toast(e.target.checked ? 'Şagirdlərə açıldı' : 'Gizlədildi'); };
-    it.querySelectorAll('.gchk input').forEach(c => c.onchange = async () => { await api.updateKonspekt(id, { groups: [...it.querySelectorAll('.gchk input:checked')].map(x => x.value) }); toast('Yadda saxlanıldı'); });
+    it.querySelectorAll('.gchk input[name^="g_"]').forEach(c => c.onchange = async () => { await api.updateKonspekt(id, { groups: [...it.querySelectorAll('.gchk input[name^="g_"]:checked')].map(x => x.value) }); toast('Yadda saxlanıldı'); });
+    it.querySelectorAll('[data-bank] input').forEach(c => c.onchange = async () => { await api.updateKonspekt(id, { bankGroups: [...it.querySelectorAll('[data-bank] input:checked')].map(x => x.value) }); toast(c.checked ? 'Test bankı bu qrupa açıldı' : 'Test bankı bağlandı'); });
     it.querySelector('[data-cat]').onchange = async e => { await api.updateKonspekt(id, { cat: e.target.value }); toast('Bölmə dəyişdi'); aKons(el); };
     const les = it.querySelector('[data-les]'); if (les) les.onchange = async () => { await api.updateKonspekt(id, { lesson: les.value ? +les.value : null }); toast('Dərs nömrəsi saxlanıldı'); };
     it.querySelector('[data-del]').onclick = async () => { if (await ask('Konspekt silinsin? Şagirdlər onu artıq görməyəcək.', 'Sil')) { await api.delKonspekt(id); aKons(el); } };

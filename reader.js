@@ -63,6 +63,7 @@ function section(n){
  <div class="nav"><div><button class="nb" data-go="${n-1||''}" ${n===1?'disabled':''} aria-label="Əvvəlki">◀</button><button class="go ${isDone(n)?'done':''}" id="doneBtn">${isDone(n)?'✓ Oxunub':'Oxudum ✓'}${n<N?' · növbəti':''}</button><button class="nb" data-go="${n<N?n+1:''}" ${n===N?'disabled':''} aria-label="Növbəti">▶</button></div></div>`;
  progress();
  document.querySelectorAll('[data-py]').forEach(d=>{try{const b=s.b[+d.dataset.py];PY.mount(d,Object.assign({code:b[1]},b[2]||{}))}catch(e){d.innerHTML='<div class="msg bad">Kod hissəsi açılmadı.</div>';console.error(e)}});
+ document.querySelectorAll('[data-w="testBank"],[data-w="pyBank"]').forEach(d=>{if(!window.KP_BANK_OK){d.removeAttribute('data-w');d.innerHTML=`<div class="msg" style="text-align:center;padding:22px 14px;background:var(--pan)"><div style="font-size:40px">🔒</div><b>Test bankı hələ bağlıdır.</b><br>Müəllim bu dərsi keçəndən sonra açacaq.</div>`}});
  document.querySelectorAll('[data-w]').forEach(d=>{try{W[d.dataset.w](d)}catch(e){d.innerHTML='<div class="msg bad">Bu hissə açılmadı.</div>';console.error(e)}});
  $('#doneBtn').onclick=()=>{markDone(n);n<N?go(n+1):home()};
  scrollTo(0,0);
