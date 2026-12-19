@@ -290,3 +290,7 @@ html,body,body *,input,textarea{font-variant-ligatures:none!important;font-featu
 .ttab td,.ttab th{text-align:center;font-family:"JetBrains Mono",monospace;font-size:14px}.ttab tr.tnew td{background:var(--ambt);animation:pvp .4s}
 .bcb{display:flex;gap:5px;margin-top:8px}.bcb span{flex:1;text-align:center;border:2px solid var(--line);border-radius:10px;padding:6px 0;font:800 16px "JetBrains Mono",monospace;transition:.2s}
 .bcb .cur{border-color:var(--gold);background:var(--ambt);transform:translateY(-4px)}.bcb .done{border-color:var(--ok);background:var(--okt)}.bcb .skip{border-color:var(--amb);border-style:dashed;opacity:.6;text-decoration:line-through}.bcb .stop{border-color:var(--bad);background:var(--badt)}.bcb .never{opacity:.25}
+/* kod heç vaxt sınmasın; cədvəldə kod sütunu geniş olsun */
+pre.pyc{white-space:pre!important;overflow-wrap:normal!important;word-break:normal!important;overflow-x:auto}
+table.t td:has(> pre.pyc){width:58%;min-width:190px}
+table.t td > pre.pyc{margin:0;width:100%;font-size:14px}
