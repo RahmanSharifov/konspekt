@@ -9,7 +9,9 @@
 .fld span{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
 .fld input,.fld select,.fld textarea,.sel{width:100%;font:16px Inter,system-ui,sans-serif;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);min-height:46px}
 .fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--blue)}
-.pwbox{position:relative}.pwbox button{position:absolute;right:6px;top:6px;border:0;background:none;height:34px;width:40px;color:var(--mut)}
+.pwbox{position:relative}.pwbox button{position:absolute;right:6px;top:6px;border:0;background:none;height:34px;width:40px;color:var(--mut);display:grid;place-items:center;border-radius:8px}
+.pwbox button:hover,.pwbox button[aria-pressed=true]{color:var(--red);background:var(--pan2)}
+.pwbox input{padding-right:52px}
 .note{font-size:13px;color:var(--mut);margin-top:12px;text-align:center}
 .err{background:var(--badt);color:var(--bad);border-radius:12px;padding:10px 12px;font-weight:600;font-size:15px;margin-bottom:12px}
 .hi{padding:22px 0 8px}.hi h2{font-size:clamp(26px,6vw,36px);line-height:1.1;margin:0;letter-spacing:-.02em}.hi p{margin:4px 0 0;color:var(--mut)}

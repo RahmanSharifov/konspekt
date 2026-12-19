@@ -43,6 +43,8 @@ $('#outBtn').onclick = async () => { if (await ask('Hesabdan çıxmaq istəyirsi
 document.addEventListener('click', e => { if (e.target.closest('[data-lib]')) location.hash = ME?.role === 'admin' ? 'admin-k' : ''; });
 addEventListener('hashchange', route);
 
+const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 // ---------- giriş ----------
 let loginMsg = '';
 api.onUser(async (u, msg) => {
@@ -63,11 +65,11 @@ function loginView(tab = 0, msg = loginMsg) {
   <form class="card" id="lf">${msg ? `<div class="err">${E(msg)}</div>` : ''}
    ${tab ? `<label class="fld"><span>E-poçt</span><input id="u" type="email" autocomplete="username" required></label>`
       : `<label class="fld"><span>İstifadəçi adı</span><input id="u" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>`}
-   <label class="fld"><span>Şifrə</span><div class="pwbox"><input id="p" type="password" autocomplete="current-password" required><button type="button" id="eye" aria-label="Şifrəni göstər">👁</button></div></label>
+   <label class="fld"><span>Şifrə</span><div class="pwbox"><input id="p" type="password" autocomplete="current-password" required><button type="button" id="eye" aria-label="Şifrəni göstər" aria-pressed="false" title="Şifrəni göstər">${EYE}</button></div></label>
    <button class="go" id="lb">Daxil ol</button>
    <div class="note">${tab ? 'Müəllim hesabı' : 'İstifadəçi adını və şifrəni müəlliminizdən alın.'}${DEMO ? `<br><b>Demo:</b> ${tab ? 'muellim@demo / 123456' : 'demo / 123456'}` : ''}</div></form></div>`;
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => loginView(+b.dataset.t, ''));
-  $('#eye').onclick = () => { const p = $('#p'); p.type = p.type === 'password' ? 'text' : 'password'; };
+  $('#eye').onclick = e => { const p = $('#p'), b = e.currentTarget, show = p.type === 'password'; p.type = show ? 'text' : 'password'; b.innerHTML = show ? EYE_OFF : EYE; b.setAttribute('aria-pressed', show); b.title = b.ariaLabel = show ? 'Şifrəni gizlət' : 'Şifrəni göstər'; p.focus(); };
   $('#lf').onsubmit = async e => {
     e.preventDefault(); const b = $('#lb'); busy(b, true);
     try { tab ? await api.loginAdmin($('#u').value, $('#p').value) : await api.loginStudent($('#u').value.trim(), $('#p').value); }
@@ -169,7 +171,7 @@ async function aStud(el) {
   ${nAlert ? `<div class="err">⚠ ${nAlert} şagirdin hesabına başqa cihazdan giriş cəhdi olub. Aşağıda ⚠ işarəli şagirdə baxın.</div>` : ''}
   <div id="form"></div>
   <div class="row" style="margin:0 0 10px"><select class="sel" id="flt" style="max-width:280px"><option value="">Bütün qruplar</option>${GROUPS.map(g => `<option value="${E(g.id)}" ${g.id === sFilter ? 'selected' : ''}>${E(g.name)}</option>`).join('')}</select>${list.length ? '<button class="ib" id="cpAll">📋 Hamısının girişini kopyala</button>' : ''}</div>
-  ${list.length ? list.map(s => `<div class="it" data-u="${E(s.id)}"><div class="tt"><b>${E(s.name)}${s.active ? '' : ' <small style="color:var(--bad)">· dayandırılıb</small>'}<br><span class="mt mono" style="font-weight:500">${E(s.id)} · <span class="pw" data-pw="${E(s.pw)}">••••••</span></span> <button class="ib" data-eye style="height:28px;min-width:28px;padding:0 6px" aria-label="Şifrəni göstər">👁</button></b><label class="sw" title="Aktiv"><input type="checkbox" data-act ${s.active ? 'checked' : ''}></label></div>
+  ${list.length ? list.map(s => `<div class="it" data-u="${E(s.id)}"><div class="tt"><b>${E(s.name)}${s.active ? '' : ' <small style="color:var(--bad)">· dayandırılıb</small>'}<br><span class="mt mono" style="font-weight:500">${E(s.id)} · <span class="pw" data-pw="${E(s.pw)}">••••••</span></span> <button class="ib" data-eye style="height:28px;min-width:28px;padding:0 4px;display:inline-grid;place-items:center;vertical-align:middle" aria-label="Şifrəni göstər" title="Şifrəni göstər">${EYE}</button></b><label class="sw" title="Aktiv"><input type="checkbox" data-act ${s.active ? 'checked' : ''}></label></div>
   <div class="row" style="margin-top:10px;flex-wrap:nowrap">${gSelect(s.group)}<button class="ib ${alertOf(s.id) ? 'r' : ''}" data-dev title="Cihazlar və girişlər" style="white-space:nowrap">${alertOf(s.id) ? '⚠' : '📱'} ${Object.keys(DV[s.id] || {}).length}/${DEV_LIMIT}</button><button class="ib" data-cp title="Girişi kopyala">📋</button><button class="ib" data-rs title="Yeni şifrə">🔑</button><button class="ib r" data-del title="Sil">🗑</button></div><div data-dv hidden></div></div>`).join('') : '<div class="empty">Şagird yoxdur.</div>'}`;
   const form = el.querySelector('#form');
   el.querySelector('#flt').onchange = e => { sFilter = e.target.value; aStud(el); };
@@ -210,7 +212,7 @@ async function aStud(el) {
   };
   el.querySelectorAll('.it[data-u]').forEach(tr => {
     const u = tr.dataset.u, s = all.find(x => x.id === u);
-    tr.querySelector('[data-eye]').onclick = () => { const p = tr.querySelector('.pw'); p.textContent = p.textContent.startsWith('•') ? p.dataset.pw : '••••••'; };
+    tr.querySelector('[data-eye]').onclick = e => { const p = tr.querySelector('.pw'), show = p.textContent.startsWith('•'); p.textContent = show ? p.dataset.pw : '••••••'; e.currentTarget.innerHTML = show ? EYE_OFF : EYE; e.currentTarget.title = show ? 'Şifrəni gizlət' : 'Şifrəni göstər'; };
     tr.querySelector('select').onchange = async e => { await api.updateStudent(u, { group: e.target.value }); s.group = e.target.value; toast('Qrup dəyişdi'); };
     tr.querySelector('[data-act]').onchange = async e => { await api.updateStudent(u, { active: e.target.checked }); toast(e.target.checked ? 'Hesab aktivdir' : 'Hesab dayandırıldı'); };
     tr.querySelector('[data-cp]').onclick = () => copy(loginText(s));
