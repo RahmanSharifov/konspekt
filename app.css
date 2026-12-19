@@ -254,3 +254,6 @@ details.sol[open]{padding-bottom:10px}
 .ladder div{flex-wrap:wrap}.ladder code{flex:1 1 auto;white-space:nowrap;font-size:14px}.ladder b{margin-left:auto;font:700 12px Inter,sans-serif;white-space:nowrap}
 .tt2{display:flex;gap:10px;flex-wrap:wrap}.tt2 button{flex:1;min-height:52px;border-radius:12px;border:0;font:800 18px "JetBrains Mono",monospace;color:#fff}
 .fl svg{width:100%;height:auto;max-height:360px}.fl .pth{transition:stroke .3s,stroke-width .3s}
+
+/* kodda != >= <= // ** birləşməsin (ligatura yox) */
+html,body,body *{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0,"dlig" 0}
