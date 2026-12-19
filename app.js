@@ -267,8 +267,6 @@ async function aGroups(el) {
   el.querySelectorAll('[data-g]').forEach(it => {
     const id = it.dataset.g;
     it.querySelector('input').onchange = async e => { await api.saveGroup({ id, name: e.target.value.trim(), order: GROUPS.find(g => g.id === id)?.order }); GROUPS = sortG(await api.listGroups()); toast('Ad dəyişdi'); };
-    it.querySelector('[data-cat]').onchange = async e => { await api.updateKonspekt(id, { cat: e.target.value }); toast('Bölmə dəyişdi'); aKons(el); };
-    const les = it.querySelector('[data-les]'); if (les) les.onchange = async () => { await api.updateKonspekt(id, { lesson: les.value ? +les.value : null }); toast('Dərs nömrəsi saxlanıldı'); };
     it.querySelector('[data-del]').onclick = async () => { const n = st.filter(s => s.group === id).length; if (n) return toast(`Bu qrupda ${n} şagird var — əvvəlcə onları başqa qrupa keçirin.`); if (await ask('Qrup silinsin?', 'Sil')) { await api.delGroup(id); GROUPS = GROUPS.filter(g => g.id !== id); aGroups(el); } };
   });
 }
