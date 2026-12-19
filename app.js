@@ -22,7 +22,7 @@ const fmtDate = t => { if (!t) return '—'; const d = new Date(t), diff = (Date
 const gName = id => GROUPS.find(g => g.id === id)?.name || '—';
 const CATS = [['info', 'İnformatika', '💻'], ['py', 'Python', '🐍']];
 const catOf = k => k.cat === 'py' ? 'py' : 'info';
-const sortK = a => a.sort((x, y) => (catOf(x) === 'py' && catOf(y) === 'py' ? (x.lesson ?? 999) - (y.lesson ?? 999) : 0) || (x.order ?? 0) - (y.order ?? 0));
+const sortK = a => a.sort((x, y) => ((x.lesson ?? 999) - (y.lesson ?? 999)) || (x.order ?? 0) - (y.order ?? 0));
 const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
 function setMode(rd) { document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }
@@ -157,7 +157,7 @@ async function aKons(el) {
     <button class="ib" data-v title="Bax">👁</button><button class="ib r" data-del title="Sil">🗑</button></div>
     <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><label class="sw"><input type="checkbox" data-pub ${k.published ? 'checked' : ''}>Şagirdlərə açıq</label>
     <select class="sel" data-cat style="width:auto">${CATS.map(([c, t]) => `<option value="${c}" ${catOf(k) === c ? 'selected' : ''}>${t} bölməsi</option>`).join('')}</select>
-    ${catOf(k) === 'py' ? `<label class="mt" style="display:flex;align-items:center;gap:6px">Dərs №<input class="sel" data-les type="number" min="1" value="${k.lesson ?? ''}" style="width:76px"></label>` : ''}</div>
+    <label class="mt" style="display:flex;align-items:center;gap:6px">${catOf(k) === 'py' ? 'Dərs №' : 'Sıra №'}<input class="sel" data-les type="number" min="1" value="${k.lesson ?? ''}" style="width:76px"></label></div>
     <div class="mt" style="margin-top:8px">Hansı qruplar görür:</div>${gChecks(k.groups || [], 'g_' + k.id)}
     ${k.hasBank ? `<div class="mt" style="margin-top:12px;padding:8px 10px;border-radius:10px;background:var(--ambt)">🔒 <b>«${E(k.title)}»</b> dərsinin test bankı — yalnız işarələnən qruplara açıqdır <small>(dərsi keçəndən sonra işarələyin)</small>:</div><div data-bank>${gChecks(k.bankGroups || [], 'b_' + k.id)}</div>` : ''}</div>`).join('') : '<div class="empty">Bu bölmədə hələ konspekt yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
   el.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { localStorage.setItem('kp_acat', b.dataset.acat); aKons(el); });
