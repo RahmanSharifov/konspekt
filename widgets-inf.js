@@ -176,20 +176,46 @@ W.pwMeter = el => {
   <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${['123456', 'salam', 'Salam2026', 'A2b!9qZ#', 'mEn!Kitab#Sevir7'].map(p => `<button class="btn g" data-p="${X(p)}" style="padding:6px 10px;font-size:13px">${X(p)}</button>`).join('')}</div>
   <div class="pb" style="height:14px;margin-top:12px"><i id="pbar" style="width:0;transition:.3s"></i></div><div id="plv" style="font-weight:800;margin-top:6px"></div>
   <div id="pck" style="display:grid;gap:4px;margin-top:8px;font-size:14px"></div><div class="msg" id="pms"></div>`;
-  const $ = s => el.querySelector(s), COMMON = ['123456', '12345678', '123456789', 'qwerty', 'password', 'parol', 'salam', '111111', '000000', 'abc123', 'admin', 'iloveyou', 'azerbaijan', 'baku'];
+  const $ = s => el.querySelector(s), COMMON = ['123456', '12345678', '123456789', 'qwerty', 'password', 'parol', 'salam', '111111', '000000', 'abc123', 'admin', 'iloveyou', 'azerbaijan', 'baku', 'asdf', 'zxcv', 'qazwsx', 'password1'];
   const fmt = sec => { const U = [[31536e6, 'min il'], [31536e3, 'il'], [86400, 'gün'], [3600, 'saat'], [60, 'dəqiqə'], [1, 'saniyə']]; if (sec < 1) return 'bir anda'; for (const [v, n] of U) if (sec >= v) { const x = sec / v; return (x > 1e6 ? x.toExponential(1).replace('e+', '·10^') : Math.round(x).toLocaleString('az')) + ' ' + n; } };
+  // faktiki uzunluq: təkrar bloklar (salamsalam), eyni simvol seriyası (0000), ardıcıllıq (abcd, 1234, 9876), klaviatura sırası (qwer, asdf)
+  const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'];
+  function effLen(p) {
+    let a = [...p.toLowerCase()], rep = false;
+    for (let u = 1; u <= a.length / 2; u++) if (a.length % u === 0 && a.join('') === a.slice(0, u).join('').repeat(a.length / u)) { a = a.slice(0, u); rep = true; break; }
+    let e = 0, i = 0, pat = rep;
+    while (i < a.length) {
+      let j = i + 1; while (j < a.length && a[j] === a[i]) j++;
+      if (j - i >= 3) { e += 1; i = j; pat = true; continue; }
+      const d = i + 1 < a.length ? a[i + 1].codePointAt(0) - a[i].codePointAt(0) : 0; j = i + 1;
+      if (Math.abs(d) === 1) { while (j < a.length && a[j].codePointAt(0) - a[j - 1].codePointAt(0) === d) j++; if (j - i >= 3) { e += 1; i = j; pat = true; continue; } }
+      let kb = 0; for (const r of ROWS) for (let L = Math.min(8, a.length - i); L >= 4; L--) { const sub = a.slice(i, i + L).join(''); if (r.includes(sub) || [...r].reverse().join('').includes(sub)) { kb = Math.max(kb, L); break; } }
+      if (kb) { e += 1; i += kb; pat = true; continue; }
+      e++; i++;
+    }
+    return { e, pat, rep };
+  }
   function run() {
     const p = $('#pw').value, len = [...p].length;
     const c = [[/[a-zəöüğışç]/, 'kiçik hərf', 26], [/[A-ZƏÖÜĞIŞÇ]/, 'böyük hərf', 26], [/\d/, 'rəqəm', 10], [/[^\wəöüğışçƏÖÜĞİŞÇ]/, 'xüsusi simvol (! # @ …)', 32]];
     let pool = 0; const has = c.map(([r, , n]) => { const h = r.test(p); if (h) pool += n; return h; });
+    const cls = has.filter(Boolean).length, uniq = new Set(p).size;
     const common = COMMON.some(w => p.toLowerCase().includes(w));
-    const bits = len && pool ? len * Math.log2(pool) : 0, secs = Math.pow(2, bits) / 1e10 / 2;
-    let sc = common ? 0 : Math.min(4, Math.floor(bits / 18)); if (len < 8) sc = Math.min(sc, 1);
+    const { e, pat: anyPat, rep } = effLen(p), eff = Math.min(e, uniq * 2 + 1), pat = rep || uniq <= 3 || (anyPat && eff < len * 0.75);
+    const bits = eff && pool ? eff * Math.log2(pool) : 0, secs = Math.pow(2, bits) / 1e10 / 2;
+    let sc = common ? 0 : Math.min(4, Math.floor(bits / 18));
+    if (len < 8) sc = Math.min(sc, 1);
+    sc = Math.min(sc, [0, 1, 2, 3, 4][cls]); if (cls === 4 && len < 12) sc = Math.min(sc, 3);
+    if (uniq <= 3) sc = 0;
+    if (cls === 4 && len >= 8 && !pat && !common) sc = Math.max(sc, 3);
     const LV = [['Çox zəif', '#c3262d'], ['Zəif', '#e0672b'], ['Orta', '#d9a400'], ['Güclü', '#178a3e'], ['Çox güclü', '#0b7a68']];
     $('#pbar').style.width = p ? (sc + 1) * 20 + '%' : '0'; $('#pbar').style.background = LV[sc][1];
     $('#plv').innerHTML = p ? `<span style="color:${LV[sc][1]}">${LV[sc][0]}</span>` : '';
-    $('#pck').innerHTML = p ? [[len >= 8, `ən az 8 simvol (indi: ${len})`], ...c.map(([, n], i) => [has[i], n]), [!common, 'məşhur söz və ya ardıcıllıq deyil']].map(([ok, t]) => `<div style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${ok ? '✓' : '✗'} ${t}</div>`).join('') : '';
-    $('#pms').innerHTML = !p ? 'Parol yaz və ya nümunəyə toxun.' : common ? '🔓 Bu parol <b>məşhur parollar siyahısındadır</b> — hücumçu onu ilk saniyədə yoxlayır!' : `Mümkün variantlar: <b>${pool}<sup>${len}</sup></b>. Saniyədə 10 milyard variant yoxlayan kompüter onu təxminən <b>${fmt(secs)}</b> ərzində tapar.`;
+    $('#pck').innerHTML = p ? [[len >= 8, `ən az 8 simvol (indi: ${len})`], ...c.map(([, n], i) => [has[i], n]), [!pat && uniq > 3, 'təkrar və ardıcıllıq yoxdur (0000, abcd, 1234, qwer, salamsalam)'], [!common, 'məşhur söz və ya ardıcıllıq deyil']].map(([ok, t]) => `<div style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${ok ? '✓' : '✗'} ${t}</div>`).join('') : '';
+    $('#pms').innerHTML = !p ? 'Parol yaz və ya nümunəyə toxun.'
+      : (pat && !common) || rep || /(.)\1\1\1/.test(p) ? `🔓 Uzun görünür, amma <b>${rep ? 'eyni hissə təkrarlanır' : uniq <= 3 ? 'cəmi ' + uniq + ' fərqli simvol var' : 'təkrar və ya ardıcıllıq var'}</b>. Hücumçu belə nümunələri <b>ilk növbədə</b> yoxlayır: ${len} simvol yox, faktiki ≈ <b>${eff}</b> simvol gücündədir. Tapılma vaxtı: <b>${fmt(secs)}</b>.`
+      : common ? '🔓 Bu parol <b>məşhur parol və ya söz</b> ehtiva edir — hücumçu onu ilk saniyələrdə yoxlayır!'
+      : `Mümkün variantlar: <b>${pool}<sup>${len}</sup></b>. Saniyədə 10 milyard variant yoxlayan kompüter onu təxminən <b>${fmt(secs)}</b> ərzində tapar.${cls < 3 ? ' Güclü olması üçün <b>ən az 3 növ</b> simvol (hərf, rəqəm, xüsusi simvol) qarışdır.' : ''}`;
   }
   $('#pw').oninput = run; el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { $('#pw').value = b.dataset.p; run(); }); run();
 };
