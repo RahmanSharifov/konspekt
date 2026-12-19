@@ -26,6 +26,7 @@ function mcGame(el, title, Q, tag = 'OYUN') {
 function sortGame(el, title, cats, items, n = 10) {
   mcGame(el, title, shuffle(items).slice(0, n).map(([name, a, e]) => ({ q: name, o: cats, a, e })));
 }
+window.KP = { mcGame, sortGame };
 const K_ = (n, c) => `<span class="kbd">${n}</span>`;
 
 W.hwsw = el => sortGame(el, 'Hardware, yoxsa software?', ['Hardware (aparat)', 'Software (proqram)'], [
@@ -259,7 +260,7 @@ W.spec = el => {
   const R = [[/ghz|mhz|core|ryzen|celeron|pentium|intel|amd|apple m/i, 'Prosessor', 'tipi və takt tezliyi', '#a4373a'], [/ddr|ram/i, 'Operativ yaddaş', 'həcmi və növü (DDR nəsli)', '#c4570c'], [/rtx|gtx|radeon|iris|uhd|geforce|gpu|vega/i, 'Videokart', 'GPU və video-yaddaş', '#7b3fb0'], [/hdd|ssd|tb|nvme/i, 'Xarici yaddaş', 'sərt disk / SSD tutumu', '#0b7a68'], [/″|"|düym|inch|^\s*\d{2}(\.\d)?\s*$/i, 'Ekran', 'diaqonal (düym)', '#2d55c8']];
   el.innerHTML = head('Parametr oxuyucu', 'SİMULYATOR') + `<input class="inp" id="si" aria-label="Kompüterin parametrləri" autocomplete="off" spellcheck="false"><div class="chips" id="sp">${P.map((p, i) => `<button class="chip" data-i="${i}" style="font-size:13px">Nümunə ${i + 1}</button>`).join('')}</div><div id="so"></div>`;
   const run = () => { const parts = el.querySelector('#si').value.split('/').map(s => s.trim()).filter(Boolean);
-    el.querySelector('#so').innerHTML = parts.map((p, i) => { const r = R.find(x => x[0].test(p)); return `<div class="sp" style="border-left-color:${r ? r[3] : 'var(--line)'};animation-delay:${i * .08}s"><b>${esc(p)}</b><span>${r ? `<b style="color:${r[3]}">${r[1]}</b> — ${r[2]}` : 'tanınmadı'}</span></div>`; }).join(''); };
+    el.querySelector('#so').innerHTML = parts.map((p, i) => { const r = R.find(x => x[0].test(p)); return `<div class="spc" style="border-left-color:${r ? r[3] : 'var(--line)'};animation-delay:${i * .08}s"><b>${esc(p)}</b><span>${r ? `<b style="color:${r[3]}">${r[1]}</b> — ${r[2]}` : 'tanınmadı'}</span></div>`; }).join(''); };
   el.querySelector('#si').oninput = run; el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { el.querySelector('#si').value = P[+b.dataset.i]; run(); });
   el.querySelector('#si').value = P[0]; run();
 };

@@ -1,6 +1,6 @@
 // Konspekt PRO — oflayn işləmək üçün
-const V='kp-v4';
-const SHELL=['./','index.html','app.css','app.js','reader.js','widgets-hw.js','db.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='kp-v5';
+const SHELL=['./','index.html','app.css','app.js','reader.js','widgets-hw.js','widgets-sw.js','db.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{
