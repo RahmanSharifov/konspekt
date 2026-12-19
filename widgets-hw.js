@@ -128,6 +128,110 @@ function pixelator(el, title, mode) {
     el.querySelector('.msg').innerHTML = mode === 'dpi' ? `Çözümlülük: <b>${v} dpi</b> ${S[k][1] ? '(' + S[k][1] + ')' : ''} — bir düymdə ${v} nöqtə. Çox olduqca görüntü daha aydın.` : `Çözümlülük: <b>${S[k][1]}</b> nöqtə — ${w * h} piksel. Nöqtələr çoxaldıqca şəkil hamarlaşır.`; }
   el.querySelector('input').oninput = draw; draw();
 }
+// --- skanerlər necə işləyir (3 animasiya)
+W.scanAnim = el => {
+  const NAMES = ['🖼️ Görüntü skaneri', '🏷️ Ştrix-kod', '💳 Maqnit kart'];
+  let mode = 0, raf = 0, t0 = 0, p = 0;
+  el.innerHTML = head('Skanerlər necə işləyir?', 'ANİMASİYA') + seg(NAMES, 0) + `<canvas style="width:100%;max-width:520px;display:block;margin:10px auto 0;border-radius:12px;background:#f4f6fb"></canvas><div class="row" style="justify-content:center;margin-top:8px;gap:8px"><button class="btn" id="sgo">▶ Başlat</button><button class="btn ghost" id="sslow">🐢 Yavaş</button></div><div class="msg"></div>`;
+  const cv = el.querySelector('canvas'), x = cv.getContext('2d'), msg = el.querySelector('.msg'), W0 = 360, H0 = 250;
+  const dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = W0 * dpr; cv.height = H0 * dpr; x.scale(dpr, dpr);
+  const F = (s, w = 400) => `${w} ${s}px Inter,system-ui,sans-serif`;
+  const rr = (X, Y, w, h, r) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, r) : x.rect(X, Y, w, h); };
+  const txt = (s, X, Y, c = '#1b1d24', f = F(11), al = 'left') => { x.fillStyle = c; x.font = f; x.textAlign = al; x.fillText(s, X, Y); };
+  const clamp = v => Math.max(0, Math.min(1, v));
+  // ---- 1) görüntü skaneri: sənəd şəkli (bir dəfə çəkilir)
+  const doc = document.createElement('canvas'); doc.width = 130; doc.height = 150; { const o = doc.getContext('2d');
+    o.fillStyle = '#fff'; o.fillRect(0, 0, 130, 150); const g = o.createLinearGradient(0, 0, 0, 80); g.addColorStop(0, '#6db8ea'); g.addColorStop(1, '#d9f0ff'); o.fillStyle = g; o.fillRect(8, 8, 114, 78);
+    o.fillStyle = '#ffc93c'; o.beginPath(); o.arc(98, 28, 12, 0, 7); o.fill(); o.fillStyle = '#4f8a5e'; o.fillRect(8, 70, 114, 16);
+    o.fillStyle = '#c0504d'; o.beginPath(); o.moveTo(28, 52); o.lineTo(50, 34); o.lineTo(72, 52); o.fill(); o.fillStyle = '#f3e3c3'; o.fillRect(32, 52, 36, 26); o.fillStyle = '#7a4b2a'; o.fillRect(46, 62, 9, 16);
+    o.fillStyle = '#1b1d24'; o.font = 'bold 24px Inter,sans-serif'; o.fillText('Aa', 10, 116); o.fillStyle = '#9aa3b5'; for (let i = 0; i < 3; i++) o.fillRect(48, 100 + i * 9, 72 - i * 14, 4); o.fillRect(10, 130, 110, 4); o.fillRect(10, 139, 80, 4); }
+  const px = document.createElement('canvas'); px.width = 26; px.height = 30; px.getContext('2d').drawImage(doc, 0, 0, 26, 30);
+  function scanner(p) {
+    const DX = 22, DY = 52, pr = clamp(p / .85);
+    txt('Skanerin şüşəsi', 87, 22, '#5b6475', F(11, 600), 'center');
+    rr(10, 30, 154, 200, 12); x.fillStyle = '#2b2f3a'; x.fill(); rr(16, 44, 142, 172, 6); x.fillStyle = '#cfd8e6'; x.fill();
+    x.drawImage(doc, DX, DY);
+    const ly = DY + pr * 150; // işıq zolağı
+    if (p > 0 && p < .86) { const g = x.createLinearGradient(0, ly - 16, 0, ly + 16); g.addColorStop(0, 'rgba(255,240,150,0)'); g.addColorStop(.5, 'rgba(255,246,190,.95)'); g.addColorStop(1, 'rgba(255,240,150,0)'); x.fillStyle = g; x.fillRect(16, ly - 16, 142, 32); x.fillStyle = '#ffe25c'; x.fillRect(16, ly - 2, 142, 4);
+      txt('lampa + sensor', 87, ly - 8, '#6b4e00', F(9, 700), 'center'); }
+    // ötürmə
+    x.strokeStyle = '#9aa3b5'; x.lineWidth = 2; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(166, 130); x.lineTo(192, 130); x.stroke(); x.setLineDash([]);
+    if (p > 0 && p < .86) txt(((p * 997) | 0) % 2 ? '1011' : '0110', 179, 122, '#2d55c8', F(9, 700), 'center');
+    txt('USB', 179, 145, '#5b6475', F(9, 600), 'center');
+    // ekran
+    txt('Kompüterdə', 274, 22, '#5b6475', F(11, 600), 'center');
+    rr(194, 30, 160, 176, 10); x.fillStyle = '#1b1d24'; x.fill(); x.fillStyle = '#fff'; x.fillRect(202, 38, 144, 160);
+    const rows = Math.floor(pr * 30); if (rows > 0) { x.imageSmoothingEnabled = false; x.drawImage(px, 0, 0, 26, rows, 209, 43, 130, rows * 5); x.imageSmoothingEnabled = true;
+      x.strokeStyle = 'rgba(0,0,0,.08)'; x.lineWidth = 1; for (let i = 0; i <= 26; i++) { x.beginPath(); x.moveTo(209 + i * 5, 43); x.lineTo(209 + i * 5, 43 + rows * 5); x.stroke(); } for (let j = 0; j <= rows; j++) { x.beginPath(); x.moveTo(209, 43 + j * 5); x.lineTo(339, 43 + j * 5); x.stroke(); } }
+    rr(259, 206, 30, 10, 2); x.fillStyle = '#1b1d24'; x.fill();
+    if (p >= .86) { rr(200, 222, 156, 22, 8); x.fillStyle = '#e3f5ec'; x.fill(); txt('📄 skan.jpg — rastr şəkil', 278, 237, '#0b7a68', F(11, 700), 'center'); }
+    return p < .05 ? 'Sənəd üzü aşağı <b>şüşənin üstünə</b> qoyulur, qapaq bağlanır. <b>▶ Başlat</b>-a toxunun.' : p < .86 ? `<b>1.</b> <b>Lampa</b> sənədi sətir-sətir işıqlandırır. <b>2.</b> Ağ yerlər işığı çox, tünd yerlər az <b>əks etdirir</b>. <b>3.</b> <b>Sensor</b> hər nöqtənin işığını ölçüb <b>rəqəmə</b> çevirir — kompüterdə şəkil sətir-sətir yaranır (${Math.round(pr * 100)}%).` : '<b>Nəticə:</b> şəkil kiçik nöqtələrdən — <b>piksellərdən</b> ibarətdir, yəni <b>rastr formatlı</b> fayl alınır (jpg, png, bmp). Mətni redaktə etmək üçün <b>OCR</b> proqramı lazımdır.';
+  }
+  // ---- 2) ştrix-kod
+  const BW = []; { let seed = 7; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280; BW.push([1, 1], [0, 1], [1, 1]); for (let i = 0; i < 42; i++) BW.push([i % 2 ? 1 : 0, 1 + Math.floor(r() * 3)]); BW.push([0, 1], [1, 1], [0, 1], [1, 1]); }
+  const BX = 60, BTOT = BW.reduce((a, b) => a + b[1], 0), BU = 240 / BTOT, BARS = []; { let cx = BX; BW.forEach(([b, w]) => { BARS.push([cx, w * BU, b]); cx += w * BU; }); }
+  const isBlack = X => { const b = BARS.find(q => X >= q[0] && X < q[0] + q[1]); return b ? b[2] : 0; };
+  function barcode(p) {
+    const pr = clamp((p - .08) / .7), dx = BX + pr * 240;
+    rr(44, 14, 272, 112, 8); x.fillStyle = '#fff'; x.fill(); x.strokeStyle = '#dfe3ea'; x.stroke();
+    BARS.forEach(([X, w, b]) => { if (b) { x.fillStyle = '#111'; x.fillRect(X, 22, w, 78); } });
+    txt('4 760001 234567', 180, 117, '#111', F(12, 600), 'center');
+    // skaner tapançası
+    x.fillStyle = '#2b2f3a'; rr(310, 138, 46, 26, 8); x.fill(); x.fillRect(336, 160, 14, 32); x.fillStyle = '#ff5a5a'; x.fillRect(310, 144, 4, 14);
+    if (p > .04 && p < .8) { x.strokeStyle = 'rgba(230,30,30,.35)'; x.lineWidth = 3; x.beginPath(); x.moveTo(312, 151); x.lineTo(dx, 64); x.stroke();
+      x.strokeStyle = 'rgba(230,30,30,.85)'; x.lineWidth = 2; x.beginPath(); x.moveTo(BX - 6, 64); x.lineTo(BX + 246, 64); x.stroke(); x.fillStyle = '#ff2a2a'; x.beginPath(); x.arc(dx, 64, 4.5, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,60,60,.25)'; x.beginPath(); x.arc(dx, 64, 10, 0, 7); x.fill(); }
+    // siqnal
+    txt('Sensora qayıdan işıq:', BX, 143, '#5b6475', F(10, 600)); txt('çox', 55, 162, '#0b7a68', F(9, 700), 'right'); txt('az', 55, 187, '#a4373a', F(9, 700), 'right');
+    x.strokeStyle = '#dfe3ea'; x.lineWidth = 1; x.strokeRect(BX, 150, 240, 42);
+    if (pr > 0) { x.strokeStyle = '#2d55c8'; x.lineWidth = 2; x.beginPath(); for (let X = BX; X <= dx; X += .5) { const Y = isBlack(X) ? 184 : 158; X === BX ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); }
+    if (p >= .8) { rr(40, 204, 270, 40, 9); x.fillStyle = '#e3f5ec'; x.fill(); txt('🧾 Kassa: Süd 1 L — 1,80 ₼', 175, 221, '#0b7a68', F(12, 700), 'center'); txt('kod 4760001234567 → bazada axtarılır → ad və qiymət', 175, 236, '#0b7a68', F(9, 600), 'center'); }
+    return p < .05 ? 'Malın üzərində <b>ştrix-kod</b> var: müxtəlif enli qara və ağ zolaqlar. <b>▶ Başlat</b>-a toxunun.' : p < .8 ? '<b>Lazer şüası</b> zolaqların üstündən keçir. <b>Ağ</b> zolaq işığı <b>əks etdirir</b>, <b>qara</b> zolaq <b>udur</b>. Sensor bu “çox–az” fərqini <b>1 və 0</b> kimi qəbul edir (mavi qrafik).' : '<b>Nəticə:</b> zolaqlar <b>rəqəmlərə</b> (malın koduna) çevrilir, kompüter bazada bu kodu tapır və kassada <b>malın adı və qiyməti</b> çıxır. Mağaza kassaları, anbarlar, kitabxanalar.';
+  }
+  // ---- 3) maqnit kart (F2F kodlama: hər xananın əvvəlində keçid, 1-də ortada da)
+  const BITS = [1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0], CELL = 12, SX = 14, TR = []; BITS.forEach((b, i) => { TR.push(SX + i * CELL); if (b) TR.push(SX + i * CELL + CELL / 2); }); TR.push(SX + BITS.length * CELL);
+  const HX = 196, CW = 214;
+  function magnet(p) {
+    const pr = clamp((p - .06) / .74), cA = HX + 10, cB = HX - SX - BITS.length * CELL - 8;
+    const cX = cA + pr * (cB - cA), read = HX - cX; // başlığın altındakı zolaq mövqeyi
+    // kart (arxa üzü)
+    rr(cX, 36, CW, 120, 12); x.fillStyle = '#e9ecf3'; x.fill(); x.strokeStyle = '#b8c0cf'; x.lineWidth = 1; x.stroke();
+    x.fillStyle = '#1e2230'; x.fillRect(cX, 50, CW, 30);
+    for (let i = 0; i < TR.length - 1; i++) { x.fillStyle = i % 2 ? 'rgba(80,140,255,.9)' : 'rgba(240,80,80,.9)'; x.fillRect(cX + TR[i] + .6, 56, TR[i + 1] - TR[i] - 1.2, 18); txt(i % 2 ? 'S' : 'N', cX + (TR[i] + TR[i + 1]) / 2, 69, '#fff', F(8, 700), 'center'); }
+    x.fillStyle = '#fff'; x.fillRect(cX + 14, 92, 120, 20); txt('imza', cX + 18, 106, '#9aa3b5', F(9, 600)); txt('maqnit zolağı (böyüdülmüş)', cX + 14, 132, '#5b6475', F(9, 600));
+    // oxuyucu: yarıqlı korpus + başlıq
+    x.fillStyle = 'rgba(55,60,75,.92)'; rr(HX - 40, 20, 80, 24, 6); x.fill(); rr(HX - 40, 150, 80, 20, 6); x.fill();
+    x.fillStyle = '#ffce54'; x.fillRect(HX - 3, 44, 6, 12); x.strokeStyle = '#c4570c'; x.lineWidth = 1.5; for (let k = 0; k < 4; k++) { x.beginPath(); x.ellipse(HX, 25 + k * 4, 7, 2, 0, 0, 7); x.stroke(); }
+    txt('oxuyucu başlıq', HX, 15, '#5b6475', F(9, 700), 'center');
+    // siqnal: keçidlərdə impuls (növbə ilə yuxarı/aşağı)
+    const GX = 14, GY = 200, GS = 330 / (BITS.length * CELL);
+    txt('Başlıqda yaranan siqnal:', GX, 182, '#5b6475', F(10, 600)); x.strokeStyle = '#dfe3ea'; x.lineWidth = 1; x.beginPath(); x.moveTo(GX, GY); x.lineTo(GX + 330, GY); x.stroke();
+    x.strokeStyle = '#2d55c8'; x.lineWidth = 2; x.beginPath(); x.moveTo(GX, GY); const lim = Math.min(read - SX, BITS.length * CELL);
+    for (let u = 0; u <= lim; u += .5) { let y = 0; TR.forEach((tt, i) => { const d = u - (tt - SX); y += (i % 2 ? 1 : -1) * 14 * Math.exp(-d * d / 3); }); x.lineTo(GX + u * GS, GY + y); } x.stroke();
+    // bitlər
+    BITS.forEach((b, i) => { if (read - SX >= (i + 1) * CELL) txt(String(b), GX + (i + .5) * CELL * GS, 236, b ? '#2d55c8' : '#5b6475', F(13, 700), 'center'); });
+    if (p >= .86) { rr(222, 84, 134, 46, 9); x.fillStyle = '#e3f5ec'; x.fill(); txt('✔ Kart oxundu', 289, 102, '#0b7a68', F(12, 700), 'center'); txt('**** **** **** 4417', 289, 120, '#0b7a68', F(11, 700), 'center'); }
+    return p < .05 ? 'Kartın arxasındakı <b>maqnit zolağında</b> məlumat kiçik maqnitlər (<b style="color:#e05050">N</b>–<b style="color:#3f7bff">S</b>) şəklində yazılıb. <b>▶ Başlat</b>-a toxunun.' : p < .86 ? 'Kart oxuyucunun <b>yarığından çəkilir</b> (sürüşdürülür). Maqnitlərin istiqaməti dəyişən yerdə <b>başlıqda elektrik impulsu</b> yaranır. İmpulslar <b>0 və 1</b>-ə çevrilir.' : '<b>Nəticə:</b> zolaqdakı <b>kodlaşdırılmış məlumat</b> (kartın nömrəsi, sahibinin adı, bitmə tarixi) kompüterə ötürülür. Bank kartları, otel açar kartları, giriş kartları. <b>Maqnit</b> zolağı lazerlə yox, <b>maqnit başlıq</b> oxuyur.';
+  }
+  const SC = [scanner, barcode, magnet], DUR = [6500, 6000, 6000]; let slow = 1;
+  function frame(pp) { p = pp; x.clearRect(0, 0, W0, H0); msg.innerHTML = SC[mode](p); }
+  function loop(now) { if (!el.isConnected) return; const pp = Math.min(1, (now - t0) / (DUR[mode] * slow)); frame(pp); if (pp < 1) raf = requestAnimationFrame(loop); else el.querySelector('#sgo').textContent = '↻ Yenidən'; }
+  const go = () => { cancelAnimationFrame(raf); t0 = performance.now(); el.querySelector('#sgo').textContent = '⏳ Gedir…'; raf = requestAnimationFrame(loop); };
+  el.querySelector('#sgo').onclick = go;
+  el.querySelector('#sslow').onclick = e => { slow = slow === 1 ? 2.5 : 1; e.target.textContent = slow === 1 ? '🐢 Yavaş' : '🐇 Normal'; go(); };
+  bindSeg(el, i => { mode = i; cancelAnimationFrame(raf); el.querySelector('#sgo').textContent = '▶ Başlat'; frame(0); });
+  frame(0);
+};
+W.scanQuiz = el => mcGame(el, 'Hansı skaner lazımdır?', [
+  { q: 'Mağaza kassasında malın qiymətini oxumaq', o: ['Görüntü skaneri', 'Ştrix-kod skaneri', 'Maqnetik skaner'], a: 1, e: 'Ştrix-kodu lazer şüası ilə oxuyur.' },
+  { q: 'Bank kartının arxasındakı zolaqdan məlumat oxumaq', o: ['Görüntü skaneri', 'Ştrix-kod skaneri', 'Maqnetik skaner'], a: 2, e: 'Maqnit zolağını maqnit başlıq oxuyur.' },
+  { q: 'Köhnə ailə fotosunu kompüterə köçürmək', o: ['Görüntü skaneri', 'Ştrix-kod skaneri', 'Maqnetik skaner'], a: 0, e: 'Fotonu darayıb rastr şəklə çevirir.' },
+  { q: 'Otelin açar kartını qapı oxuyucusundan keçirmək', o: ['Görüntü skaneri', 'Ştrix-kod skaneri', 'Maqnetik skaner'], a: 2, e: 'Belə kartlarda da maqnit zolağı olur.' },
+  { q: 'Kitabxanada kitabın üzərindəki kodu oxumaq', o: ['Görüntü skaneri', 'Ştrix-kod skaneri', 'Maqnetik skaner'], a: 1, e: 'Kitabların üzərində də ştrix-kod olur.' },
+  { q: 'Skanerin işinin nəticəsi hansı formatda olur?', o: ['Vektor', 'Rastr', 'Mətn (txt)'], a: 1, e: 'Skan edilmiş görüntü piksellərdən ibarət rastr fayldır.' },
+  { q: 'Daranmış mətni redaktə oluna bilən mətnə hansı proqram çevirir?', o: ['OCR', 'BIOS', 'Antivirus'], a: 0, e: 'OCR — simvolların optik tanınması.' },
+  { q: 'Skanerin başlıca xarakteristikası hansıdır?', o: ['Çözümlülük (dpi)', 'Takt tezliyi (GHz)', 'Meqapiksel'], a: 0, e: 'dpi — bir düymdəki nöqtələrin sayı.' }
+]);
 W.dpi = el => pixelator(el, 'Skanerin çözümlülüyü (dpi)', 'dpi');
 W.resolution = el => pixelator(el, 'Monitorun çözümlülüyü', 'res');
 
