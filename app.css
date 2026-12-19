@@ -237,3 +237,20 @@ code.v{background:var(--pan2);border-radius:6px;padding:1px 6px}
  .tree.many>.tr-ks>.tr-k>.tree>.tr-n::before{top:50%;left:-7px;transform:translateY(-50%);border:6px solid transparent;border-left:7px solid var(--tl);border-right:0}
 }
 .tree.eq>.tr-ks>.tr-k{flex:1 1 0}
+.pycode .ws{color:var(--mut);opacity:.35}
+.pyg{margin-top:10px;padding:10px;border-radius:12px;background:var(--bluet)}.pyg label{font-size:13px;font-weight:700;color:var(--blue)}
+.pygi{flex:1;resize:vertical;min-height:44px;font-size:16px}.pygr .msg{margin-top:8px}
+details.sol{margin:12px 0;border:2px dashed var(--line);border-radius:14px;padding:4px 12px}
+details.sol summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:40px;display:flex;align-items:center}
+details.sol[open]{padding-bottom:10px}
+.cb.task{background:var(--tealt)}.cb.task .ct{color:var(--teal)}
+.cmpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px}
+.cmpg div{border:2px solid var(--line);border-radius:12px;padding:8px 10px;font:15px "JetBrains Mono",monospace;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.bt{font:700 13px Inter,system-ui,sans-serif;border-radius:8px;padding:2px 8px;color:#fff}.bt.t{background:#178a3e}.bt.f{background:#c3262d}
+.sc{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.sc span{min-width:44px;text-align:center;border:2px solid var(--line);border-radius:10px;padding:4px 2px;font:700 18px "JetBrains Mono",monospace}.sc span small{display:block;font:500 11px Inter,sans-serif;color:var(--mut)}
+.sc span.eq{opacity:.55}.sc span.df{border-color:var(--gold);background:var(--ambt)}.sc span.no{border-style:dashed;opacity:.4}
+.ladder{display:grid;gap:6px;margin-top:10px}.ladder div{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:12px;padding:6px 10px;font:15px "JetBrains Mono",monospace;transition:.25s}
+.ladder .lt{border-color:var(--ok);background:var(--okt)}.ladder .lf{border-color:var(--bad);background:var(--badt);opacity:.85}.ladder .ls{opacity:.4;border-style:dashed}
+.ladder div{flex-wrap:wrap}.ladder code{flex:1 1 auto;white-space:nowrap;font-size:14px}.ladder b{margin-left:auto;font:700 12px Inter,sans-serif;white-space:nowrap}
+.tt2{display:flex;gap:10px;flex-wrap:wrap}.tt2 button{flex:1;min-height:52px;border-radius:12px;border:0;font:800 18px "JetBrains Mono",monospace;color:#fff}
+.fl svg{width:100%;height:auto;max-height:360px}.fl .pth{transition:stroke .3s,stroke-width .3s}

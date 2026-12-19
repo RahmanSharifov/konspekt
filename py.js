@@ -258,7 +258,7 @@ function mkBuiltins(rt) {
     }),
     input: fn('input', args => {
       const pr = args.length ? toStr(args[0]) : '';
-      if (rt.inq.length) { const v = String(rt.inq.shift()); rt.write(pr); rt.write(v + '\n', 'i'); return v; }
+      if (rt.inq.length) { const v = String(rt.inq.shift()); rt.taken.push(v); rt.write(pr); rt.write(v + '\n', 'i'); return v; }
       throw new NeedInput(pr);
     }),
     int: fn('int', args => {
@@ -286,6 +286,8 @@ function mkBuiltins(rt) {
       if (isI(num(v)) && nd >= 0) return num(v);
       const p = Math.pow(10, nd); return parseFloat((rh(+(x * p).toPrecision(15)) / p).toFixed(Math.max(0, nd)));
     }),
+    ord: fn('ord', args => { const v = args[0]; if (!isS(v)) throw TE(`ord() expected string of length 1, but ${tname(v)} found`); const c = [...v]; if (c.length !== 1) throw TE(`ord() expected a character, but string of length ${c.length} found`); return BigInt(c[0].codePointAt(0)); }),
+    chr: fn('chr', args => { const n = Number(toInt(args[0])); if (n < 0 || n > 0x10ffff) throw VE('chr() arg not in range(0x110000)'); return String.fromCodePoint(n); }),
     len: fn('len', args => { const v = args[0]; if (!(isS(v) || isL(v))) throw TE(`object of type '${tname(v)}' has no len()`); return BigInt(v.length); }),
     max: fn('max', args => { const a = args.length === 1 && isL(args[0]) ? args[0] : args; if (!a.length) throw VE('max() arg is an empty sequence'); return a.reduce((m, x) => cmp1('>', x, m) ? x : m); }),
     min: fn('min', args => { const a = args.length === 1 && isL(args[0]) ? args[0] : args; if (!a.length) throw VE('min() arg is an empty sequence'); return a.reduce((m, x) => cmp1('<', x, m) ? x : m); }),
@@ -308,16 +310,85 @@ const MODS = {
   }),
 };
 
+// ---------- proqram: bloklar (if / elif / else) ----------
+function parseProgram(lines) {
+  const L = [];
+  lines.forEach((raw, i) => {
+    if (!raw.trim() || /^\s*#/.test(raw)) return;
+    const m = /^[ \t]*/.exec(raw)[0]; const ind = [...m].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
+    L.push({ i, ind, text: raw.slice(m.length) });
+  });
+  const pe = (type, msg, i) => { const e = new PyErr(type, msg); e.line = i; return e; };
+  function header(l, kw) {
+    let T; try { T = tokenize(l.text); } catch (e) { e.line = l.i; throw e; }
+    let depth = 0, ci = -1;
+    for (let j = 1; j < T.length; j++) { const t = T[j]; if (t.k !== 'op') continue; if ('(['.includes(t.v)) depth++; else if (')]'.includes(t.v)) depth--; else if (!depth && t.v === ':') { ci = j; break; } }
+    if (kw === 'else') {
+      if (ci !== 1) throw pe('SyntaxError', ci < 0 ? "expected ':'" : 'invalid syntax', l.i);
+      return { rest: l.text.slice(T[ci].p + 1) };
+    }
+    const EQ = A => A.some((t, j) => t.k === 'op' && t.v === '=' && !(A[j + 1] && A[j + 1].k === 'op' && A[j + 1].p === t.p + 1));
+    const EQM = "invalid syntax. Maybe you meant '==' or ':=' instead of '='?";
+    if (ci < 0) {
+      const A = T.slice(1); if (EQ(A)) throw pe('SyntaxError', EQM, l.i);
+      let full = false; try { const q = new Parser(A); q.expr(); full = !q.pk(); } catch (e) { }
+      throw pe('SyntaxError', full ? "expected ':'" : 'invalid syntax', l.i);
+    }
+    const CT = T.slice(1, ci);
+    if (!CT.length) throw pe('SyntaxError', 'invalid syntax', l.i);
+    if (EQ(CT)) throw pe('SyntaxError', EQM, l.i);
+    const q = new Parser(CT); let cond;
+    try { cond = q.expr(); if (q.pk()) throw new PyErr('SyntaxError', 'invalid syntax'); } catch (e) { e.line = l.i; throw e; }
+    return { cond, rest: l.text.slice(T[ci].p + 1) };
+  }
+  function body(pos, l, h, kw) { // qaytarır [stmts, newPos]
+    if (h.rest.trim() && !/^\s*#/.test(h.rest)) {
+      let st; try { st = parseLine(h.rest.trim()); } catch (e) { e.line = l.i; throw e; }
+      return [st ? [{ line: l.i, s: st }] : [], pos + 1];
+    }
+    const nx = L[pos + 1];
+    if (!nx || nx.ind <= l.ind) throw pe('IndentationError', `expected an indented block after '${kw}' statement on line ${l.i + 1}`, nx ? nx.i : l.i);
+    return block(pos + 1, nx.ind);
+  }
+  function block(pos, ind) {
+    const out = [];
+    while (pos < L.length) {
+      const l = L[pos];
+      if (l.ind < ind) break;
+      if (l.ind > ind) throw pe('IndentationError', 'unexpected indent', l.i);
+      const kw = (/^(if|elif|else|while|for|def|class|try|pass)\b/.exec(l.text) || [])[1];
+      if (kw === 'elif' || kw === 'else') throw pe('SyntaxError', 'invalid syntax', l.i);
+      if (kw === 'pass') { out.push({ line: l.i, s: { k: 'pass' } }); pos++; continue; }
+      if (kw === 'if') {
+        const br = []; let els = null;
+        let h = header(l, 'if'), r = body(pos, l, h, 'if'); br.push({ line: l.i, cond: h.cond, body: r[0] }); pos = r[1];
+        while (pos < L.length && L[pos].ind === ind) {
+          const m = /^(elif|else)\b/.exec(L[pos].text); if (!m) break;
+          const ll = L[pos];
+          if (m[1] === 'elif') { h = header(ll, 'elif'); r = body(pos, ll, h, 'elif'); br.push({ line: ll.i, cond: h.cond, body: r[0] }); pos = r[1]; }
+          else { h = header(ll, 'else'); r = body(pos, ll, h, 'else'); els = { line: ll.i, body: r[0] }; pos = r[1]; break; }
+        }
+        out.push({ line: l.i, s: { k: 'if', br, els } });
+        continue;
+      }
+      let st; try { st = parseLine(l.text); } catch (e) { e.line = l.i; throw e; }
+      if (st) out.push({ line: l.i, s: st });
+      pos++;
+    }
+    return [out, pos];
+  }
+  if (L.length && L[0].ind > 0) throw pe('IndentationError', 'unexpected indent', L[0].i);
+  return block(0, 0)[0];
+}
+
 function Runtime(code, inputs) {
   this.lines = String(code).replace(/\r/g, '').split('\n');
   this.inq = (inputs || []).slice(); this.G = new Map(); this.out = []; this.B = mkBuiltins(this);
-  this.st = []; this.pc = 0; this.err = null; this.done = false; this.last = -1; this.changed = new Set(); this.wait = null; this.steps = 0;
-  this.lines.forEach((l, i) => {
-    if (this.err) return;
-    try { const s = parseLine(l); if (s) this.st.push({ line: i, s }); }
-    catch (e) { if (e instanceof PyErr) { this.err = e; this.err.line = i; this.done = true; } else throw e; }
-  });
-  if (!this.err && !this.st.length) this.done = true;
+  this.err = null; this.done = false; this.last = -1; this.cur = -1; this.changed = new Set(); this.wait = null; this.steps = 0; this.taken = [];
+  try { this.prog = parseProgram(this.lines); }
+  catch (e) { if (e instanceof PyErr) { this.err = e; this.done = true; return; } throw e; }
+  this.gen = this.run(this.prog);
+  const f = this.gen.next(); if (f.done) this.done = true; else this.cur = f.value.line;
 }
 const R = Runtime.prototype;
 R.write = function (s, t = 'o') { if (!s) return; const l = this.out[this.out.length - 1]; if (l && l.t === t) l.s += s; else this.out.push({ t, s }); };
@@ -357,23 +428,54 @@ R.exec = function (s) {
     case 'assign': { const v = this.ev(s.e); for (const nm of s.names) { this.G.set(nm, v); this.changed.add(nm); } break; }
     case 'aug': { const v = binop(s.op, this.get(s.name), this.ev(s.e)); this.G.set(s.name, v); this.changed.add(s.name); break; }
     case 'expr': this.ev(s.e); break;
+    case 'pass': break;
   }
 };
-// bir addım: {state:'ok'|'input'|'done'|'error'}
+// input gözləyəndə əmri təmiz təkrarlamaq üçün
+R.retry = function* (f, line) {
+  for (;;) {
+    const snap = this.out.map(x => ({ ...x })); this.taken = [];
+    try { return f(); }
+    catch (e) { if (e instanceof NeedInput) { this.inq.unshift(...this.taken); this.out = snap; yield { wait: e.prompt, line }; continue; } throw e; }
+  }
+};
+R.run = function* (stmts) {
+  for (const { line, s } of stmts) {
+    yield { line };
+    if (s.k === 'if') {
+      let done = false;
+      for (const b of s.br) {
+        if (b !== s.br[0]) yield { line: b.line };
+        const c = yield* this.retry(() => this.ev(b.cond), b.line);
+        if (truthy(c)) { yield* this.run(b.body); done = true; break; }
+      }
+      if (!done && s.els) yield* this.run(s.els.body);
+    } else yield* this.retry(() => this.exec(s), line);
+  }
+};
+// generator iki cür yield edir; step növbəti icra ediləcək sətrə qədər irəliləyir
 R.step = function () {
   if (this.done) return this.err ? 'error' : 'done';
-  const cur = this.st[this.pc]; this.changed = new Set(); this.wait = null;
-  try { this.exec(cur.s); this.last = cur.line; this.pc++; this.steps++; if (this.pc >= this.st.length) { this.done = true; return 'done'; } return 'ok'; }
-  catch (e) {
-    if (e instanceof NeedInput) { this.wait = e.prompt; this.last = cur.line; return 'input'; }
-    if (e instanceof PyErr) { this.err = e; e.line = cur.line; this.last = cur.line; this.done = true; return 'error'; }
-    if (e instanceof RangeError) { this.err = new PyErr('MemoryError', 'nəticə çox böyükdür'); this.err.line = cur.line; this.done = true; return 'error'; }
+  this.changed = new Set(); this.wait = null; const line = this.cur;
+  try {
+    for (;;) {
+      const r = this.gen.next();
+      if (r.done) { this.last = line; this.cur = -1; this.done = true; this.steps++; return 'done'; }
+      const v = r.value;
+      if (v.wait != null) { this.wait = v.wait; return 'input'; }
+      this.last = line; this.cur = v.line; this.steps++;
+      if (this.steps > 20000) throw new PyErr('Dəstəklənmir', 'proqram çox uzun işləyir (20000 addımdan çox)');
+      return 'ok';
+    }
+  } catch (e) {
+    if (e instanceof PyErr) { this.err = e; e.line = line; this.last = line; this.done = true; return 'error'; }
+    if (e instanceof RangeError) { this.err = new PyErr('MemoryError', 'nəticə çox böyükdür'); this.err.line = line; this.done = true; return 'error'; }
     throw e;
   }
 };
-R.nextLine = function () { return this.done ? -1 : this.st[this.pc].line; };
+R.nextLine = function () { return this.done ? -1 : this.cur; };
 R.feed = function (v) { this.inq.push(v); };
-R.runAll = function (max = 5000) { let r; for (let i = 0; i < max; i++) { r = this.step(); if (r !== 'ok') return r; } return r; };
+R.runAll = function (max = 30000) { let r; for (let i = 0; i < max; i++) { r = this.step(); if (r !== 'ok') return r; } return r; };
 
 // tək ifadəni hesabla (vidjetlər üçün)
 function evalExpr(src, pre = 'import math') {
@@ -387,7 +489,7 @@ function run(code, inputs) { const rt = new Runtime(code, inputs); const r = rt.
 
 // ---------- ekran: rəngli kod və izləyici ----------
 const ESC = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const BI = new Set(['print', 'input', 'int', 'float', 'str', 'type', 'abs', 'round', 'len', 'max', 'min', 'bool', 'list']);
+const BI = new Set(['ord', 'chr', 'print', 'input', 'int', 'float', 'str', 'type', 'abs', 'round', 'len', 'max', 'min', 'bool', 'list']);
 function hlLine(l) {
   let o = '', i = 0;
   while (i < l.length) {
@@ -412,6 +514,7 @@ function mount(el, cfg) {
   const lines = () => code.split('\n');
   el.innerHTML = `${cfg.title !== false ? `<div class="wh"><i>${cfg.free ? 'SINAQ MEYDANÇASI' : 'PYTHON'}</i>${ESC(cfg.title || (cfg.free ? 'Öz kodunu yaz və işlət' : 'Kodu işlət'))}</div>` : ''}
   <div class="pybox"><div class="pyhd"><span class="dots"><i></i><i></i><i></i></span><span class="fn">${ESC(cfg.file || 'main.py')}</span><button class="pyed" type="button">✏ Dəyiş</button></div><div class="pycode"></div></div>
+  ${cfg.guess ? `<div class="pyg"><label>Sənin cavabın (əvvəlcə özün tap):</label><div class="row" style="gap:8px;flex-wrap:nowrap"><textarea class="inp pygi" rows="1" autocapitalize="off" spellcheck="false" placeholder="${cfg.inp && cfg.inp.length ? 'nəticəni yaz…' : 'məs. A B'}"></textarea><button class="btn" data-a="guess">Yoxla</button></div><div class="pygr"></div></div>` : ''}
   <div class="pybt"><button class="btn" data-a="run">▶ İşlət</button><button class="btn g" data-a="step">👣 Addım-addım</button><button class="btn g" data-a="reset" hidden>↺</button></div>
   <div class="pyvars" hidden></div><div class="pycon" hidden></div>`;
   const $ = s => el.querySelector(s), box = $('.pycode'), con = $('.pycon'), vars = $('.pyvars');
@@ -424,14 +527,14 @@ function mount(el, cfg) {
     }
     $('.pyed').hidden = false;
     const cur = rt && mode === 'step' && !rt.done ? rt.nextLine() : -1, last = rt && mode === 'step' ? rt.last : -1;
-    box.innerHTML = lines().map((l, i) => `<div class="ln${i === errL ? ' er' : i === cur ? ' nx' : i === last ? ' ls' : ''}"><span class="n">${i === cur ? '➜' : i + 1}</span><span class="tx">${hlLine(l) || ' '}</span></div>`).join('');
+    box.innerHTML = lines().map((l, i) => { const ws = /^ */.exec(l)[0].length; return `<div class="ln${i === errL ? ' er' : i === cur ? ' nx' : i === last ? ' ls' : ''}"><span class="n">${i === cur ? '➜' : i + 1}</span><span class="tx">${ws ? `<span class="ws">${'·'.repeat(ws)}</span>` : ''}${hlLine(l.slice(ws)) || ' '}</span></div>`; }).join('');
   }
   function clear() { rt = null; mode = ''; inK = 0; con.hidden = true; vars.hidden = true; $('[data-a="reset"]').hidden = true; $('[data-a="step"]').textContent = '👣 Addım-addım'; if (!editing) drawCode(); }
   function drawVars() {
     if (mode !== 'step') { vars.hidden = true; return; }
     const G = [...rt.G.entries()].filter(([k]) => k !== '__r');
     vars.hidden = false;
-    vars.innerHTML = `<div class="pvh">Yaddaş (dəyişənlər) · addım ${rt.steps}/${rt.st.length}</div>` + (G.length ? `<div class="pvg">${G.map(([k, v]) => { const t = tname(v); return `<div class="pv${rt.changed.has(k) ? ' ch' : ''}"><b>${ESC(k)}</b><span class="pvv">${ESC(v && v.mod ? 'math modulu' : v && v.fn ? 'funksiya' : repr(v).slice(0, 80))}</span><em class="ty ${t}">${TB[t] || t}</em></div>`; }).join('')}</div>` : '<div class="pve">Hələ dəyişən yoxdur</div>');
+    vars.innerHTML = `<div class="pvh">Yaddaş (dəyişənlər) · addım ${rt.steps}</div>` + (G.length ? `<div class="pvg">${G.map(([k, v]) => { const t = tname(v); return `<div class="pv${rt.changed.has(k) ? ' ch' : ''}"><b>${ESC(k)}</b><span class="pvv">${ESC(v && v.mod ? 'math modulu' : v && v.fn ? 'funksiya' : repr(v).slice(0, 80))}</span><em class="ty ${t}">${TB[t] || t}</em></div>`; }).join('')}</div>` : '<div class="pve">Hələ dəyişən yoxdur</div>');
   }
   function drawCon(st) {
     con.hidden = false;
@@ -468,6 +571,16 @@ function mount(el, cfg) {
     const a = b.dataset.a;
     if (a === 'reset') { $('[data-a="step"]').disabled = false; return clear(); }
     if (a === 'run') return start('run');
+    if (a === 'guess') {
+      const g = $('.pygi').value; if (!g.trim()) return;
+      const r = run(code, cfg.inp || []); const nz = x => x.replace(/[\s]+/g, ' ').trim();
+      let real = r.out; (cfg.inp || []).forEach(v => { real = real.replace(new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\n'), ''); });
+      if (cfg.inp && cfg.inp.length) real = r.out.split('\n').filter((_, k) => k >= cfg.inp.length).join('\n');
+      const want = r.err ? r.err.type : real;
+      const okk = r.err ? new RegExp(r.err.type.replace('Error', ''), 'i').test(g) || /xəta|error/i.test(g) : nz(g) === nz(real) || (nz(real) === '' && /heç|hec|bo[sş]/i.test(g));
+      $('.pygr').innerHTML = `<div class="msg ${okk ? 'ok' : 'bad'}">${okk ? 'Düzdür! ' : 'Səhvdir. '}Düzgün cavab: <b style="font-family:JetBrains Mono,monospace">${r.err ? ESC(r.err.type) + ' — proqram xəta verir' : nz(real) ? ESC(nz(real)) : '(ekrana heç nə çıxmır)'}</b>${r.err && hint(r.err) ? `<br><small>${ESC(hint(r.err))}</small>` : ''}<br><small>İndi ▶ İşlət və ya 👣 Addım-addım ilə yoxla.</small></div>`;
+      return;
+    }
     if (a === 'step') { if (rt && mode === 'step' && !rt.done) { if (rt.wait != null) { con.querySelector('.cinp')?.focus(); return; } return advance(); } return start('step'); }
   });
   $('.pyed').onclick = () => { editing = true; clear(); drawCode(); setTimeout(() => box.querySelector('textarea')?.focus(), 20); };
@@ -489,6 +602,11 @@ function hint(e) {
   if (/not callable/.test(e.message)) return 'Bu ad artıq funksiya deyil — ona qiymət verilib (məsələn, print = 5). Ona görə çağırmaq olmur.';
   if (/concatenate str/.test(e.message)) return 'Mətnə (str) yalnız mətn birləşdirmək olar. Ədədi əvvəl str() ilə mətnə çevirin.';
   if (/unsupported operand.*'(int|float)' and 'str'|unsupported operand.*'str' and '(int|float)'/.test(e.message)) return 'Ədədlə mətn arasında bu əməl olmur. Mətni int() və ya float() ilə ədədə çevirin.';
+  if (/expected ':'/.test(e.message)) return 'Şərtdən (if, elif) və else-dən sonra iki nöqtə ( : ) unudulub.';
+  if (/expected an indented block/.test(e.message)) return 'if / else-dən sonrakı sətir soldan boşluqla (girinti, adətən 4 boşluq) yazılmalıdır.';
+  if (/unexpected indent/.test(e.message)) return 'Bu sətrin əvvəlində artıq boşluq var: o, heç bir if-ə aid deyil, amma girintilidir.';
+  if (/Maybe you meant '=='/.test(e.message)) return 'Müqayisə üçün qoşa == yazılır. Tək = dəyişənə qiymət verir.';
+  if (/name '(true|false)' is not defined/.test(e.message)) return 'True və False yalnız böyük hərflə yazılır.';
   if (/math domain/.test(e.message)) return 'Mənfi ədədin kvadrat kökü yoxdur.';
   return HINT[e.type] ?? '';
 }

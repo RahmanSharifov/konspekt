@@ -35,6 +35,8 @@ function block(b,i){
  const [k,v,x]=b;
  if(k==='tree')return treeHTML(v,x,true);
  if(k==='code')return `<div class="w" data-py="${i}"></div>`;
+ if(k==='sol')return `<details class="sol"><summary>${esc((x&&x.label)||'💡 Nümunə həllə bax')}</summary><div class="w" data-py="${i}"></div></details>`;
+ if(k==='task')return `<div class="cb task"><div class="ct">✍️ SƏRBƏST İŞ</div>${v.startsWith('<p')?v:'<p>'+v+'</p>'}</div>`;
  if(k==='pre')return `<pre class="pyc">${window.PY?PY.hl(v):esc(v)}</pre>`;
  if(k==='p')return `<p>${v}</p>`;
  if(k==='h')return `<h3>${v}</h3>`;

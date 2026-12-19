@@ -220,4 +220,74 @@ W.pyBank = el => {
   }
   draw();
 };
+
+// ===== Dərs 2: şərt operatoru =====
+const BT = v => `<span class="bt ${v ? 't' : 'f'}">${v ? 'True' : 'False'}</span>`;
+W.cmpLab = el => {
+  el.innerHTML = head('6 müqayisə operatoru', 'TƏCRÜBƏ') + `<div class="plg two"><label>a = <input class="inp" id="ca" value="10" inputmode="decimal"></label><label>b = <input class="inp" id="cb" value="10" inputmode="decimal"></label></div><div class="chips">${[['10', '10'], ['7', '3'], ['4', '4.0'], ['-5', '2'], ['"abc"', '"abd"'], ['"2"', '"10"']].map(([a, b]) => `<button class="chip" data-a='${X(a)}' data-b='${X(b)}'>${X(a)} və ${X(b)}</button>`).join('')}</div><div class="cmpg"></div>`;
+  const upd = () => {
+    const a = el.querySelector('#ca').value.trim() || '0', b = el.querySelector('#cb').value.trim() || '0';
+    el.querySelector('.cmpg').innerHTML = ['==', '!=', '>', '<', '>=', '<='].map(o => { const r = ev(`(${a}) ${o} (${b})`); return `<div><code>${X(a)} ${o} ${X(b)}</code>${r.err ? `<small style="color:var(--bad)">${X(r.err.type)}</small>` : BT(r.v)}</div>`; }).join('');
+  };
+  el.querySelectorAll('input').forEach(i => i.oninput = upd);
+  el.querySelectorAll('[data-a]').forEach(c => c.onclick = () => { el.querySelector('#ca').value = c.dataset.a; el.querySelector('#cb').value = c.dataset.b; upd(); });
+  upd();
+};
+W.strCmp = el => {
+  el.innerHTML = head('Sətirlər simvol-simvol müqayisə olunur', 'TƏCRÜBƏ') + `<div class="plg two"><label>1-ci sətir<input class="inp" id="s1" value="2" autocapitalize="off" spellcheck="false"></label><label>2-ci sətir<input class="inp" id="s2" value="10" autocapitalize="off" spellcheck="false"></label></div><div class="chips">${[['2', '10'], ['92', '1191919'], ['abc', 'abd'], ['Alma', 'alma'], ['Kitab', 'kitab'], ['əl', 'zoo'], ['alma', 'almaz']].map(([a, b]) => `<button class="chip" data-a="${X(a)}" data-b="${X(b)}">"${X(a)}" və "${X(b)}"</button>`).join('')}</div><div id="sv"></div>`;
+  const upd = () => {
+    const a = [...el.querySelector('#s1').value], b = [...el.querySelector('#s2').value], n = Math.max(a.length, b.length);
+    let d = -1; for (let i = 0; i < n; i++) if (a[i] !== b[i]) { d = i; break; }
+    const row = (A) => `<div class="sc">${Array.from({ length: n }, (_, i) => A[i] === undefined ? `<span class="no">∅<small>yoxdur</small></span>` : `<span class="${i < d || d < 0 ? 'eq' : i === d ? 'df' : 'no'}">${X(A[i])}<small>${A[i].codePointAt(0)}</small></span>`).join('')}</div>`;
+    const sa = a.join(''), sb = b.join(''), gt = sa > sb, eq = sa === sb;
+    let why;
+    if (eq) why = 'Bütün simvollar eynidir — sətirlər bərabərdir.';
+    else if (a[d] === undefined || b[d] === undefined) why = `İlk ${d} simvol eynidir, amma ${a[d] === undefined ? '1-ci' : '2-ci'} sətir qurtardı. Qısa olan sətir kiçik sayılır.`;
+    else why = `İlk fərqli simvol ${d + 1}-ci yerdədir: "${X(a[d])}" (${a[d].codePointAt(0)}) və "${X(b[d])}" (${b[d].codePointAt(0)}). Kodu böyük olan böyükdür.`;
+    el.querySelector('#sv').innerHTML = row(a) + row(b) + `<div class="msg ${eq ? '' : 'ok'}">${why}<br><b style="font-family:JetBrains Mono,monospace">"${X(sa)}" ${eq ? '==' : gt ? '>' : '<'} "${X(sb)}"</b> → <code>"${X(sa)}" &gt; "${X(sb)}"</code> ${BT(gt)}</div>`;
+  };
+  el.querySelectorAll('input').forEach(i => i.oninput = upd);
+  el.querySelectorAll('[data-a]').forEach(c => c.onclick = () => { el.querySelector('#s1').value = c.dataset.a; el.querySelector('#s2').value = c.dataset.b; upd(); });
+  upd();
+};
+function traceLines(code) { const rt = new PY.Runtime(code, []); const seen = new Set(); if (rt.cur >= 0) seen.add(rt.cur); let st; for (let i = 0; i < 500; i++) { st = rt.step(); if (rt.cur >= 0) seen.add(rt.cur); if (st !== 'ok') break; } return { seen, out: rt.text(), err: rt.err }; }
+W.ifPath = el => {
+  const V = [['if', 'x = {X}\nif x > 10:\n    print("böyük")\nprint("son")'], ['if – else', 'x = {X}\nif x > 10:\n    print("böyük")\nelse:\n    print("kiçik və ya bərabər")\nprint("son")'], ['if – elif – else', 'x = {X}\nif x > 10:\n    print("böyük")\nelif x > 5:\n    print("orta")\nelse:\n    print("kiçik")\nprint("son")']];
+  let k = 0, x = 7;
+  el.innerHTML = head('Proqram hansı yolla gedir?', 'ANİMASİYA') + `<div class="ctabs">${V.map((v, i) => `<button data-k="${i}" class="${i ? '' : 'on'}" style="font-family:JetBrains Mono,monospace">${v[0]}</button>`).join('')}</div><label>x = <b id="xv">7</b><input type="range" min="0" max="20" value="7" id="xr" style="width:100%"></label><div class="pybox" style="margin-top:8px"><div class="pycode ifp"></div></div><div class="pycon" style="margin-top:8px"><div class="ch">▶ Ekran</div><pre class="ifo"></pre></div><p style="font-size:13px;color:var(--mut);margin:6px 0 0">Yaşıl sətirlər icra olunur, solğun sətirlər keçilir.</p>`;
+  const upd = () => {
+    const code = V[k][1].replace('{X}', x), L = code.split('\n'), t = traceLines(code);
+    el.querySelector('.ifp').innerHTML = L.map((l, i) => {
+      const ws = /^ */.exec(l)[0].length; let badge = '';
+      const m = /^\s*(if|elif) (.*):$/.exec(l); if (m) badge = t.seen.has(i) ? ' ' + BT(ev(`${x} ${m[2].replace(/^x/, '')}`).v) : ' <span class="bt" style="background:#6b7280">yoxlanmadı</span>';
+      const on = t.seen.has(i) || (/^\s*else:/.test(l) && L.slice(i + 1).some((q, j) => t.seen.has(i + 1 + j) && /^\s{4}/.test(q) && !L.slice(i + 1, i + 1 + j).some(z => /^\S/.test(z))));
+      return `<div class="ln ${on ? 'ls' : ''}" style="${on ? '' : 'opacity:.4'}"><span class="n">${i + 1}</span><span class="tx">${ws ? `<span class="ws">${'·'.repeat(ws)}</span>` : ''}${PY.hlLine(l.slice(ws))}${badge}</span></div>`;
+    }).join('');
+    el.querySelector('.ifo').textContent = t.out;
+  };
+  el.querySelector('#xr').oninput = e => { x = +e.target.value; el.querySelector('#xv').textContent = x; upd(); };
+  el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { k = +b.dataset.k; el.querySelectorAll('[data-k]').forEach(z => z.classList.toggle('on', z === b)); upd(); });
+  upd();
+};
+W.elifLab = el => {
+  const C = [[90, 'A'], [80, 'B'], [70, 'C'], [60, 'D'], [50, 'E']];
+  el.innerHTML = head('elif pilləkəni: yalnız ilk doğru şərt işləyir', 'ANİMASİYA') + `<label>score = <b id="sv2">85</b><input type="range" min="0" max="100" value="85" id="sr" style="width:100%"></label><div class="ladder"></div><div class="msg" id="lm"></div>`;
+  const upd = () => {
+    const sc = +el.querySelector('#sr').value; el.querySelector('#sv2').textContent = sc;
+    let hit = C.findIndex(([v]) => sc >= v); if (hit < 0) hit = C.length;
+    el.querySelector('.ladder').innerHTML = C.map(([v, g], i) => `<div class="${i < hit ? 'lf' : i === hit ? 'lt' : 'ls'}"><code>${i ? 'elif' : 'if'} score &gt;= ${v}: print("${g}")</code><b>${i < hit ? 'False' : i === hit ? 'True ✔ icra olunur' : 'yoxlanmadı'}</b></div>`).join('') + `<div class="${hit === C.length ? 'lt' : 'ls'}"><code>else: print("F")</code><b>${hit === C.length ? '✔ icra olunur' : 'keçildi'}</b></div>`;
+    el.querySelector('#lm').innerHTML = `Ekrana: <b style="font-family:JetBrains Mono,monospace">${hit < C.length ? C[hit][1] : 'F'}</b>. ${hit > 0 && hit < C.length ? `Aşağıdakı şərtlər də doğru ola bilərdi, amma onlar <b>yoxlanmır</b> — ilk doğru şərt tapılan kimi pilləkəndən çıxılır.` : ''}`;
+  };
+  el.querySelector('#sr').oninput = upd; upd();
+};
+W.truthLab = el => {
+  let A = true, B = false;
+  el.innerHTML = head('and, or, not: düymələrə toxun', 'TƏCRÜBƏ') + `<div class="tt2"><button id="ta"></button><button id="tb"></button></div><div class="cmpg" id="tr"></div>`;
+  const upd = () => {
+    const s = (b, n, v) => { b.textContent = `${n} = ${v ? 'True' : 'False'}`; b.style.background = v ? '#178a3e' : '#c3262d'; };
+    s(el.querySelector('#ta'), 'A', A); s(el.querySelector('#tb'), 'B', B);
+    el.querySelector('#tr').innerHTML = [['A and B', A && B], ['A or B', A || B], ['not A', !A], ['not B', !B]].map(([e, v]) => `<div><code>${e}</code>${BT(v)}</div>`).join('');
+  };
+  el.querySelector('#ta').onclick = () => { A = !A; upd(); }; el.querySelector('#tb').onclick = () => { B = !B; upd(); }; upd();
+};
 }
