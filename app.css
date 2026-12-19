@@ -256,4 +256,4 @@ details.sol[open]{padding-bottom:10px}
 .fl svg{width:100%;height:auto;max-height:360px}.fl .pth{transition:stroke .3s,stroke-width .3s}
 
 /* kodda != >= <= // ** birləşməsin (ligatura yox) */
-html,body,body *{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0,"dlig" 0}
+html,body,body *,input,textarea{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0,"dlig" 0!important}
