@@ -290,4 +290,80 @@ W.truthLab = el => {
   };
   el.querySelector('#ta').onclick = () => { A = !A; upd(); }; el.querySelector('#tb').onclick = () => { B = !B; upd(); }; upd();
 };
+
+// ===== Dərs 3–4: dövrlər =====
+W.rangeLab = el => {
+  el.innerHTML = head('range() laboratoriyası', 'TƏCRÜBƏ') + `<div class="plg"><label>başlanğıc<input class="inp" id="ra" value="1" inputmode="numeric"></label><label>son<input class="inp" id="rb" value="10" inputmode="numeric"></label><label>addım<input class="inp" id="rc" value="3" inputmode="numeric"></label></div><div class="chips">${[['', '5', ''], ['2', '6', ''], ['1', '10', '3'], ['4', '16', '4'], ['10', '0', '-2'], ['5', '1', ''], ['3', '30', '5'], ['1', '5', '0']].map(([a, b, c]) => `<button class="chip" data-a="${a}" data-b="${b}" data-c="${c}">range(${[a, b, c].filter(x => x !== '').join(', ')})</button>`).join('')}</div><pre class="pyc" id="rcode"></pre><div class="rax"></div><div class="msg" id="rmsg"></div>`;
+  const $ = s => el.querySelector(s);
+  const upd = () => {
+    const a = $('#ra').value.trim(), b = $('#rb').value.trim(), c = $('#rc').value.trim();
+    const args = (a === '' && c === '' ? [b] : c === '' ? [a, b] : [a || '0', b, c]).filter(x => x !== '');
+    const ex = `range(${args.join(', ')})`; $('#rcode').innerHTML = PY.hl(`for i in ${ex}:\n    print(i, end=" ")`);
+    const r = ev(`list(${ex})`);
+    if (r.err) { $('.rax').innerHTML = ''; $('#rmsg').className = 'msg bad'; $('#rmsg').innerHTML = `<b>${X(r.err.type)}</b>: ${X(r.err.message)}<br><small>${X(PY.hint(r.err))}</small>`; return; }
+    const V = r.v.map(Number), A = args.map(Number), st = A.length === 1 ? 0 : A[0], en = A.length === 1 ? A[0] : A[1], sp = A.length === 3 ? A[2] : 1;
+    const lo = Math.min(st, en, ...V), hi = Math.max(st, en, ...V), span = Math.max(1, hi - lo);
+    if (span > 60) { $('.rax').innerHTML = ''; } else {
+      const X0 = v => 14 + (v - lo) / span * 300;
+      let svg = `<svg viewBox="0 0 330 70" class="rsvg"><line x1="6" y1="44" x2="324" y2="44" stroke="currentColor" opacity=".35"/>`;
+      for (let v = lo; v <= hi; v++) svg += `<line x1="${X0(v)}" y1="40" x2="${X0(v)}" y2="48" stroke="currentColor" opacity=".35"/>${span <= 20 || v % 5 === 0 ? `<text x="${X0(v)}" y="62" font-size="9" text-anchor="middle" fill="currentColor" opacity=".6">${v}</text>` : ''}`;
+      V.forEach((v, i) => { if (i) svg += `<path d="M${X0(V[i - 1])} 38 Q ${(X0(V[i - 1]) + X0(v)) / 2} ${14} ${X0(v)} 38" fill="none" stroke="var(--blue)" stroke-width="1.6" class="rarc" style="animation-delay:${i * .25}s"/>`; });
+      V.forEach((v, i) => { svg += `<circle cx="${X0(v)}" cy="44" r="7" fill="var(--blue)" class="rdot" style="animation-delay:${i * .25}s"/><text x="${X0(v)}" y="47.5" font-size="8" text-anchor="middle" fill="#fff" class="rdot" style="animation-delay:${i * .25}s">${v}</text>`; });
+      svg += `<text x="${X0(en)}" y="48" font-size="14" text-anchor="middle" fill="var(--bad)" font-weight="800">✕</text><text x="${X0(en)}" y="28" font-size="8" text-anchor="middle" fill="var(--bad)">son</text></svg>`;
+      $('.rax').innerHTML = svg;
+    }
+    $('#rmsg').className = 'msg ' + (V.length ? 'ok' : '');
+    $('#rmsg').innerHTML = V.length ? `Ardıcıllıq: <b style="font-family:JetBrains Mono,monospace">${V.join(' ')}</b><br>Dövr <b>${V.length}</b> dəfə işləyir. Son qiymət (${en}) daxil deyil.` : `Ardıcıllıq <b>boşdur</b> — dövrün gövdəsi bir dəfə də icra olunmur (xəta yoxdur). ${sp > 0 ? 'Addım müsbətdir, deməli başlanğıc sondan kiçik olmalıdır.' : 'Addım mənfidir, deməli başlanğıc sondan böyük olmalıdır.'}`;
+  };
+  el.querySelectorAll('input').forEach(i => i.oninput = upd);
+  el.querySelectorAll('[data-b]').forEach(c => c.onclick = () => { $('#ra').value = c.dataset.a; $('#rb').value = c.dataset.b; $('#rc').value = c.dataset.c; upd(); });
+  upd();
+};
+function traceTable(el, title, code, cols, loopLine) {
+  el.innerHTML = head(title, 'İZLƏMƏ CƏDVƏLİ') + `<pre class="pyc">${PY.hl(code)}</pre><div class="scroll"><table class="t ttab"><thead><tr><th>Təkrar</th>${cols.map(c => `<th>${X(c[0])}</th>`).join('')}</tr></thead><tbody></tbody></table></div><div class="msg ttm" hidden></div><div class="row" style="margin-top:10px"><button class="btn g" data-r>↺</button><button class="btn" data-n style="flex:1">Növbəti təkrar ▶</button><button class="btn g" data-all>Hamısı</button></div>`;
+  let rows = [], k = 0, fin = '';
+  const build = () => {
+    rows = []; const rt = new PY.Runtime(code, []);
+    for (let g = 0; g < 4000 && !rt.done; g++) {
+      if (rt.cur === loopLine) { const snap = {}; rt.G.forEach((v, n) => snap[n] = v); const c = ev(`${cols.find(c => c[2])?.[2] || 'True'}`.replace(/\b[a-z_]\w*\b/gi, n => n in snap ? PY.repr(snap[n]) : n)); rows.push(cols.map(c => c[1](snap)));
+      }
+      rt.step();
+    }
+    fin = rt.text();
+  };
+  const tb = el.querySelector('tbody'), m = el.querySelector('.ttm');
+  const draw = () => {
+    tb.innerHTML = rows.slice(0, k).map((r, i) => `<tr class="${i === k - 1 ? 'tnew' : ''}"><td>${i === rows.length - 1 ? '—' : i + 1}</td>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('');
+    el.querySelector('[data-n]').disabled = k >= rows.length;
+    m.hidden = k < rows.length; m.innerHTML = `Şərt ödənmədi — dövr bitdi. Ekranda: <b style="font-family:JetBrains Mono,monospace;white-space:pre-wrap">${X(fin.trim().replace(/\n/g, ' '))}</b>`;
+  };
+  el.querySelector('[data-n]').onclick = () => { k++; draw(); };
+  el.querySelector('[data-all]').onclick = () => { k = rows.length; draw(); };
+  el.querySelector('[data-r]').onclick = () => { k = 0; draw(); };
+  build(); draw();
+}
+const R_ = v => X(PY.repr(v));
+const CND = (e, s) => { const r = ev(e.replace(/\b([a-z_]\w*)\b/gi, n => n in s ? PY.repr(s[n]) : n)); return r.err ? '?' : `<code>${X(e.replace(/\b([a-z_]\w*)\b/gi, n => n in s ? PY.repr(s[n]) : n))}</code> → ${r.v ? '<b style="color:var(--ok)">True</b>' : '<b style="color:var(--bad)">False</b>'}`; };
+W.trW15 = el => traceTable(el, '1-dən 5-ə qədər: kompüter necə “oxuyur”?', 'i = 1\nwhile i <= 5:\n    print(i)\n    i = i + 1', [['i', s => R_(s.i)], ['Şərt i <= 5', s => CND('i <= 5', s)], ['print(i)', s => s.i <= 5n ? R_(s.i) : '—']], 1);
+W.trSum = el => traceTable(el, 'Cəm: hər təkrarda x və sum', 'sum = 0\nx = 10\nwhile x > 0:\n    sum = sum + x\n    x = x - 1\nprint(sum)', [['x', s => R_(s.x)], ['sum', s => R_(s.sum)], ['Şərt x > 0', s => CND('x > 0', s)]], 2);
+W.trFor = el => traceTable(el, 'for: neçə dəfə təkrarlanır?', 's = 0\nfor i in range(1, 6):\n    s = s + i\nprint(s)', [['i', s => 'i' in s ? R_(s.i) : '—'], ['s (gövdədən əvvəl)', s => R_(s.s)]], 1);
+W.bcLab = el => {
+  let mode = 'break', k = 5, busy = false;
+  el.innerHTML = head('break və continue: fərqi gör', 'ANİMASİYA') + `<div class="ctabs"><button data-m="break" class="on">break</button><button data-m="continue">continue</button></div><label>şərt: i == <b id="bk">5</b><input type="range" min="1" max="9" value="5" id="bkr" style="width:100%"></label><pre class="pyc bcc"></pre><div class="bcb">${Array.from({ length: 9 }, (_, i) => `<span data-i="${i + 1}">${i + 1}</span>`).join('')}</div><div class="pycon" style="margin-top:8px"><div class="ch">▶ Ekran</div><pre class="bco"> </pre></div><div class="msg bcm"></div><button class="btn" id="bgo" style="width:100%;margin-top:8px">▶ İşlət</button>`;
+  const $ = s => el.querySelector(s);
+  const code = () => `for i in range(1, 10):\n    if i == ${k}:\n        ${mode}\n    print(i, end=" ")`;
+  const reset = () => { $('.bcc').innerHTML = PY.hl(code()); el.querySelectorAll('.bcb span').forEach(s => s.className = ''); $('.bco').textContent = ' '; $('.bcm').innerHTML = mode === 'break' ? '<b>break</b> → «bəsdir, dövrdən çıx!»' : '<b>continue</b> → «bu dəfəni burax, növbətinə keç!»'; };
+  $('#bgo').onclick = async () => {
+    if (busy) return; busy = true; reset(); let out = '';
+    for (let i = 1; i <= 9; i++) {
+      const sp = el.querySelector(`[data-i="${i}"]`); sp.className = 'cur'; await new Promise(r => setTimeout(r, 380));
+      if (i === k) { sp.className = mode === 'break' ? 'stop' : 'skip'; if (mode === 'break') { for (let j = i + 1; j <= 9; j++) el.querySelector(`[data-i="${j}"]`).className = 'never'; $('.bcm').innerHTML = `i = ${k}: <b>break</b> işlədi — dövr dayandı, ${k} və sonrakılar çap olunmadı.`; break; } $('.bcm').innerHTML = `i = ${k}: <b>continue</b> — print atlandı, dövr davam edir.`; continue; }
+      sp.className = 'done'; out += i + ' '; $('.bco').textContent = out;
+    }
+    busy = false;
+  };
+  $('#bkr').oninput = e => { k = +e.target.value; $('#bk').textContent = k; reset(); };
+  el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; el.querySelectorAll('[data-m]').forEach(z => z.classList.toggle('on', z === b)); reset(); });
+  reset();
+};
 }

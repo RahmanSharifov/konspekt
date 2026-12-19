@@ -6,7 +6,7 @@ class PyErr extends Error { constructor(type, msg) { super(msg); this.type = typ
 class NeedInput { constructor(prompt) { this.prompt = prompt; } }
 const isI = v => typeof v === 'bigint', isF = v => typeof v === 'number', isS = v => typeof v === 'string', isB = v => typeof v === 'boolean', isL = Array.isArray;
 const isN = v => isI(v) || isF(v) || isB(v);
-const tname = v => v === null ? 'NoneType' : isB(v) ? 'bool' : isI(v) ? 'int' : isF(v) ? 'float' : isS(v) ? 'str' : isL(v) ? 'list' : v.cls ? 'type' : v.fn ? 'builtin_function_or_method' : v.mod ? 'module' : 'object';
+const tname = v => v === null ? 'NoneType' : isB(v) ? 'bool' : isI(v) ? 'int' : isF(v) ? 'float' : isS(v) ? 'str' : isL(v) ? 'list' : v.range ? 'range' : v.cls ? 'type' : v.fn ? 'builtin_function_or_method' : v.mod ? 'module' : 'object';
 const TE = m => new PyErr('TypeError', m), VE = m => new PyErr('ValueError', m);
 
 function fRepr(x) {
@@ -26,6 +26,7 @@ function toStr(v) {
   if (v === null) return 'None'; if (isB(v)) return v ? 'True' : 'False';
   if (isI(v)) return v.toString(); if (isF(v)) return fRepr(v); if (isS(v)) return v;
   if (isL(v)) return '[' + v.map(repr).join(', ') + ']';
+  if (v.range) return `range(${v.range[0]}, ${v.range[1]}${v.range[2] !== 1n ? ', ' + v.range[2] : ''})`;
   if (v.cls) return `<class '${v.cls}'>`; if (v.fn) return `<built-in function ${v.name}>`; if (v.mod) return `<module '${v.mod}' (built-in)>`;
   return '?';
 }
@@ -33,7 +34,7 @@ const truthy = v => v === null ? false : isB(v) ? v : isI(v) ? v !== 0n : isF(v)
 
 // ---------- tokenlər ----------
 const ID = /[\p{L}_][\p{L}\p{N}_]*/uy, NUM = /(\d[\d_]*)?(\.\d[\d_]*|\.)?([eE][+-]?\d+)?/y;
-const OPS = ['**=', '//=', '**', '//', '==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '+', '-', '*', '/', '%', '(', ')', '[', ']', ',', '=', '.', '<', '>', ':'];
+const OPS = ['**=', '//=', '**', '//', '==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '+', '-', '*', '/', '%', '(', ')', '[', ']', ',', '=', '.', '<', '>', ':', ';'];
 function tokenize(s) {
   const T = []; let i = 0;
   while (i < s.length) {
@@ -286,16 +287,31 @@ function mkBuiltins(rt) {
       if (isI(num(v)) && nd >= 0) return num(v);
       const p = Math.pow(10, nd); return parseFloat((rh(+(x * p).toPrecision(15)) / p).toFixed(Math.max(0, nd)));
     }),
+    range: fn('range', args => {
+      if (!args.length || args.length > 3) throw TE(`range expected at least 1 argument, got ${args.length}`);
+      const A = args.map(x => { if (isF(x)) throw TE("'float' object cannot be interpreted as an integer"); return toInt(x); });
+      const [a, b, c] = A.length === 1 ? [0n, A[0], 1n] : [A[0], A[1], A[2] ?? 1n];
+      if (c === 0n) throw VE('range() arg 3 must not be zero');
+      return { range: [a, b, c] };
+    }),
+    list: fn('list', args => args.length ? [...iter(args[0])] : []),
     ord: fn('ord', args => { const v = args[0]; if (!isS(v)) throw TE(`ord() expected string of length 1, but ${tname(v)} found`); const c = [...v]; if (c.length !== 1) throw TE(`ord() expected a character, but string of length ${c.length} found`); return BigInt(c[0].codePointAt(0)); }),
     chr: fn('chr', args => { const n = Number(toInt(args[0])); if (n < 0 || n > 0x10ffff) throw VE('chr() arg not in range(0x110000)'); return String.fromCodePoint(n); }),
-    len: fn('len', args => { const v = args[0]; if (!(isS(v) || isL(v))) throw TE(`object of type '${tname(v)}' has no len()`); return BigInt(v.length); }),
+    len: fn('len', args => { const v = args[0]; if (v && v.range) { const [a, b, c] = v.range; const n = c > 0n ? (b - a + c - 1n) / c : (a - b - c - 1n) / -c; return n > 0n ? n : 0n; } if (!(isS(v) || isL(v))) throw TE(`object of type '${tname(v)}' has no len()`); return BigInt(v.length); }),
     max: fn('max', args => { const a = args.length === 1 && isL(args[0]) ? args[0] : args; if (!a.length) throw VE('max() arg is an empty sequence'); return a.reduce((m, x) => cmp1('>', x, m) ? x : m); }),
     min: fn('min', args => { const a = args.length === 1 && isL(args[0]) ? args[0] : args; if (!a.length) throw VE('min() arg is an empty sequence'); return a.reduce((m, x) => cmp1('<', x, m) ? x : m); }),
   };
   return B;
 }
 const gcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+let SEED = 0;
 const MODS = {
+  random: () => ({
+    mod: 'random',
+    randint: { fn: a => { const lo = toInt(a[0]), hi = toInt(a[1]); if (hi < lo) throw VE(`empty range in randrange(${lo}, ${hi + 1n})`); return lo + BigInt(Math.floor(Math.random() * Number(hi - lo + 1n))); }, name: 'randint' },
+    random: { fn: () => Math.random(), name: 'random' },
+    choice: { fn: a => { const L = [...iter(a[0])]; if (!L.length) throw new PyErr('IndexError', 'Cannot choose from an empty sequence'); return L[Math.floor(Math.random() * L.length)]; }, name: 'choice' },
+  }),
   math: () => ({
     mod: 'math',
     pi: Math.PI, e: Math.E,
@@ -319,6 +335,39 @@ function parseProgram(lines) {
     L.push({ i, ind, text: raw.slice(m.length) });
   });
   const pe = (type, msg, i) => { const e = new PyErr(type, msg); e.line = i; return e; };
+  let loop = 0;
+  function simple(text, i) { // ';' ilə ayrılmış əmrlər, break / continue / pass
+    let T; try { T = tokenize(text); } catch (e) { e.line = i; throw e; }
+    const parts = []; let a = 0;
+    T.forEach((t, j) => { if (t.k === 'op' && t.v === ';') { parts.push(text.slice(a, t.p)); a = t.p + 1; } });
+    parts.push(text.slice(a));
+    const res = [];
+    for (const part of parts) {
+      const x = part.trim(); if (!x) { if (parts.length > 1 && part !== parts[parts.length - 1]) throw pe('SyntaxError', 'invalid syntax', i); continue; }
+      const kwm = /^(break|continue|pass)\s*(#.*)?$/.exec(x);
+      if (kwm && kwm[1] === 'pass') { res.push({ line: i, s: { k: 'pass' } }); continue; }
+      if (kwm) {
+        const x = kwm[1];
+        if (!loop) throw pe('SyntaxError', x === 'break' ? "'break' outside loop" : "'continue' not properly in loop", i);
+        res.push({ line: i, s: { k: x } }); continue;
+      }
+      if (/^#/.test(x)) continue;
+      let st; try { st = parseLine(x); } catch (e) { e.line = i; throw e; }
+      if (st) res.push({ line: i, s: st });
+    }
+    return res;
+  }
+  function fheader(l) {
+    let T; try { T = tokenize(l.text); } catch (e) { e.line = l.i; throw e; }
+    if (!T[1] || T[1].k !== 'id' || !T[2] || T[2].v !== 'in' || T[2].k !== 'kw') throw pe('SyntaxError', 'invalid syntax', l.i);
+    let depth = 0, ci = -1;
+    for (let j = 3; j < T.length; j++) { const t = T[j]; if (t.k !== 'op') continue; if ('(['.includes(t.v)) depth++; else if (')]'.includes(t.v)) depth--; else if (!depth && t.v === ':') { ci = j; break; } }
+    const A = ci < 0 ? T.slice(3) : T.slice(3, ci);
+    if (!A.length) throw pe('SyntaxError', 'invalid syntax', l.i);
+    const q = new Parser(A); let it; try { it = q.expr(); if (q.pk()) throw new PyErr('SyntaxError', 'invalid syntax'); } catch (e) { e.line = l.i; throw e; }
+    if (ci < 0) throw pe('SyntaxError', "expected ':'", l.i);
+    return { name: T[1].v, it, rest: l.text.slice(T[ci].p + 1) };
+  }
   function header(l, kw) {
     let T; try { T = tokenize(l.text); } catch (e) { e.line = l.i; throw e; }
     let depth = 0, ci = -1;
@@ -342,10 +391,7 @@ function parseProgram(lines) {
     return { cond, rest: l.text.slice(T[ci].p + 1) };
   }
   function body(pos, l, h, kw) { // qaytarır [stmts, newPos]
-    if (h.rest.trim() && !/^\s*#/.test(h.rest)) {
-      let st; try { st = parseLine(h.rest.trim()); } catch (e) { e.line = l.i; throw e; }
-      return [st ? [{ line: l.i, s: st }] : [], pos + 1];
-    }
+    if (h.rest.trim() && !/^\s*#/.test(h.rest)) return [simple(h.rest.trim(), l.i), pos + 1];
     const nx = L[pos + 1];
     if (!nx || nx.ind <= l.ind) throw pe('IndentationError', `expected an indented block after '${kw}' statement on line ${l.i + 1}`, nx ? nx.i : l.i);
     return block(pos + 1, nx.ind);
@@ -356,9 +402,16 @@ function parseProgram(lines) {
       const l = L[pos];
       if (l.ind < ind) break;
       if (l.ind > ind) throw pe('IndentationError', 'unexpected indent', l.i);
-      const kw = (/^(if|elif|else|while|for|def|class|try|pass)\b/.exec(l.text) || [])[1];
+      const kw = (/^(if|elif|else|while|for|def|class|try)\b/.exec(l.text) || [])[1];
       if (kw === 'elif' || kw === 'else') throw pe('SyntaxError', 'invalid syntax', l.i);
-      if (kw === 'pass') { out.push({ line: l.i, s: { k: 'pass' } }); pos++; continue; }
+      if (kw === 'while') {
+        const h = header(l, 'while'); loop++; const r = body(pos, l, h, 'while'); loop--;
+        out.push({ line: l.i, s: { k: 'while', cond: h.cond, body: r[0] } }); pos = r[1]; continue;
+      }
+      if (kw === 'for') {
+        const h = fheader(l); loop++; const r = body(pos, l, h, 'for'); loop--;
+        out.push({ line: l.i, s: { k: 'for', name: h.name, it: h.it, body: r[0] } }); pos = r[1]; continue;
+      }
       if (kw === 'if') {
         const br = []; let els = null;
         let h = header(l, 'if'), r = body(pos, l, h, 'if'); br.push({ line: l.i, cond: h.cond, body: r[0] }); pos = r[1];
@@ -371,8 +424,7 @@ function parseProgram(lines) {
         out.push({ line: l.i, s: { k: 'if', br, els } });
         continue;
       }
-      let st; try { st = parseLine(l.text); } catch (e) { e.line = l.i; throw e; }
-      if (st) out.push({ line: l.i, s: st });
+      out.push(...simple(l.text, l.i));
       pos++;
     }
     return [out, pos];
@@ -442,17 +494,40 @@ R.retry = function* (f, line) {
 R.run = function* (stmts) {
   for (const { line, s } of stmts) {
     yield { line };
+    if (s.k === 'break' || s.k === 'continue') return s.k;
     if (s.k === 'if') {
       let done = false;
       for (const b of s.br) {
         if (b !== s.br[0]) yield { line: b.line };
         const c = yield* this.retry(() => this.ev(b.cond), b.line);
-        if (truthy(c)) { yield* this.run(b.body); done = true; break; }
+        if (truthy(c)) { const r = yield* this.run(b.body); if (r) return r; done = true; break; }
       }
-      if (!done && s.els) yield* this.run(s.els.body);
+      if (!done && s.els) { const r = yield* this.run(s.els.body); if (r) return r; }
+    } else if (s.k === 'while') {
+      let first = true;
+      for (;;) {
+        if (!first) yield { line }; first = false;
+        const c = yield* this.retry(() => this.ev(s.cond), line);
+        if (!truthy(c)) break;
+        const r = yield* this.run(s.body); if (r === 'break') break;
+      }
+    } else if (s.k === 'for') {
+      const seq = yield* this.retry(() => this.ev(s.it), line);
+      let first = true;
+      for (const v of iter(seq)) {
+        if (!first) yield { line }; first = false;
+        this.G.set(s.name, v); this.changed.add(s.name);
+        const r = yield* this.run(s.body); if (r === 'break') break;
+      }
     } else yield* this.retry(() => this.exec(s), line);
   }
 };
+function* iter(v) {
+  if (v && v.range) { const [a, b, c] = v.range; if (c > 0n) for (let i = a; i < b; i += c) yield i; else for (let i = a; i > b; i += c) yield i; return; }
+  if (isS(v)) { for (const ch of v) yield ch; return; }
+  if (isL(v)) { for (const x of v.slice()) yield x; return; }
+  throw TE(`'${tname(v)}' object is not iterable`);
+}
 // generator iki cür yield edir; step növbəti icra ediləcək sətrə qədər irəliləyir
 R.step = function () {
   if (this.done) return this.err ? 'error' : 'done';
@@ -464,7 +539,7 @@ R.step = function () {
       const v = r.value;
       if (v.wait != null) { this.wait = v.wait; return 'input'; }
       this.last = line; this.cur = v.line; this.steps++;
-      if (this.steps > 20000) throw new PyErr('Dəstəklənmir', 'proqram çox uzun işləyir (20000 addımdan çox)');
+      if (this.steps > 20000) throw new PyErr('Sonsuz dövr', 'proqram 20 000 addımdan çox işlədi və dayandırıldı — çox güman ki, dövr heç vaxt bitmir');
       return 'ok';
     }
   } catch (e) {
@@ -489,7 +564,7 @@ function run(code, inputs) { const rt = new Runtime(code, inputs); const r = rt.
 
 // ---------- ekran: rəngli kod və izləyici ----------
 const ESC = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const BI = new Set(['ord', 'chr', 'print', 'input', 'int', 'float', 'str', 'type', 'abs', 'round', 'len', 'max', 'min', 'bool', 'list']);
+const BI = new Set(['range', 'ord', 'chr', 'print', 'input', 'int', 'float', 'str', 'type', 'abs', 'round', 'len', 'max', 'min', 'bool', 'list']);
 function hlLine(l) {
   let o = '', i = 0;
   while (i < l.length) {
@@ -497,7 +572,7 @@ function hlLine(l) {
     if (c === '#') { o += `<span class="hc">${ESC(l.slice(i))}</span>`; break; }
     if (c === '"' || c === "'") { let j = i + 1; while (j < l.length && l[j] !== c) { if (l[j] === '\\') j++; j++; } o += `<span class="hs">${ESC(l.slice(i, j + 1))}</span>`; i = j + 1; continue; }
     const m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(l.slice(i));
-    if (m) { const w = m[0]; o += KW.has(w) ? `<span class="hk">${w}</span>` : BI.has(w) || w === 'math' ? `<span class="hb">${w}</span>` : ESC(w); i += w.length; continue; }
+    if (m) { const w = m[0]; o += KW.has(w) ? `<span class="hk">${w}</span>` : BI.has(w) || w === 'math' || w === 'random' ? `<span class="hb">${w}</span>` : ESC(w); i += w.length; continue; }
     const n = /^\d[\d_]*(\.\d*)?([eE][+-]?\d+)?/.exec(l.slice(i));
     if (n && !/[\p{L}_]/u.test(l[i - 1] || '')) { o += `<span class="hn">${n[0]}</span>`; i += n[0].length; continue; }
     o += ESC(c); i++;
@@ -538,7 +613,9 @@ function mount(el, cfg) {
   }
   function drawCon(st) {
     con.hidden = false;
-    let h = rt.out.map(x => `<span class="${x.t === 'i' ? 'ci' : ''}">${ESC(x.s)}</span>`).join('');
+    let segs = rt.out, cut = 0; const tot = rt.text(), nl = (tot.match(/\n/g) || []).length;
+    if (nl > 400) { let k = tot.length, c = 0; while (c < 400 && k > 0) { k = tot.lastIndexOf('\n', k - 1); c++; } cut = nl - 400; segs = [{ t: 'o', s: tot.slice(k + 1) }]; }
+    let h = (cut ? `<span class="cend">… əvvəlki ${cut} sətir gizlədildi …</span>\n` : '') + segs.map(x => `<span class="${x.t === 'i' ? 'ci' : ''}">${ESC(x.s)}</span>`).join('');
     if (st === 'input') h += `<span class="cin"><span>${ESC(rt.wait)}</span><input class="cinp" value="${ESC(cfg.inp?.[inK] ?? '')}" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="cgo" aria-label="Daxil et">⏎</button></span>`;
     if (rt.err) { const e = rt.err, hn = hint(e); h += `<div class="cer"><b>${e.type === 'Dəstəklənmir' ? 'Diqqət' : ESC(e.type)}</b>${e.line != null ? ` (sətir ${e.line + 1})` : ''}: ${ESC(e.message)}${hn ? `<small>${ESC(hn)}</small>` : ''}</div>`; }
     else if (st === 'done') h += `<div class="cend">— proqram bitdi${rt.text() ? '' : ' (ekrana heç nə çıxmadı)'} —</div>`;
@@ -602,8 +679,11 @@ function hint(e) {
   if (/not callable/.test(e.message)) return 'Bu ad artıq funksiya deyil — ona qiymət verilib (məsələn, print = 5). Ona görə çağırmaq olmur.';
   if (/concatenate str/.test(e.message)) return 'Mətnə (str) yalnız mətn birləşdirmək olar. Ədədi əvvəl str() ilə mətnə çevirin.';
   if (/unsupported operand.*'(int|float)' and 'str'|unsupported operand.*'str' and '(int|float)'/.test(e.message)) return 'Ədədlə mətn arasında bu əməl olmur. Mətni int() və ya float() ilə ədədə çevirin.';
-  if (/expected ':'/.test(e.message)) return 'Şərtdən (if, elif) və else-dən sonra iki nöqtə ( : ) unudulub.';
-  if (/expected an indented block/.test(e.message)) return 'if / else-dən sonrakı sətir soldan boşluqla (girinti, adətən 4 boşluq) yazılmalıdır.';
+  if (e.type === 'Sonsuz dövr') return 'Şərtdəki dəyişən dövrün içində dəyişirmi? Real Python-da belə proqram Ctrl + C ilə dayandırılır.';
+  if (/outside loop|not properly in loop/.test(e.message)) return 'break və continue yalnız dövrün (while, for) içində yazıla bilər.';
+  if (/arg 3 must not be zero/.test(e.message)) return 'range()-də addım 0 ola bilməz.';
+  if (/expected ':'/.test(e.message)) return 'if, elif, else, while və for sətrinin sonunda iki nöqtə ( : ) unudulub.';
+  if (/expected an indented block/.test(e.message)) return 'if / else / while / for-dan sonrakı sətir soldan boşluqla (girinti, adətən 4 boşluq) yazılmalıdır.';
   if (/unexpected indent/.test(e.message)) return 'Bu sətrin əvvəlində artıq boşluq var: o, heç bir if-ə aid deyil, amma girintilidir.';
   if (/Maybe you meant '=='/.test(e.message)) return 'Müqayisə üçün qoşa == yazılır. Tək = dəyişənə qiymət verir.';
   if (/name '(true|false)' is not defined/.test(e.message)) return 'True və False yalnız böyük hərflə yazılır.';

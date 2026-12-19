@@ -286,3 +286,7 @@ html,body,body *,input,textarea{font-variant-ligatures:none!important;font-featu
 .hrw .chip{animation:bob 3s ease-in-out infinite}.hrw .w1{animation:bob 3.4s ease-in-out infinite}.hrw .w2{animation:bob 3s ease-in-out infinite .4s}
 .hrw .orbit{transform-origin:66px 66px;animation:orb 14s linear infinite}.hrw .orbit text{transform-box:fill-box;transform-origin:center;animation:orb 14s linear infinite reverse}
 @keyframes orb{to{transform:rotate(360deg)}}
+.rsvg{width:100%;color:var(--ink);margin-top:6px}.rdot{animation:pvp .35s both}.rarc{stroke-dasharray:200;stroke-dashoffset:200;animation:dash .5s forwards}
+.ttab td,.ttab th{text-align:center;font-family:"JetBrains Mono",monospace;font-size:14px}.ttab tr.tnew td{background:var(--ambt);animation:pvp .4s}
+.bcb{display:flex;gap:5px;margin-top:8px}.bcb span{flex:1;text-align:center;border:2px solid var(--line);border-radius:10px;padding:6px 0;font:800 16px "JetBrains Mono",monospace;transition:.2s}
+.bcb .cur{border-color:var(--gold);background:var(--ambt);transform:translateY(-4px)}.bcb .done{border-color:var(--ok);background:var(--okt)}.bcb .skip{border-color:var(--amb);border-style:dashed;opacity:.6;text-decoration:line-through}.bcb .stop{border-color:var(--bad);background:var(--badt)}.bcb .never{opacity:.25}
