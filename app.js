@@ -20,6 +20,9 @@ function ask(text, ok = 'Bəli', danger = true) {
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Kopyalandı ✓'); } catch (e) { prompt('Kopyalayın:', t); } }
 const fmtDate = t => { if (!t) return '—'; const d = new Date(t), diff = (Date.now() - t) / 864e5; if (diff < 1 && d.getDate() === new Date().getDate()) return 'bu gün ' + d.toTimeString().slice(0, 5); if (diff < 2) return 'dünən'; return d.toLocaleDateString('az-AZ'); };
 const gName = id => GROUPS.find(g => g.id === id)?.name || '—';
+const CATS = [['info', 'İnformatika', '💻'], ['py', 'Python', '🐍']];
+const catOf = k => k.cat === 'py' ? 'py' : 'info';
+const sortK = a => a.sort((x, y) => (catOf(x) === 'py' && catOf(y) === 'py' ? (x.lesson ?? 999) - (y.lesson ?? 999) : 0) || (x.order ?? 0) - (y.order ?? 0));
 const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
 function setMode(rd) { document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }
@@ -107,15 +110,22 @@ async function library() {
   setMode(false);
   app.innerHTML = `<div class="hi fade"><h2>Salam, ${E(ME.name.split(' ')[0])}!</h2><p>${E(gName(ME.group))}</p></div><div id="kl"><p style="color:var(--mut)">Yüklənir…</p></div>`;
   let ks = [];
-  try { ks = (await api.myKonspekts()).filter(k => (k.groups || []).includes(ME.group)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)); }
+  try { ks = sortK((await api.myKonspekts()).filter(k => (k.groups || []).includes(ME.group))); }
   catch (e) { $('#kl').innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
-  $('#kl').innerHTML = ks.length ? ks.map(k => {
-    let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { }
-    const p = PROG[k.id] || {}, done = new Set([...(p.done || []), ...(loc.done || [])]).size, best = Math.max(p.best ?? -1, loc.best ?? -1);
-    const pc = k.secCount ? Math.round(done / k.secCount * 100) : 0;
-    return `<button class="kc" data-k="${E(k.id)}"><span class="ic">${E((k.title || '?')[0])}</span><span><h3>${E(k.title)}</h3><small>${E(k.sub || '')} · ${k.secCount || 0} bölmə · ${pc}% oxunub${best >= 0 ? ` · test: ${best}` : ''}</small><div class="pb"><i style="width:${pc}%"></i></div></span></button>`;
-  }).join('') : '<div class="empty">Hələ sizə konspekt açılmayıb.<br>Müəlliminiz açandan sonra burada görünəcək.</div>';
-  app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
+  if (!ks.length) { $('#kl').innerHTML = '<div class="empty">Hələ sizə konspekt açılmayıb.<br>Müəlliminiz açandan sonra burada görünəcək.</div>'; return; }
+  const have = CATS.filter(([c]) => ks.some(k => catOf(k) === c));
+  let cat = localStorage.getItem('kp_cat'); if (!have.some(([c]) => c === cat)) cat = have[0][0];
+  const draw = () => {
+    $('#kl').innerHTML = (have.length > 1 ? `<div class="ctabs">${have.map(([c, t, ic]) => `<button class="${c === cat ? 'on' : ''}" data-cat="${c}">${ic} ${t}<small>${ks.filter(k => catOf(k) === c).length}</small></button>`).join('')}</div>` : '') + ks.filter(k => catOf(k) === cat).map(k => {
+      let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { }
+      const p = PROG[k.id] || {}, done = new Set([...(p.done || []), ...(loc.done || [])]).size, best = Math.max(p.best ?? -1, loc.best ?? -1);
+      const pc = k.secCount ? Math.round(done / k.secCount * 100) : 0, py = catOf(k) === 'py';
+      return `<button class="kc" data-k="${E(k.id)}"><span class="ic${py ? ' py' : ''}">${py ? `<small>Dərs</small>${E(k.lesson ?? '•')}` : E((k.title || '?')[0])}</span><span><h3>${E(k.title)}</h3><small>${E(k.sub || '')} · ${k.secCount || 0} bölmə · ${pc}% oxunub${best >= 0 ? ` · test: ${best}` : ''}</small><div class="pb"><i style="width:${pc}%"></i></div></span></button>`;
+    }).join('');
+    $('#kl').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; localStorage.setItem('kp_cat', cat); draw(); });
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
+  };
+  draw();
 }
 
 // ---------- müəllim paneli ----------
@@ -132,26 +142,33 @@ const gSelect = (v, id = '') => `<select class="sel" ${id ? `id="${id}"` : ''}>$
 
 // Konspektlər
 async function aKons(el) {
-  const ks = (await api.listKonspekts()).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const all = sortK(await api.listKonspekts());
+  let acat = localStorage.getItem('kp_acat') || 'info'; const ks = all.filter(k => catOf(k) === acat);
   el.innerHTML = `<div class="ah"><h2>Konspektlər</h2><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Konspekt yüklə<input type="file" id="kf" accept=".json,application/json" hidden></label></div>
   <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır konspekt faylını (<b>.konspekt.json</b>) yükləyin. Eyni konspekt yenidən yüklənsə, məzmunu yenilənir — şagirdlərin irəliləyişi qalır.</p>
+  <div class="ctabs">${CATS.map(([c, t, ic]) => `<button class="${c === acat ? 'on' : ''}" data-acat="${c}">${ic} ${t}<small>${all.filter(k => catOf(k) === c).length}</small></button>`).join('')}</div>
   ${ks.length ? ks.map(k => `<div class="it" data-id="${E(k.id)}"><div class="tt"><b>${E(k.title)}<br><span class="mt" style="font-weight:500">${E(k.sub || '')} · ${k.secCount} bölmə · yenilənib: ${fmtDate(k.updated)}</span></b>
     <button class="ib" data-v title="Bax">👁</button><button class="ib r" data-del title="Sil">🗑</button></div>
-    <div class="row" style="margin-top:10px"><label class="sw"><input type="checkbox" data-pub ${k.published ? 'checked' : ''}>Şagirdlərə açıq</label></div>
-    <div class="mt" style="margin-top:8px">Hansı qruplar görür:</div>${gChecks(k.groups || [], 'g_' + k.id)}</div>`).join('') : '<div class="empty">Hələ konspekt yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+    <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><label class="sw"><input type="checkbox" data-pub ${k.published ? 'checked' : ''}>Şagirdlərə açıq</label>
+    <select class="sel" data-cat style="width:auto">${CATS.map(([c, t]) => `<option value="${c}" ${catOf(k) === c ? 'selected' : ''}>${t} bölməsi</option>`).join('')}</select>
+    ${catOf(k) === 'py' ? `<label class="mt" style="display:flex;align-items:center;gap:6px">Dərs №<input class="sel" data-les type="number" min="1" value="${k.lesson ?? ''}" style="width:76px"></label>` : ''}</div>
+    <div class="mt" style="margin-top:8px">Hansı qruplar görür:</div>${gChecks(k.groups || [], 'g_' + k.id)}</div>`).join('') : '<div class="empty">Bu bölmədə hələ konspekt yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+  el.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { localStorage.setItem('kp_acat', b.dataset.acat); aKons(el); });
   el.querySelector('#kf').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     let K; try { K = JSON.parse(await f.text()); if (!K.id || !K.title || !Array.isArray(K.secs)) throw 0; } catch (er) { toast('Bu fayl konspekt faylı deyil.'); return; }
-    const old = ks.find(k => k.id === K.id);
+    const old = all.find(k => k.id === K.id);
     if (old && !await ask(`“${E(K.title)}” artıq var. Məzmunu yeni faylla əvəz edilsin?`, 'Yenilə', false)) return;
-    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
-    delete KCACHE[K.id]; toast(old ? 'Konspekt yeniləndi ✓' : 'Konspekt əlavə olundu ✓ — qrupları seçib açın'); aKons(el);
+    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: K.cat === 'py' ? 'py' : 'info', ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
+    delete KCACHE[K.id]; localStorage.setItem('kp_acat', K.cat === 'py' ? 'py' : 'info'); toast(old ? 'Konspekt yeniləndi ✓' : 'Konspekt əlavə olundu ✓ — qrupları seçib açın'); aKons(el);
   };
   el.querySelectorAll('.it').forEach(it => {
     const id = it.dataset.id;
     it.querySelector('[data-v]').onclick = () => location.hash = 'k-' + id;
     it.querySelector('[data-pub]').onchange = async e => { await api.updateKonspekt(id, { published: e.target.checked }); toast(e.target.checked ? 'Şagirdlərə açıldı' : 'Gizlədildi'); };
     it.querySelectorAll('.gchk input').forEach(c => c.onchange = async () => { await api.updateKonspekt(id, { groups: [...it.querySelectorAll('.gchk input:checked')].map(x => x.value) }); toast('Yadda saxlanıldı'); });
+    it.querySelector('[data-cat]').onchange = async e => { await api.updateKonspekt(id, { cat: e.target.value }); toast('Bölmə dəyişdi'); aKons(el); };
+    const les = it.querySelector('[data-les]'); if (les) les.onchange = async () => { await api.updateKonspekt(id, { lesson: les.value ? +les.value : null }); toast('Dərs nömrəsi saxlanıldı'); };
     it.querySelector('[data-del]').onclick = async () => { if (await ask('Konspekt silinsin? Şagirdlər onu artıq görməyəcək.', 'Sil')) { await api.delKonspekt(id); aKons(el); } };
   });
 }
@@ -242,6 +259,8 @@ async function aGroups(el) {
   el.querySelectorAll('[data-g]').forEach(it => {
     const id = it.dataset.g;
     it.querySelector('input').onchange = async e => { await api.saveGroup({ id, name: e.target.value.trim(), order: GROUPS.find(g => g.id === id)?.order }); GROUPS = sortG(await api.listGroups()); toast('Ad dəyişdi'); };
+    it.querySelector('[data-cat]').onchange = async e => { await api.updateKonspekt(id, { cat: e.target.value }); toast('Bölmə dəyişdi'); aKons(el); };
+    const les = it.querySelector('[data-les]'); if (les) les.onchange = async () => { await api.updateKonspekt(id, { lesson: les.value ? +les.value : null }); toast('Dərs nömrəsi saxlanıldı'); };
     it.querySelector('[data-del]').onclick = async () => { const n = st.filter(s => s.group === id).length; if (n) return toast(`Bu qrupda ${n} şagird var — əvvəlcə onları başqa qrupa keçirin.`); if (await ask('Qrup silinsin?', 'Sil')) { await api.delGroup(id); GROUPS = GROUPS.filter(g => g.id !== id); aGroups(el); } };
   });
 }

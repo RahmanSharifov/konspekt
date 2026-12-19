@@ -15,26 +15,32 @@ function secBtn(n,cls=''){const s=K.secs[n-1];return `<button class="sec ${isDon
 function secList(cur){let h='';K.parts.forEach((p,i)=>{const to=(K.parts[i+1]?.from||N+1)-1;h+=`<div class="part">${esc(p.t)}</div>`;for(let n=p.from;n<=to;n++)h+=secBtn(n,n===cur?'cur':'')});return h}
 function progress(){const p=Math.round(S.done.length/N*100);$('#pbar').style.width=p+'%';$('#side').innerHTML=secList(cur);return p}
 
+const CYL=`<svg class="cyl" viewBox="0 0 140 150" aria-hidden="true"><g class="disk"><ellipse cx="70" cy="28" rx="52" ry="16" fill="var(--red)"/><ellipse cx="70" cy="28" rx="40" ry="10" fill="#ffffff55"/></g><g class="disk"><path d="M18 52a52 16 0 0 0 104 0v22a52 16 0 0 1-104 0z" fill="var(--red)" opacity=".85"/></g><g class="disk"><path d="M18 90a52 16 0 0 0 104 0v22a52 16 0 0 1-104 0z" fill="var(--red)" opacity=".7"/></g><circle cx="112" cy="122" r="22" fill="var(--gold)"/><path d="M104 111v22l18-11z" fill="#a4373a"/></svg>`;
+const PYHERO=`<svg class="cyl pyh" viewBox="0 0 140 150" aria-hidden="true"><rect x="6" y="18" width="128" height="100" rx="14" fill="#15171d"/><rect x="6" y="18" width="128" height="20" rx="14" fill="#2a2e38"/><circle cx="20" cy="28" r="4" fill="#ff6159"/><circle cx="32" cy="28" r="4" fill="#ffbd2e"/><circle cx="44" cy="28" r="4" fill="#28c941"/><text x="16" y="60" font-family="JetBrains Mono,monospace" font-size="13" fill="#7fb0ff">print(<tspan fill="#86e0a0">&quot;Hi&quot;</tspan>)</text><text x="16" y="82" font-family="JetBrains Mono,monospace" font-size="13" fill="#e9e9ea">x = <tspan fill="#ffb46b">7</tspan> // <tspan fill="#ffb46b">2</tspan></text><text x="16" y="104" font-family="JetBrains Mono,monospace" font-size="13" fill="#ffce54">&gt;&gt;&gt; <tspan class="pyk">▌</tspan></text><circle cx="112" cy="124" r="22" fill="var(--gold)"/><path d="M104 113v22l18-11z" fill="#a4373a"/></svg>`;
 let cur=0;
 function home(){
  cur=0;const p=progress();
  const next=[...Array(N)].map((_,i)=>i+1).find(n=>!isDone(n))||1;
  $('#app').innerHTML=`<section class="hero fade"><div><button class="back" data-lib>◀ Konspektlərim</button><span class="tag">${esc(K.tag||'Konspekt')}</span><h1>${esc(K.title)}</h1><p>${esc(K.sub||'')} · ${N} bölmə</p></div>
- <svg class="cyl" viewBox="0 0 140 150" aria-hidden="true"><g class="disk"><ellipse cx="70" cy="28" rx="52" ry="16" fill="var(--red)"/><ellipse cx="70" cy="28" rx="40" ry="10" fill="#ffffff55"/></g><g class="disk"><path d="M18 52a52 16 0 0 0 104 0v22a52 16 0 0 1-104 0z" fill="var(--red)" opacity=".85"/></g><g class="disk"><path d="M18 90a52 16 0 0 0 104 0v22a52 16 0 0 1-104 0z" fill="var(--red)" opacity=".7"/></g><circle cx="112" cy="122" r="22" fill="var(--gold)"/><path d="M104 111v22l18-11z" fill="#a4373a"/></svg></section>
+ ${K.cat==='py'?PYHERO:CYL}</section>
  <div class="stats"><div class="stat"><b>${S.done.length}/${N}</b><span>bölmə oxunub</span></div><div class="stat"><b>${p}%</b><span>irəliləyiş</span></div><div class="stat"><b>${S.best==null?'—':S.best+'/'+(K.quiz?.length||0)}</b><span>ən yaxşı test</span></div></div>
  <button class="go" data-go="${next}">${S.done.length?'Davam et':'Başla'} · ${next}. ${esc(K.secs[next-1].t)} ➜</button>
  ${K.know0?`<div class="cb know"><div class="ct">💡 BİLİRSƏNMİ?</div>${K.know0}</div>`:''}
  ${secList(-1)}
- <p class="foot">© Rəhman Şərifov · İnformatika</p>`;
+ <p class="foot">© Rəhman Şərifov · ${K.cat==='py'?'Python':'İnformatika'}</p>`;
  scrollTo(0,0);
 }
 
-function block(b){
+function block(b,i){
  const [k,v,x]=b;
+ if(k==='tree')return treeHTML(v,x,true);
+ if(k==='code')return `<div class="w" data-py="${i}"></div>`;
+ if(k==='pre')return `<pre class="pyc">${window.PY?PY.hl(v):esc(v)}</pre>`;
  if(k==='p')return `<p>${v}</p>`;
  if(k==='h')return `<h3>${v}</h3>`;
  if(k==='cap')return `<p class="cap">${v}</p>`;
- const cb={rem:['📌 YADDA SAXLA!'],warn:['⚠️ DİQQƏT!'],exam:['🎯 TESTDƏ BELƏ SORUŞULUR'],know:['💡 BİLİRSƏNMİ?']}[k];
+ if(k==='exam')return '';
+ const cb={rem:['📌 YADDA SAXLA!'],warn:['⚠️ DİQQƏT!'],know:['💡 BİLİRSƏNMİ?']}[k];
  if(cb)return `<div class="cb ${k}"><div class="ct">${cb[0]}</div>${v.startsWith('<p')?v:'<p>'+v+'</p>'}</div>`;
  if(k==='ul')return `<ul class="ar">${v.map(i=>`<li>${i}</li>`).join('')}</ul>`;
  if(k==='ol')return `<ol class="st">${v.map(i=>`<li>${i}</li>`).join('')}</ol>`;
@@ -44,13 +50,19 @@ function block(b){
  if(k==='img')return `<div class="gal${v.length===1?' one':''}">${v.map(([s,c])=>`<figure><img src="${s}" alt="${esc(c)}" loading="lazy" onerror="this.parentNode.remove()"><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>`;
  return '';
 }
+function treeHTML(r,kids,top){const n=(kids||[]).length;
+ const node=(t,c)=>`<div class="tr-n${c?' '+c:''}"><b>${t[0]}</b>${t[1]?`<small>${t[1]}</small>`:''}</div>`;
+ const many=n>=(top?4:3)||(n>=3&&kids.some(k=>(k[1]||'').length>40));
+ const eq=n&&kids.some(k=>(k[1]||'').length>30);
+ return `<div class="tree${top?' trtop':''}${many?' many':''}${eq?' eq':''}">${node(r,top?'root':'')}${n?`<div class="tr-ks">${kids.map((k,i)=>`<div class="tr-k" style="animation-delay:${.15+i*.12}s">${treeHTML([k[0],k[1]],k[2],false).replace('<div class="tree','<div class="tree sub')}</div>`).join('')}</div>`:''}</div>`}
 function chainHTML(v){return v.map((s,i)=>(i?`<em style="animation-delay:${i*.22-.1}s">➜</em>`:'')+`<span style="animation-delay:${i*.22}s">${s[0]}${s[1]?`<small>${s[1]}</small>`:''}</span>`).join('')+`<button aria-label="Yenidən göstər" data-replay>↻</button>`}
 
 function section(n){
  cur=n;const s=K.secs[n-1];
- $('#app').innerHTML=`<div class="fade"><div class="sh"><span class="tag">${esc(partOf(n).t.split(' ')[0])} · Bölmə ${n} / ${N}</span><h2>${esc(s.t)}</h2></div>${s.b.map(block).join('')}</div>
+ $('#app').innerHTML=`<div class="fade"><div class="sh"><span class="tag">${esc(partOf(n).t.split(' ')[0])} · Bölmə ${n} / ${N}</span><h2>${esc(s.t)}</h2></div>${s.b.map((b,i)=>block(b,i)).join('')}</div>
  <div class="nav"><div><button class="nb" data-go="${n-1||''}" ${n===1?'disabled':''} aria-label="Əvvəlki">◀</button><button class="go ${isDone(n)?'done':''}" id="doneBtn">${isDone(n)?'✓ Oxunub':'Oxudum ✓'}${n<N?' · növbəti':''}</button><button class="nb" data-go="${n<N?n+1:''}" ${n===N?'disabled':''} aria-label="Növbəti">▶</button></div></div>`;
  progress();
+ document.querySelectorAll('[data-py]').forEach(d=>{try{const b=s.b[+d.dataset.py];PY.mount(d,Object.assign({code:b[1]},b[2]||{}))}catch(e){d.innerHTML='<div class="msg bad">Kod hissəsi açılmadı.</div>';console.error(e)}});
  document.querySelectorAll('[data-w]').forEach(d=>{try{W[d.dataset.w](d)}catch(e){d.innerHTML='<div class="msg bad">Bu hissə açılmadı.</div>';console.error(e)}});
  $('#doneBtn').onclick=()=>{markDone(n);n<N?go(n+1):home()};
  scrollTo(0,0);
