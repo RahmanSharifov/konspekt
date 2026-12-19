@@ -117,7 +117,7 @@ W.convLab = el => {
 
 // 7. Operator kalkulyatoru
 W.opCalc = el => {
-  el.innerHTML = head('7 operator bir baxışda', 'KALKULYATOR') + `<div class="plg two"><label>a = <input class="inp" id="oa" value="9" inputmode="decimal"></label><label>b = <input class="inp" id="ob" value="2" inputmode="decimal"></label></div><div class="chips">${[['9', '2'], ['8', '2'], ['7', '3'], ['-7', '2'], ['7.5', '2'], ['2', '10'], ['5', '0']].map(([a, b]) => `<button class="chip" data-a="${a}" data-b="${b}">${a} və ${b}</button>`).join('')}</div><div class="scroll"><table class="t opt"><thead><tr><th>Operator</th><th>İfadə</th><th>Nəticə</th></tr></thead><tbody></tbody></table></div>`;
+  el.innerHTML = head('7 operator bir baxışda', 'KALKULYATOR') + `<div class="plg two"><label>a = <input class="inp" id="oa" value="9" inputmode="decimal"></label><label>b = <input class="inp" id="ob" value="2" inputmode="decimal"></label></div><div class="chips">${[['9', '2'], ['8', '2'], ['7', '3'], ['-7', '2'], ['7.5', '2'], ['2', '10'], ['5', '0']].map(([a, b]) => `<button class="chip" data-a="${a}" data-b="${b}">${a} və ${b}</button>`).join('')}</div><div class="scroll"><table class="t opct"><thead><tr><th>Operator</th><th>İfadə</th><th>Nəticə</th></tr></thead><tbody></tbody></table></div>`;
   const NM = [['+', 'Toplama'], ['-', 'Çıxma'], ['*', 'Vurma'], ['/', 'Bölmə'], ['//', 'Tam bölmə'], ['%', 'Qalıq'], ['**', 'Qüvvət']];
   const upd = () => {
     const a = el.querySelector('#oa').value.trim() || '0', b = el.querySelector('#ob').value.trim() || '0';

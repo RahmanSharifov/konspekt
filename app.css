@@ -192,7 +192,7 @@ code.v{background:var(--pan2);border-radius:6px;padding:1px 6px}
 .pl-s{background:#ffce54;color:#2a2000;border-radius:3px}.pl-e{background:#c38cff;color:#1f0533;border-radius:3px}
 .cvm{display:flex;gap:8px;margin:10px 0}.cvm .btn{flex:1;font-family:"JetBrains Mono",monospace}
 .cvf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border-radius:12px;background:var(--pan);margin-bottom:8px;animation:pvp .4s}.cva{color:var(--mut);font-size:14px}
-.opt td{vertical-align:middle}.opt tr.hl td{background:var(--bluet)}
+.opct td{vertical-align:middle}.opct tr.hl td{background:var(--bluet)}.opct td code{white-space:nowrap}
 .apbowl{min-height:48px;padding:8px;border-radius:12px;background:var(--pan);font-size:24px;line-height:1.2;display:flex;flex-wrap:wrap;gap:2px;align-items:center}.apl{font-size:13px;color:var(--mut);margin-right:6px}
 .apbowl i{font-style:normal}.apbowl i.left{animation:bob 1s ease-in-out infinite}
 .apkids{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.apk{flex:1 1 70px;border:2px solid var(--line);border-radius:12px;padding:6px;text-align:center}.aph{font-size:28px}.apc{min-height:28px;font-size:18px;line-height:1.1}.apc i{font-style:normal;display:inline-block;animation:pvp .4s}.apk small{color:var(--mut)}
