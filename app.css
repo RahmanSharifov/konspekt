@@ -294,3 +294,12 @@ html,body,body *,input,textarea{font-variant-ligatures:none!important;font-featu
 pre.pyc{white-space:pre!important;overflow-wrap:normal!important;word-break:normal!important;overflow-x:auto}
 table.t td:has(> pre.pyc){width:58%;min-width:190px}
 table.t td > pre.pyc{margin:0;width:100%;font-size:14px}
+/* telefonda kod bütöv görünsün */
+.pycode{font-size:clamp(11.5px,3.35vw,15px)}
+pre.pyc{font-size:clamp(11.5px,3.35vw,15px)}
+.pycode .ln .n{width:26px;padding-right:7px}
+.pycon pre{font-size:clamp(12px,3.5vw,15px)}
+table.t td code,table.t th code{white-space:nowrap}
+table.t td:first-child:has(> code:only-child){white-space:nowrap;width:1%}
+@media(max-width:480px){.w.pyw,.pyw{padding-left:10px;padding-right:10px}.pycode .ln{padding-right:6px}}
+.pycode,pre.pyc{font-size:clamp(11px,3.05vw,15px)}
