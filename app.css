@@ -52,3 +52,47 @@
 .spin{display:inline-block;width:18px;height:18px;border:3px solid #fff6;border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .top .hb[hidden]{display:none}
+
+/* şəkil qalereyası */
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:14px 0}
+.gal.one{grid-template-columns:minmax(0,360px)}
+.gal figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.gal img{width:100%;aspect-ratio:4/3;object-fit:contain;display:block;padding:6px;background:#fff}
+.gal figcaption{font-size:13px;font-weight:600;padding:6px 8px;background:var(--pan);color:var(--ink);text-align:center;margin-top:auto}
+/* klaviatura */
+.kb{display:flex;gap:10px;min-width:640px;padding:6px;background:var(--pan);border-radius:12px}
+.kbm{flex:4}.kbs{flex:1}
+.kr{display:flex;gap:3px;margin-bottom:3px}
+.ky{flex:1;min-width:0;height:30px;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;background:var(--bg);font-size:10px;font-weight:700;padding:0 2px;white-space:nowrap;overflow:hidden;transition:transform .1s}
+.ky.kon{transform:translateY(2px);outline:3px solid var(--gold)}
+.cs{font:17px "JetBrains Mono",Consolas,monospace;background:var(--pan);border-radius:12px;padding:12px 14px;line-height:1.8;white-space:pre-wrap;word-break:break-word}
+.cur{display:inline-block;width:2px;height:1.2em;background:var(--red);vertical-align:-3px;margin:0 -1px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.kb2{min-height:38px;padding:4px 10px;font-size:14px;cursor:pointer;color:var(--ink)}
+/* siçan */
+.mdemo{flex:1;position:relative;height:170px;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.pg2{padding:8px 12px;transition:transform .4s;font-size:14px}.pg2 p{margin:0 0 10px;padding:4px 6px;border-radius:6px;background:var(--pan)}.pg2 p.sel{background:var(--bluet);outline:2px solid var(--blue)}
+.ctx{position:absolute;right:14px;top:40px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px;line-height:1.8;box-shadow:0 6px 18px #0003;animation:fd .2s}
+/* printer, səhifələr */
+.prn svg{width:100%;max-width:420px;display:block;margin:0 auto;background:var(--pan);border-radius:12px}
+.pages{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 0;min-height:24px;align-items:center}
+.pages i{width:14px;height:18px;background:#fff;border:1px solid var(--ink);border-radius:2px;opacity:0;animation:pop .25s forwards}
+/* prosessor */
+.cores{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.cores span{width:42px;height:42px;border-radius:8px;background:var(--redb);color:#fff;font-weight:800;display:grid;place-items:center;animation:tk 1s ease-in-out infinite}
+@keyframes tk{50%{background:var(--gold);color:#3a2a00}}
+/* yaddaş */
+.pyr{display:flex;flex-direction:column;align-items:center;gap:4px}
+.pyr button{border:0;color:#fff;font-weight:700;border-radius:8px;min-height:42px;padding:6px;font-size:14px;opacity:0;animation:pop .4s forwards}
+.mems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.mc{border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center}.mc small{display:block;color:var(--mut);font-size:12px}
+.mc div{margin-top:8px;background:var(--okt);color:var(--ok);border-radius:8px;padding:6px;font-size:13px;font-weight:600;transition:.5s}
+.mc div.gone{opacity:.15;filter:blur(2px);background:var(--pan2);color:var(--mut)}
+.cflow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.cb2{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;min-height:76px}.cb2 b{display:block;font-size:13px}.cb2 span{font-weight:800;font-size:18px}
+.cb2 i{display:inline-block;font-style:normal;background:var(--redb);color:#fff;border-radius:6px;padding:0 7px;margin:2px;font-weight:800}
+.cb2.hit{animation:hitf .6s}.cb2.miss{animation:misf .6s}
+@keyframes hitf{30%{border-color:var(--ok);background:var(--okt)}}@keyframes misf{30%{border-color:var(--bad);background:var(--badt)}}
+.part{display:flex;gap:4px;margin-top:6px}.part span{color:#fff;font-weight:700;text-align:center;padding:8px 4px;border-radius:8px;font-size:14px}
+.sp{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-left:6px solid;border-radius:10px;padding:8px 12px;margin-top:8px;animation:fd .3s backwards}.sp span{font-size:14px}

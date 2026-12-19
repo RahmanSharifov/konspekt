@@ -41,6 +41,7 @@ function block(b){
  if(k==='tbl')return `<div class="scroll"><table class="t stack"><thead><tr>${v.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${x.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
  if(k==='chain')return `<div class="chain">${chainHTML(v)}</div>`;
  if(k==='w')return `<div class="w" data-w="${v}"></div>`;
+ if(k==='img')return `<div class="gal${v.length===1?' one':''}">${v.map(([s,c])=>`<figure><img src="${s}" alt="${esc(c)}" loading="lazy" onerror="this.parentNode.remove()"><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>`;
  return '';
 }
 function chainHTML(v){return v.map((s,i)=>(i?`<em style="animation-delay:${i*.22-.1}s">➜</em>`:'')+`<span style="animation-delay:${i*.22}s">${s[0]}${s[1]?`<small>${s[1]}</small>`:''}</span>`).join('')+`<button aria-label="Yenidən göstər" data-replay>↻</button>`}
