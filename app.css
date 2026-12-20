@@ -298,7 +298,7 @@ table.t td > pre.pyc{margin:0;width:100%;font-size:14px}
 .pycode{font-size:clamp(11.5px,3.35vw,15px)}
 pre.pyc{font-size:clamp(11.5px,3.35vw,15px)}
 .pycode .ln .n{width:26px;padding-right:7px}
-.pycon pre{font-size:clamp(12px,3.5vw,15px)}
+.pycon pre{font-size:clamp(11px,2.9vw,15px)}
 table.t td code,table.t th code{white-space:nowrap}
 table.t td:first-child:has(> code:only-child){white-space:nowrap;width:1%}
 @media(max-width:480px){.w.pyw,.pyw{padding-left:10px;padding-right:10px}.pycode .ln{padding-right:6px}}
@@ -478,3 +478,9 @@ ol.sst li{counter-increment:st;position:relative;padding:8px 10px 8px 40px;borde
 ol.sst li::before{content:counter(st);position:absolute;left:9px;top:8px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font:800 12px Inter,sans-serif}
 .sans{margin-top:8px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,#178a3e 13%,transparent);border:1px solid color-mix(in srgb,#178a3e 40%,transparent);font-weight:600}
 table.sstt{margin:6px 0 4px;font-size:14px}table.sstt td,table.sstt th{padding:5px 9px;text-align:center;white-space:nowrap}
+/* geniş cədvəllər kartdan daşmasın */
+.tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.sxcard{min-width:0}.sxqt,.sxsl{min-width:0}
+.sxqt table.t,.sxsl table.t{font-size:clamp(11px,2.9vw,15px)}
+.sxqt table.t td,.sxqt table.t th,.sxsl table.t td,.sxsl table.t th{padding:5px clamp(3px,1.1vw,12px);white-space:nowrap}
+.sxqt .tw,.sxsl .tw{border-radius:14px}
