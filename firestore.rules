@@ -28,6 +28,40 @@ service cloud.firestore {
       allow update: if isAdmin() || (isStudent() && myName() == u && request.resource.data.e.size() <= 40 && request.resource.data.get('seen', 0) == resource.data.get('seen', 0));
       allow delete: if isAdmin();
     }
+    // ---------- sınaqlar ----------
+    function myGroup() { return get(/databases/$(db)/documents/students/$(myName())).data.group; }
+    function sMeta(s) { return get(/databases/$(db)/documents/sinaqlar/$(s)).data; }
+    function inList(s, f) { return sMeta(s).get(f, []).hasAny([myGroup()]); }
+    function attPath(s) { return /databases/$(db)/documents/sinaqAtt/$(s + '__' + myName()); }
+    function attEnded(a) { return a.sub == true || request.time > a.start + duration.value(a.dur + 3, 'm'); }
+    function attOpen(a) { return a.sub == false && request.time < a.start + duration.value(a.dur + 3, 'm'); }
+    match /sinaqlar/{s} { allow read: if isAdmin() || isStudent(); allow write: if isAdmin(); }
+    match /sinaqQ/{s} { allow read: if isAdmin() || (isStudent() && (inList(s, 'groups') || inList(s, 'review') || exists(attPath(s)))); allow write: if isAdmin(); }
+    // açar: yalnız öz sınağını bitirəndən sonra (bal üçün) və ya müəllim cavabları açanda
+    match /sinaqKey/{s} { allow read: if isAdmin() || (isStudent() && (inList(s, 'review') || (exists(attPath(s)) && attEnded(get(attPath(s)).data)))); allow write: if isAdmin(); }
+    match /sinaqAtt/{a} {
+      allow read: if isAdmin() || (isStudent() && a.split('__')[1] == myName());
+      allow create: if isStudent() && a == request.resource.data.s + '__' + myName()
+        && request.resource.data.u == myName() && request.resource.data.group == myGroup()
+        && inList(request.resource.data.s, 'groups') && request.resource.data.dur == sMeta(request.resource.data.s).dur
+        && request.resource.data.start == request.time && request.resource.data.last == request.time
+        && request.resource.data.sub == false && request.resource.data.a.size() == 0
+        && request.resource.data.keys().hasOnly(['s', 'u', 'name', 'group', 'dur', 'o', 'a', 'sub', 'start', 'last']);
+      allow update: if (isStudent() && resource.data.u == myName() && attOpen(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['a', 'sub', 'subAt', 'last', 'lv'])
+        && (request.resource.data.sub == false || request.resource.data.subAt == request.time)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['last']) || request.resource.data.last == request.time))
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+    // sıralama: müəllim paneli hesablayır, şagird yalnız oxuyur (başqasının adı/balı yoxdur)
+    match /sinaqRank/{s} { allow read: if isAdmin() || isStudent(); allow write: if isAdmin(); }
+    match /sinaqImg/{i} {
+      allow read: if isAdmin() || (isStudent() && resource.data.u == myName());
+      allow create: if isStudent() && request.resource.data.u == myName() && request.resource.data.d.size() < 700000
+        && exists(attPath(request.resource.data.s)) && attOpen(get(attPath(request.resource.data.s)).data);
+      allow delete: if isAdmin() || (isStudent() && resource.data.u == myName() && attOpen(get(attPath(resource.data.s)).data));
+    }
     match /progress/{u} { allow read: if isAdmin() || (isStudent() && myName() == u); allow create, update: if isStudent() && myName() == u; allow delete: if isAdmin(); }
   }
 }

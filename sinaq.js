@@ -1,0 +1,390 @@
+// Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
+// 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
+export function initSinaq(C) {
+  const { api, E, toast, ask, busy } = C, app = C.app, $ = s => document.querySelector(s);
+  const L5 = 'ABCDE', l5 = 'abcde', now = () => Date.now();
+  const GR = [['0', '0'], ['1/3', '⅓'], ['1/2', '½'], ['2/3', '⅔'], ['1', '1']];
+  const gv = g => g == null ? null : ({ '0': 0, '1/3': 1 / 3, '1/2': .5, '2/3': 2 / 3, '1': 1 })[g];
+  const gl = g => (GR.find(x => x[0] === g) || [, '—'])[1];
+  const r1 = x => Math.round(x * 10 + 1e-9) / 10, f1 = x => String(r1(x)).replace('.', ',');
+  const kind = q => q.t === 'mc' ? 'mc' : q.t === 'photo' ? 'w' : 'k';
+  const cleanNum = v => String(v ?? '').trim().replace(/\s+/g, '').replace(',', '.').toLowerCase();
+  const setStr = v => [...String(v ?? '')].filter(c => /\w/.test(c)).sort().join('');
+  function openOk(k, a) {
+    if (!k || a == null || a === '') return false;
+    if (k.t === 'set') return setStr(a) === setStr(k.v);
+    if (k.t === 'match') return Object.keys(k.v).every(r => setStr(a[r]) === setStr(k.v[r]));
+    return String(k.v).split('|').some(v => cleanNum(a) === cleanNum(v) || (!isNaN(+cleanNum(a)) && cleanNum(a) !== '' && +cleanNum(a) === +cleanNum(v)));
+  }
+  const empty = (q, a) => a == null || a === '' || (q.t === 'match' && !Object.values(a || {}).some(x => x));
+  // bal: NBq = (D − Y/4)·100/33 (≥0), NBa = (K + 2W)·100/33
+  function score(Q, key, att) {
+    const A = att?.a || {}, per = {}; let D = 0, Y = 0, B = 0, K = 0, KN = 0, W = 0, WN = 0, MC = 0;
+    for (const q of Q) {
+      const a = A[q.n], k = kind(q);
+      if (k === 'mc') { MC++; if (empty(q, a)) { per[q.n] = 0; B++; } else if (key && a === key.mc[q.n]) { per[q.n] = 1; D++; } else { per[q.n] = -1; Y++; } }
+      else if (k === 'k') { KN++; if (empty(q, a)) per[q.n] = 0; else if (key && openOk(key.open[q.n], a)) { per[q.n] = 1; K++; } else per[q.n] = -1; }
+      else { WN++; const g = gv(att?.g?.[q.n]); if (g != null) W += g; per[q.n] = g; }
+    }
+    const den = MC + KN + 2 * WN || 1, q27 = Math.max(0, D - Y / 4) * 100 / den, k27 = K * 100 / den;
+    return { D, Y, B, K, KN, MC, W, WN, per, part: r1(q27 + k27), partMax: r1((MC + KN) * 100 / den), total: r1(q27 + k27 + 2 * W * 100 / den) };
+  }
+  // sıralama: yalnız balı təsdiqlənmiş (yekun) işlər; bərabər bal — eyni yer
+  function buildRank(Q, key, atts) {
+    const L = atts.filter(a => a.ok).map(a => ({ u: a.u, g: a.group, t: score(Q, key, a).total }));
+    const st = arr => arr.length ? { n: arr.length, avg: r1(arr.reduce((x, y) => x + y.t, 0) / arr.length), max: Math.max(...arr.map(x => x.t)) } : { n: 0, avg: 0, max: 0 };
+    const place = (arr, t) => 1 + arr.filter(x => x.t > t).length;
+    const G = {}; L.forEach(x => (G[x.g] ||= []).push(x));
+    const R = { all: st(L), g: {}, u: {} };
+    for (const g in G) R.g[g] = st(G[g]);
+    L.forEach(x => R.u[x.u] = { rg: place(G[x.g], x.t), ra: place(L, x.t) });
+    return R;
+  }
+  const deadline = att => att.start + att.dur * 60e3;
+  const isDone = att => att && (att.sub || now() > deadline(att) + 3 * 60e3);
+  const myG = () => C.me().group;
+  const canStart = m => (m.groups || []).includes(myG());
+  const canReview = m => (m.review || []).includes(myG());
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  // sıra: 1–22 öz aralarında, 23–27 öz aralarında qarışır; yazılılar yerində qalır
+  const makeOrder = Q => [...shuffle(Q.filter(q => kind(q) === 'mc').map(q => q.n)), ...shuffle(Q.filter(q => kind(q) === 'k').map(q => q.n)), ...Q.filter(q => kind(q) === 'w').map(q => q.n)];
+  const mmss = ms => { ms = Math.max(0, ms); const m = Math.floor(ms / 60e3), s = Math.floor(ms % 60e3 / 1000); return `${m}:${String(s).padStart(2, '0')}`; };
+  const ansText = (q, a) => {
+    if (empty(q, a)) return '—';
+    if (q.t === 'mc') return a; if (q.t === 'set') return [...String(a)].join(', ');
+    if (q.t === 'match') return Object.keys(q.L.reduce((o, _, i) => (o[i + 1] = 1, o), {})).map(r => `${r}-${setStr(a[r]) || '?'}`).join('; ');
+    return String(a);
+  };
+  const keyText = (q, key) => { if (!key) return '?'; if (q.t === 'mc') return key.mc[q.n]; const k = key.open[q.n]; if (!k) return '—'; if (k.t === 'set') return [...k.v].join(', '); if (k.t === 'match') return Object.entries(k.v).map(([r, v]) => `${r}-${v}`).join('; '); return String(k.v).split('|')[0]; };
+  async function compress(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = url; });
+      const M = 1400, s = Math.min(1, M / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      let q = .72, d = cv.toDataURL('image/jpeg', q); while (d.length > 560000 && q > .35) { q -= .1; d = cv.toDataURL('image/jpeg', q); }
+      return d;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function zoom(src) { const m = document.createElement('div'); m.className = 'mask sxz'; m.innerHTML = `<img src="${src}" alt="">`; m.onclick = () => m.remove(); document.body.append(m); }
+  function mountPy(root) { root.querySelectorAll('[data-sxpy]').forEach(d => { if (d.dataset.ok) return; d.dataset.ok = 1; try { window.PY.mount(d, JSON.parse(d.dataset.sxpy)); } catch (e) { d.innerHTML = '<div class="msg bad">Kod açılmadı.</div>'; } }); }
+  const solHTML = q => q.sol ? `<details class="sol sxsol"><summary>💡 Həllə bax</summary><div class="sxsolb"><p>${q.sol}</p>${q.py ? `<div class="w" data-sxpy='${E(JSON.stringify({ code: q.py.code, inp: q.py.inp || [], title: 'Addım-addım izlə' }))}'></div>` : ''}</div></details>` : '';
+
+  // sual faylı keşi: eyni versiya yenidən yüklənmir
+  const QC = {};
+  async function getQ(id, upd) {
+    if (QC[id] && QC[id].u === upd) return QC[id].q;
+    try { const l = JSON.parse(localStorage.getItem('kpsq_' + id) || 'null'); if (l && l.u === upd && upd) { QC[id] = l; return l.q; } } catch (e) { }
+    const q = await api.getSinaqQ(id); QC[id] = { u: upd, q };
+    try { localStorage.setItem('kpsq_' + id, JSON.stringify(QC[id])); } catch (e) { }
+    return q;
+  }
+  let ML = null; const metaList = async (fresh) => (!fresh && ML && now() - ML.t < 20e3) ? ML.l : (ML = { t: now(), l: await api.listSinaq() }).l;
+  const ring = (p, sz = 120, sw = 10, col = 'var(--blue)') => { const r = (sz - sw) / 2, c = 2 * Math.PI * r; return `<svg class="sxring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}"><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" stroke="var(--pan2)" stroke-width="${sw}" fill="none"/><circle class="sxrp" cx="${sz / 2}" cy="${sz / 2}" r="${r}" stroke="${col}" stroke-width="${sw}" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-off="${c * (1 - Math.max(0, Math.min(1, p)))}" transform="rotate(-90 ${sz / 2} ${sz / 2})"/></svg>`; };
+  const animRing = root => requestAnimationFrame(() => root.querySelectorAll('.sxrp').forEach(c => c.style.strokeDashoffset = c.dataset.off));
+  function countUp(el, to) { if (!el) return; const t0 = performance.now(), d = 900; const f = t => { const k = Math.min(1, (t - t0) / d), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = f1(v); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+
+  // ================= ŞAGİRD =================
+  let SN = null;
+  async function mySinaqs() { const l = await metaList(true); return l.filter(m => canStart(m) || canReview(m)).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)); }
+  async function studentList(el) {
+    el.innerHTML = '<p style="color:var(--mut)">Yüklənir…</p>';
+    let L; try { L = await mySinaqs(); } catch (e) { el.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
+    if (!L.length) { el.innerHTML = '<div class="empty">Hələ sizə sınaq açılmayıb.</div>'; return; }
+    const atts = await Promise.all(L.map(m => api.getAtt(m.id).catch(() => null)));
+    el.innerHTML = L.map((m, i) => {
+      const a = atts[i]; let st, cls = '';
+      if (!a) st = canStart(m) ? `<b class="sxb sgo">Başla ➜</b> · ${m.nq || 30} sual · ${m.dur} dəq` : 'Bağlıdır';
+      else if (!isDone(a)) { st = `<b class="sxb run">Davam edir</b> · ${mmss(deadline(a) - now())} qalıb`; cls = ' run'; }
+      else st = a.ok ? '<b class="sxb ok">Yekun bal hazırdır</b>' : '<b class="sxb">Təhvil verilib</b> · yazılı hissə yoxlanılır';
+      return `<button class="kc sxc${cls}" data-s="${E(m.id)}"><span class="ic sx">📝</span><span><h3>${E(m.title)}</h3><small>${st}${canReview(m) && a ? ' · 💡 cavablar açıqdır' : ''}</small></span></button>`;
+    }).join('');
+    el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
+  }
+
+  async function exam(id) {
+    C.setMode(false); clearInterval(SN?.tm); SN?.cleanup?.();
+    app.innerHTML = '<p style="padding:40px 0;color:var(--mut)">Sınaq yüklənir…</p>';
+    try {
+      if (C.me().role === 'admin') return preview(id);
+      let [L, att] = await Promise.all([metaList(), api.getAtt(id)]);
+      const meta = L.find(m => m.id === id); if (!meta) throw new Error('Sınaq tapılmadı.');
+      if (!att) { if (!canStart(meta)) throw new Error('Bu sınaq sizə açıq deyil.'); getQ(id, meta.updated).catch(() => { }); return intro(meta); }
+      const Q = await getQ(id, meta.updated);
+      if (isDone(att)) return result(meta, Q, att);
+      try { att = await api.pingAtt(id); } catch (e) { att = await api.getAtt(id); if (isDone(att) || /Vaxt/.test(e.message)) return result(meta, Q, att); }
+      run(meta, Q, att);
+    } catch (e) { app.innerHTML = `<div class="empty">${E(e.message)}<br><br><button class="btn" data-lib>◀ Geri</button></div>`; }
+  }
+  function intro(meta) {
+    app.innerHTML = `<div class="card sxin fade"><div class="sxhero"><div class="sxhic">📝</div><h2>${E(meta.title)}</h2><p>Ümumi sınaq imtahanı formatında</p></div>
+    <div class="sxinfo"><div><b>${meta.nq || 30}</b><small>sual</small></div><div><b>${meta.dur}</b><small>dəqiqə</small></div><div><b>100</b><small>bal</small></div></div>
+    <ul class="sxrules"><li><b>1–22</b> — qapalı suallar (A–E). 4 səhv cavab 1 düz cavabı aparır, boş buraxmaq olar.</li><li><b>23–27</b> — açıq suallar: cavabı yaz və ya seç.</li><li><b>28–30</b> — həlli kağızda yaz, <b>şəklini çək</b> və yüklə.</li><li>«Başla»ya basan kimi vaxt gedir. Proqramı bağlasan da vaxt dayanmır.</li><li>Cavabların avtomatik yadda saxlanılır. Vaxt bitəndə sınaq özü təhvil verilir.</li></ul>
+    <button class="go" id="sxgo">Başla</button><button class="btn g" data-lib style="margin-top:10px;width:100%">◀ Geri</button></div>`;
+    $('#sxgo').onclick = async () => {
+      if (!await ask(`<b>${E(meta.title)}</b> başlasın? Vaxt (${meta.dur} dəq) dərhal gedəcək.`, 'Başla', false)) return;
+      const b = $('#sxgo'); busy(b, true);
+      try { const Q = await getQ(meta.id, meta.updated); let att = await api.startAtt(meta.id, meta.dur, makeOrder(Q)); try { att = await api.pingAtt(meta.id); } catch (e) { } run(meta, Q, att); }
+      catch (e) { busy(b, false); toast(e.message); }
+    };
+  }
+
+  function run(meta, Q, att) {
+    const id = meta.id, O = att.o?.length ? att.o : Q.map(q => q.n), QN = Object.fromEntries(Q.map(q => [q.n, q]));
+    const LK = 'kps_' + id + '_' + C.me().username;
+    let A = { ...(att.a || {}) }; try { const l = JSON.parse(localStorage.getItem(LK) || 'null'); if (l && l.start === att.start) A = { ...l.a, ...A }; } catch (e) { }
+    let pos = 0, pend = {}, saveT = null, net = 'ok', IM = {}, warned = false, ended = false;
+    const skew = att.skew || 0, left = () => deadline(att) - (now() + skew);
+    SN = { id };
+    app.innerHTML = `<div class="sxbar"><div class="sxclock"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--pan2)" stroke-width="4"/><circle id="sxcr" cx="18" cy="18" r="15.5" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-dasharray="97.4" transform="rotate(-90 18 18)"/></svg><b id="sxt">--:--</b></div><div class="sxmid"><span id="sxpc" class="sxpc"></span><div class="sxpb"><i id="sxpbi"></i></div><span id="sxs" class="sxsv"></span></div><button class="btn" id="sxsub">Təhvil ver</button></div>
+      <div class="sxnav" id="sxnav"></div><div id="sxq" class="fade"></div>
+      <div class="sxpn"><button class="btn g" id="sxp">◀ Əvvəlki</button><button class="btn" id="sxn">Növbəti ▶</button></div>`;
+    const local = () => { try { localStorage.setItem(LK, JSON.stringify({ start: att.start, a: A })); } catch (e) { } };
+    const status = () => { const s = $('#sxs'); if (!s) return; s.className = 'sxsv ' + net; s.textContent = net === 'ok' ? '✓ yadda saxlanılıb' : net === 'wait' ? 'saxlanılır…' : '⚠ internet yoxdur — cavablar telefonda saxlanılır'; };
+    async function flush() {
+      clearTimeout(saveT); const p = pend; if (!Object.keys(p).length) return; pend = {}; net = 'wait'; status();
+      try { await api.saveAns(id, p); net = Object.keys(pend).length ? 'wait' : 'ok'; }
+      catch (e) { pend = { ...p, ...pend }; net = 'off'; if (left() < -2 * 60e3) return; saveT = setTimeout(flush, 4000); }
+      status();
+    }
+    const setA = (n, v) => { A[n] = v; pend[n] = v; local(); net = 'wait'; status(); clearTimeout(saveT); saveT = setTimeout(flush, 700); drawNav(); };
+    function drawNav() {
+      const dn = O.filter(n => { const q = QN[n]; return q.t === 'photo' ? (IM[n] || []).length : !empty(q, A[n]); }).length;
+      const pc = $('#sxpc'); if (pc) { pc.textContent = `${dn} / ${O.length} cavablandı`; $('#sxpbi').style.width = dn / O.length * 100 + '%'; }
+      $('#sxnav').innerHTML = O.map((n, i) => { const q = QN[n], done = q.t === 'photo' ? (IM[n] || []).length : !empty(q, A[n]); return `<button data-i="${i}" class="${i === pos ? 'qcur' : ''} ${done ? 'dn' : ''} q-${kind(q)}">${i + 1}</button>`; }).join('');
+      $('#sxnav').querySelectorAll('[data-i]').forEach(b => b.onclick = () => go(+b.dataset.i));
+    }
+    function go(i) { const d = i > pos ? 1 : -1; pos = Math.max(0, Math.min(O.length - 1, i)); draw(d); drawNav(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function draw(dir) {
+      const n = O[pos], q = QN[n], a = A[n], k = kind(q);
+      const tag = k === 'mc' ? 'QAPALI' : k === 'k' ? 'AÇIQ' : 'YAZILI · ŞƏKİL';
+      let body = '';
+      if (q.t === 'mc') body = `<div class="sxo">${q.o.map((o, i) => `<button data-v="${L5[i]}" class="${a === L5[i] ? 'on' : ''}"><b>${L5[i]}</b><span>${o}</span></button>`).join('')}</div>${a ? '<button class="sxclr" id="sxclr">✕ Cavabı sil (boş burax)</button>' : ''}`;
+      else if (q.t === 'num') body = `<label class="sxlbl">Cavabın:</label><input class="sel sxinp" id="sxin" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${E(a ?? '')}" placeholder="cavabı yaz">`;
+      else if (q.t === 'set') body = `<label class="sxlbl">Düzgün olanların hamısını seç:</label><div class="sxset">${q.items.map((t, i) => { const v = String(i + 1); return `<button data-v="${v}" class="${String(a || '').includes(v) ? 'on' : ''}"><b>${v}</b><span>${E(t)}</span></button>`; }).join('')}</div>`;
+      else if (q.t === 'match') body = `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${E(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${E(t)}</p>`).join('')}</div></div><div class="mtg">${q.L.map((_, r) => `<div class="mtr"><b>${r + 1} –</b>${q.R.map((_, c) => `<button data-r="${r + 1}" data-c="${l5[c]}" class="${String(a?.[r + 1] || '').includes(l5[c]) ? 'on' : ''}">${l5[c]}</button>`).join('')}</div>`).join('')}</div>`;
+      else body = `<div class="sxph"><p class="sxlbl">Həlli kağızda yaz, <b>aydın şəklini çək</b> və yüklə (bir neçə şəkil ola bilər):</p><div class="sxth" id="sxth"></div><label class="btn sxup">📷 Şəkil əlavə et<input type="file" accept="image/*" id="sxf" hidden multiple></label></div>`;
+      $('#sxq').innerHTML = `<div class="card sxcard ${dir ? (dir > 0 ? 'sin-r' : 'sin-l') : ''}"><div class="sxhd"><span class="sxn">${pos + 1}</span><span class="sxtag q-${k}">${tag}</span><span class="mt">${pos + 1} / ${O.length}</span></div><div class="sxqt">${q.h}</div>${body}</div>`;
+      $('#sxq').querySelectorAll('.sxqt .qimg').forEach(i => i.onclick = () => zoom(i.src));
+      $('#sxp').disabled = pos === 0; $('#sxn').textContent = pos === O.length - 1 ? 'Sona çatdın ✓' : 'Növbəti ▶'; $('#sxn').disabled = pos === O.length - 1;
+      if (q.t === 'mc') { $('#sxq').querySelectorAll('.sxo button').forEach(b => b.onclick = () => { setA(n, b.dataset.v); $('#sxq').querySelectorAll('.sxo button').forEach(x => x.classList.toggle('on', x === b)); if (!$('#sxclr')) draw(); }); const c = $('#sxclr'); if (c) c.onclick = () => { setA(n, ''); draw(); }; }
+      if (q.t === 'num') { const i = $('#sxin'); i.oninput = () => setA(n, i.value.trim()); }
+      if (q.t === 'set') $('#sxq').querySelectorAll('.sxset button').forEach(b => b.onclick = () => { const s = new Set(String(A[n] || '')); s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); setA(n, [...s].sort().join('')); b.classList.toggle('on'); });
+      if (q.t === 'match') $('#sxq').querySelectorAll('.mtr button').forEach(b => b.onclick = () => { const m = { ...(A[n] || {}) }, r = b.dataset.r, s = new Set(String(m[r] || '')); s.has(b.dataset.c) ? s.delete(b.dataset.c) : s.add(b.dataset.c); m[r] = [...s].sort().join(''); setA(n, m); b.classList.toggle('on'); });
+      if (q.t === 'photo') { drawTh(n); $('#sxf').onchange = e => upload(n, [...e.target.files]); }
+    }
+    function drawTh(n) {
+      const el = $('#sxth'); if (!el) return; const L = IM[n] || [];
+      el.innerHTML = L.length ? L.map(x => `<div class="sxim ${x.up ? 'up' : ''}"><img src="${x.d}" alt="">${x.up ? '<span class="spin"></span>' : `<button data-x="${x.id}" title="Sil">✕</button>`}</div>`).join('') : '<p class="mt">Hələ şəkil yüklənməyib.</p>';
+      el.querySelectorAll('img').forEach(i => i.onclick = () => zoom(i.src));
+      el.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!await ask('Bu şəkil silinsin?', 'Sil')) return; try { await api.delImg(b.dataset.x); IM[n] = IM[n].filter(x => x.id !== b.dataset.x); drawTh(n); drawNav(); } catch (e) { toast(e.message); } });
+    }
+    async function upload(n, files) {
+      for (const f of files.slice(0, 4)) {
+        if ((IM[n] || []).length >= 4) { toast('Hər suala ən çox 4 şəkil.'); break; }
+        let d; try { d = await compress(f); } catch (e) { toast('Şəkil açılmadı.'); continue; }
+        const tmp = { id: 't' + now(), d, up: true }; (IM[n] ||= []).push(tmp); drawTh(n);
+        try { tmp.id = await api.addImg(id, n, d); tmp.up = false; toast('Şəkil yükləndi ✓'); }
+        catch (e) { IM[n] = IM[n].filter(x => x !== tmp); toast('Yüklənmədi: ' + e.message); }
+        if (O[pos] === n) drawTh(n); drawNav();
+      }
+    }
+    async function submit(auto) {
+      if (ended) return; ended = true; clearInterval(SN.tm); SN.cleanup?.(); await flush().catch(() => { });
+      try { await api.submitAtt(id); } catch (e) { }
+      try { localStorage.removeItem(LK); } catch (e) { }
+      if (auto) toast('Vaxt bitdi — sınaq təhvil verildi.');
+      const fresh = await api.getAtt(id).catch(() => ({ ...att, a: A, sub: true }));
+      result(meta, Q, { ...fresh, a: { ...A, ...fresh.a } });
+    }
+    $('#sxp').onclick = () => go(pos - 1); $('#sxn').onclick = () => go(pos + 1);
+    $('#sxsub').onclick = async () => {
+      const blank = O.filter(n => { const q = QN[n]; return q.t === 'photo' ? !(IM[n] || []).length : empty(q, A[n]); }).map(n => O.indexOf(n) + 1);
+      if (await ask(`${blank.length ? `<b>${blank.length}</b> sual cavabsızdır (${blank.slice(0, 12).join(', ')}${blank.length > 12 ? '…' : ''}).<br>` : 'Bütün suallar cavablandırılıb.<br>'}Təhvil verdikdən sonra cavabları dəyişmək olmaz. Təhvil verilsin?`, 'Təhvil ver', false)) submit(false);
+    };
+    const tick = () => { const ms = left(), t = $('#sxt'); if (!t) { clearInterval(SN.tm); return; } t.textContent = mmss(ms); const cr = $('#sxcr'); if (cr) { cr.style.strokeDashoffset = 97.4 * (1 - Math.max(0, ms) / (att.dur * 60e3)); cr.style.stroke = ms < 5 * 60e3 ? 'var(--bad)' : 'var(--blue)'; } t.className = ms < 5 * 60e3 ? 'lo' : ''; if (ms < 5 * 60e3 && !warned) { warned = true; toast('5 dəqiqə qaldı!'); } if (ms <= 0) submit(true); };
+    // qoruma: seçmə/kopyalama/uzun basma bağlı; proqramdan çıxanda suallar gizlənir və çıxış sayılır
+    let lv = att.lv || 0, cov = null;
+    document.body.classList.add('sxlock');
+    const stop = e => { if (SN?.id === id && document.body.classList.contains('sxlock')) e.preventDefault(); };
+    document.addEventListener('contextmenu', stop); document.addEventListener('copy', stop); document.addEventListener('dragstart', stop);
+    const hide = () => { if (ended || cov) return; cov = document.createElement('div'); cov.className = 'sxcov'; cov.innerHTML = '<div>🔒<b>Sınaq gizlədildi</b><small>Sınaqdan çıxdın — bu müəllimə görünür.<br>Davam etmək üçün toxun.</small></div>'; document.body.append(cov); lv++; api.markLeave?.(id, lv).catch(() => { }); };
+    const show = () => { if (cov && document.visibilityState === 'visible') cov.onclick = () => { cov.remove(); cov = null; }; };
+    const vis = () => document.visibilityState === 'hidden' ? hide() : show();
+    document.addEventListener('visibilitychange', vis);
+    SN.cleanup = () => { document.body.classList.remove('sxlock'); document.removeEventListener('contextmenu', stop); document.removeEventListener('copy', stop); document.removeEventListener('dragstart', stop); document.removeEventListener('visibilitychange', vis); cov?.remove(); };
+    SN.tm = setInterval(tick, 1000); tick();
+    addEventListener('online', () => flush(), { once: false });
+    status(); draw(); drawNav();
+    api.listImg(id).then(L => { L.forEach(x => (IM[x.q] ||= []).push({ id: x.id, d: x.d })); drawNav(); const q = QN[O[pos]]; if (q.t === 'photo') drawTh(q.n); }).catch(() => { });
+    if (Object.keys(A).some(n => JSON.stringify(A[n]) !== JSON.stringify(att.a?.[n]))) { Object.keys(A).forEach(n => { if (JSON.stringify(A[n]) !== JSON.stringify(att.a?.[n])) pend[n] = A[n]; }); flush(); }
+  }
+
+  async function result(meta, Q, att) {
+    clearInterval(SN?.tm); SN?.cleanup?.(); C.setMode(false);
+    const key = await api.getSinaqKey(meta.id), S = score(Q, key, att), rev = canReview(meta);
+    const sc = att.ok ? S.total : S.part, mx = att.ok ? 100 : S.partMax;
+    const RK = att.ok ? await api.getRank(meta.id) : null, me = RK?.u?.[att.u], gs = RK?.g?.[att.group];
+    app.innerHTML = `<div class="card sxres fade"><h2>${E(meta.title)}</h2>
+    ${key ? `<div class="sxscore">${ring(sc / mx, 170, 14, att.ok ? 'var(--ok)' : 'var(--blue)')}<div><b id="sxsc">0</b><small>/ ${f1(mx)} bal</small><em>${att.ok ? 'Yekun bal' : '1–' + (S.MC + S.KN) + ' üzrə ilkin bal'}</em></div></div>${att.ok ? '' : `<div class="msg">✍ Yazılı hissə (${S.MC + S.KN + 1}–${Q.length}) müəllim tərəfindən yoxlanılır. Təsdiqdən sonra yekun bal burada görünəcək.</div>`}
+    <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>qapalı səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq düz</small></div>${att.ok ? `<div class="ok"><b>${String(r1(S.W)).replace('.', ',')}/${S.WN}</b><small>yazılı</small></div>` : ''}</div>`
+        : '<div class="msg">Sınaq təhvil verildi. Nəticə tezliklə görünəcək.</div>'}
+    ${me ? `<div class="sxrank"><div><span>🏅</span><b>${me.rg}<small>/${gs?.n || '?'}</small></b><em>qrupda yerin</em></div><div><span>🌍</span><b>${me.ra}<small>/${RK.all.n}</small></b><em>bütün şagirdlər</em></div><div><span>📊</span><b>${f1(gs?.avg || 0)}</b><em>qrup ortalaması</em></div><div><span>🏆</span><b>${f1(gs?.max || 0)}</b><em>qrupda ən yüksək</em></div></div><p class="mt" style="font-size:12px;margin:6px 0 0">Sıralama balı təsdiqlənmiş şagirdlər arasındadır, digərləri yoxlandıqca yenilənir.</p>` : ''}
+    ${rev ? '<button class="go" id="sxrv">💡 Suallara, cavablara və həllərə bax</button>' : '<p class="mt" style="margin-top:12px">Suallar və düzgün cavablar bütün qruplar yazıb qurtarandan sonra açılacaq.</p>'}
+    <button class="btn g" data-lib style="margin-top:10px;width:100%">◀ Ana səhifə</button></div>`;
+    if (key) { animRing(app); countUp($('#sxsc'), sc); }
+    const b = $('#sxrv'); if (b) b.onclick = () => review(meta, Q, att, key, S);
+  }
+  async function review(meta, Q, att, key, S) {
+    const IMG = await api.listImg(meta.id).catch(() => []);
+    let only = false;
+    const draw = () => {
+      const list = Q.filter(q => !only || S.per[q.n] !== 1);
+      app.innerHTML = `<div class="ah"><h2>${E(meta.title)}</h2><button class="btn g" data-lib>◀</button></div>
+      <div class="seg" style="margin-bottom:12px"><button class="${only ? '' : 'on'}" data-f="0">Hamısı</button><button class="${only ? 'on' : ''}" data-f="1">Yalnız səhv və boş</button></div>
+      ${list.map(q => rvCard(q, att.a?.[q.n], key, S.per[q.n], IMG.filter(x => x.q === q.n), att.g?.[q.n])).join('') || '<div class="empty">Səhv sual yoxdur 🎉</div>'}`;
+      app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { only = b.dataset.f === '1'; draw(); });
+      app.querySelectorAll('.qimg,.sxim img').forEach(i => i.onclick = () => zoom(i.src));
+      app.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
+    };
+    draw();
+  }
+  function rvCard(q, a, key, p, imgs = [], g) {
+    const k = kind(q), mark = k === 'w' ? (g != null ? `<span class="sxm ok">${gl(g)} bal</span>` : '<span class="sxm">yoxlanılır</span>') : p === 1 ? '<span class="sxm ok">✓ düz</span>' : p === -1 ? '<span class="sxm bad">✗ səhv</span>' : '<span class="sxm">boş</span>';
+    let body = '';
+    if (q.t === 'mc') body = `<div class="sxo sxrv">${q.o.map((o, i) => { const v = L5[i], ok = key?.mc[q.n] === v, mine = a === v; return `<div class="${ok ? 'ok' : mine ? 'bad' : ''}"><b>${v}</b><span>${o}</span>${mine ? '<em>sənin</em>' : ''}</div>`; }).join('')}</div>`;
+    else if (k === 'k') body = `<div class="sxans"><div>Sənin cavabın: <b class="${p === 1 ? 'okc' : 'badc'}">${E(ansText(q, a))}</b></div><div>Düzgün cavab: <b class="okc">${E(keyText(q, key))}</b></div></div>${q.t === 'set' ? `<ol class="qol">${q.items.map(t => `<li>${E(t)}</li>`).join('')}</ol>` : ''}${q.t === 'match' ? `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${E(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${E(t)}</p>`).join('')}</div></div>` : ''}`;
+    else body = imgs.length ? `<div class="sxth">${imgs.map(x => `<div class="sxim"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>';
+    return `<div class="card sxcard sxrv ${p === 1 ? 'okb' : p === -1 ? 'badb' : ''}"><div class="sxhd"><span class="sxn">${q.n}</span>${mark}</div><div class="sxqt">${q.h}</div>${body}${solHTML(q)}</div>`;
+  }
+
+  // ================= MÜƏLLİM =================
+  async function preview(id) {
+    const [Q, key] = await Promise.all([api.getSinaqQ(id), api.getSinaqKey(id)]);
+    const meta = (await api.listSinaq()).find(m => m.id === id) || { title: id };
+    app.innerHTML = `<div class="ah"><h2>👁 ${E(meta.title)}</h2><button class="btn g" onclick="location.hash='admin-x'">◀</button></div><p class="mt">Müəllim baxışı: düzgün cavablar yaşıl, həllər açıla bilir.</p>${Q.map(q => rvCard(q, null, key, 0, [], null).replace(/<span class="sxm">(boş|yoxlanılır)<\/span>/, '')).join('')}`;
+    app.querySelectorAll('.qimg').forEach(i => i.onclick = () => zoom(i.src));
+    app.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
+  }
+  async function adminView(el, tab) {
+    const m = tab.match(/^x-([a-z0-9-]+?)(?:~(.+))?$/);
+    if (m && m[2]) return grade(el, m[1], m[2]);
+    if (m) return results(el, m[1]);
+    return adminList(el);
+  }
+  async function adminList(el) {
+    if (!sessionStorage.getItem('sx_purge')) { sessionStorage.setItem('sx_purge', 1); api.purgeImgs(60).then(n => n && toast(`${n} köhnə şəkil silindi (60 gündən çox)`)).catch(() => { }); }
+    const L = (await api.listSinaq()).sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
+    el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
+    <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupları işarələyəndə həmin qrupun şagirdləri başlaya bilər.</p>
+    ${L.length ? L.map(s => `<div class="it" data-id="${E(s.id)}"><div class="tt"><b>${E(s.title)}<br><span class="mt" style="font-weight:500">${s.nq || 30} sual · yenilənib: ${new Date(s.updated || 0).toLocaleDateString('az-AZ')}</span></b>
+      <button class="ib" data-v title="Bax">👁</button><button class="ib r" data-del title="Sil">🗑</button></div>
+      <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><a class="btn" href="#admin-x-${E(s.id)}">📊 Nəticələr və yoxlama</a><label class="mt" style="display:flex;align-items:center;gap:6px">Müddət<input class="sel" data-dur type="number" min="10" max="240" value="${s.dur}" style="width:76px">dəq</label></div>
+      <div class="mt" style="margin-top:10px">▶ <b>Başlaya bilər</b> (sınaq bu qruplara açıqdır):</div>${C.gChecks(s.groups || [], 'xg_' + s.id)}
+      <div class="mt" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--ambt)">💡 <b>Cavablar və həllər açıqdır</b> <small>(bütün qruplar yazıb qurtarandan sonra işarələyin)</small>:</div><div data-rv>${C.gChecks(s.review || [], 'xr_' + s.id)}</div></div>`).join('') : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+    el.querySelector('#sxf').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      let S; try { S = JSON.parse(await f.text()); if (S.kind !== 'sinaq' || !S.id || !Array.isArray(S.q) || !S.key) throw 0; } catch (er) { toast('Bu fayl sınaq faylı deyil.'); return; }
+      const old = L.find(s => s.id === S.id);
+      if (old && !await ask(`“${E(S.title)}” artıq var. Suallar və açar yeni faylla əvəz edilsin? (Şagird cavabları qalır.)`, 'Yenilə', false)) return;
+      try { await api.saveSinaq({ id: S.id, title: S.title, nq: S.q.length, updated: now(), ...(old ? {} : { dur: S.dur || 60, groups: [], review: [], order: now() }) }, S.q, S.key); toast(old ? 'Sınaq yeniləndi ✓' : 'Sınaq əlavə olundu ✓ — qrupu seçib açın'); adminList(el); }
+      catch (er) { toast(er.message); }
+    };
+    el.querySelectorAll('.it').forEach(it => {
+      const id = it.dataset.id;
+      it.querySelector('[data-v]').onclick = () => location.hash = 's-' + id;
+      it.querySelector('[data-del]').onclick = async () => { if (!await ask('Sınaq silinsin? Şagird cavabları ayrıca qalır, amma sınaq siyahıdan çıxacaq.', 'Sil')) return; await api.delSinaq(id); adminList(el); };
+      it.querySelector('[data-dur]').onchange = async e => { const v = Math.max(10, Math.min(240, +e.target.value || 60)); await api.updateSinaq(id, { dur: v }); toast('Müddət: ' + v + ' dəq ✓'); };
+      it.querySelectorAll(`[name="xg_${id}"]`).forEach(c => c.onchange = async () => { await api.updateSinaq(id, { groups: [...it.querySelectorAll(`[name="xg_${id}"]:checked`)].map(x => x.value) }); toast('Yadda saxlanıldı ✓'); });
+      it.querySelectorAll(`[name="xr_${id}"]`).forEach(c => c.onchange = async () => { await api.updateSinaq(id, { review: [...it.querySelectorAll(`[name="xr_${id}"]:checked`)].map(x => x.value) }); toast('Yadda saxlanıldı ✓'); });
+    });
+  }
+  async function results(el, id) {
+    const [meta, Q, key, atts, studs] = await Promise.all([api.listSinaq().then(l => l.find(m => m.id === id)), api.getSinaqQ(id), api.getSinaqKey(id), api.listAtt(id), api.listStudents()]);
+    if (!meta) { el.innerHTML = '<div class="err">Sınaq tapılmadı.</div>'; return; }
+    const G = C.groups(), gs = [...new Set([...(meta.groups || []), ...atts.map(a => a.group)])].filter(Boolean);
+    let fg = sessionStorage.getItem('sx_fg_' + id) || 'all'; if (fg !== 'all' && !gs.includes(fg)) fg = 'all';
+    try { const RN = buildRank(Q, key, atts), old = await api.getRank(id); if (JSON.stringify(RN) !== JSON.stringify({ all: old?.all, g: old?.g, u: old?.u })) await api.setRank(id, RN); } catch (e) { }
+    let openQ = null;
+    const draw = () => {
+      const A = atts.filter(a => fg === 'all' || a.group === fg);
+      const rows = A.map(a => ({ a, S: score(Q, key, a), done: isDone(a) })).sort((x, y) => (y.done - x.done) || ((y.a.ok ? y.S.total : y.S.part) - (x.a.ok ? x.S.total : x.S.part)));
+      const started = new Set(atts.map(a => a.u)), notS = studs.filter(s => s.active !== false && (fg === 'all' ? (meta.groups || []).includes(s.group) : s.group === fg) && !started.has(s.id));
+      const fin = rows.filter(r => r.done), toGrade = fin.filter(r => !r.a.ok).length;
+      const stat = Q.filter(q => kind(q) !== 'w').map(q => { const c = fin.filter(r => r.S.per[q.n] === 1).length; return { n: q.n, p: fin.length ? Math.round(c / fin.length * 100) : 0 }; });
+      el.innerHTML = `<div class="ah"><h2>📊 ${E(meta.title)}</h2><a class="btn g" href="#admin-x">◀</a></div>
+      <div class="seg" style="flex-wrap:wrap;margin-bottom:10px"><button data-g="all" class="${fg === 'all' ? 'on' : ''}">Hamısı</button>${gs.map(g => `<button data-g="${E(g)}" class="${fg === g ? 'on' : ''}">${E(C.gName(g))}</button>`).join('')}</div>
+      <div class="sxst" style="margin-bottom:12px"><div><b>${fin.length}</b><small>təhvil</small></div><div><b>${rows.length - fin.length}</b><small>yazır</small></div><div><b>${notS.length}</b><small>başlamayıb</small></div><div class="${toGrade ? 'bad' : 'ok'}"><b>${toGrade}</b><small>yoxlanmalı</small></div></div>
+      <div class="tw"><table class="t sxt"><tr><th>#</th><th>Şagird</th><th>Q düz/səhv/boş</th><th>Açıq</th><th>1–27</th><th>Yazılı</th><th>Yekun</th></tr>
+      ${rows.map((r, i) => `<tr data-u="${E(r.a.u)}" class="${r.done ? '' : 'sxrun'}"><td>${i + 1}</td><td><b>${E(r.a.name || r.a.u)}</b><br><small class="mt">${E(C.gName(r.a.group))}${r.done ? '' : ` · yazır, ${mmss(deadline(r.a) - now())} qalıb`}${r.a.lv ? ` · <b class="badc">🔀 ${r.a.lv} dəfə çıxıb</b>` : ''}</small></td><td>${r.S.D} / ${r.S.Y} / ${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td><b>${f1(r.S.part)}</b></td><td>${r.a.ok ? Q.filter(q => kind(q) === 'w').map(q => gl(r.a.g?.[q.n])).join(' + ') : r.done ? '<b class="sxb">⏳ yoxla</b>' : '—'}</td><td>${r.a.ok ? `<b>${f1(r.S.total)}</b>` : '—'}</td></tr>`).join('')}
+      ${notS.map(s => `<tr class="sxns"><td>—</td><td>${E(s.name)}<br><small class="mt">${E(C.gName(s.group))} · başlamayıb</small></td><td colspan="5"></td></tr>`).join('')}</table></div>
+      ${fin.length ? `<h3 style="margin:18px 0 8px">Sual analizi <small class="mt">(düz cavab faizi, ${fin.length} şagird)</small></h3><div class="sxan">${stat.map(s => `<div data-aq="${s.n}" title="${s.n}-ci sual: ${s.p}%"><i style="height:${Math.max(4, s.p)}%;background:${s.p >= 70 ? 'var(--ok)' : s.p >= 40 ? '#d9a400' : 'var(--bad)'}"></i><b>${s.p}</b><small>${s.n}</small></div>`).join('')}</div>
+      <h3 style="margin:18px 0 6px">📈 Ətraflı analiz <small class="mt">(suala toxun — paylanma açılır)</small></h3>${detail(fin)}` : ''}
+      <div class="row" style="margin-top:14px;gap:8px"><button class="btn g" id="sxcsv">⬇ Excel üçün (CSV)</button></div>`;
+      el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { fg = b.dataset.g; sessionStorage.setItem('sx_fg_' + id, fg); draw(); });
+      el.querySelectorAll('tr[data-u]').forEach(tr => tr.onclick = () => location.hash = `admin-x-${id}~${tr.dataset.u}`);
+      el.querySelectorAll('[data-aq]').forEach(b => b.onclick = () => { const d = el.querySelector(`#sxd${b.dataset.aq}`); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+      el.querySelectorAll('details.sxdq').forEach(d => d.ontoggle = () => { if (d.open) { d.querySelectorAll('.qimg').forEach(i => i.onclick = () => zoom(i.src)); } });
+      el.querySelector('#sxcsv').onclick = () => {
+        const W = Q.filter(q => kind(q) === 'w').map(q => q.n), h = ['Şagird', 'Qrup', 'Qapalı düz', 'Qapalı səhv', 'Boş', 'Açıq düz', '1-27 bal', ...W.map(n => n + '-cu'), 'Yekun', ...Q.map(q => 'S' + q.n)];
+        const lines = [h, ...rows.map(r => [r.a.name || r.a.u, C.gName(r.a.group), r.S.D, r.S.Y, r.S.B, r.S.K, f1(r.S.part), ...W.map(n => r.a.g?.[n] ?? ''), r.a.ok ? f1(r.S.total) : '', ...Q.map(q => kind(q) === 'w' ? (r.a.g?.[q.n] ?? '') : ansText(q, r.a.a?.[q.n]))])];
+        const csv = '\ufeff' + lines.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `${meta.title.replace(/[^\wəöüğışçƏÖÜĞİŞÇ -]+/g, '')} nəticələr.csv`; a.click();
+      };
+    };
+    // hər sual üzrə ətraflı paylanma
+    function detail(fin) {
+      const N = fin.length, pc = x => N ? Math.round(x / N * 100) : 0;
+      return '<div class="sxdl">' + Q.map(q => {
+        const k = kind(q);
+        if (k === 'w') {
+          const gr = fin.filter(r => r.a.ok), cnt = GR.map(([v]) => gr.filter(r => r.a.g?.[q.n] === v).length), avg = gr.length ? gr.reduce((x, r) => x + (gv(r.a.g?.[q.n]) || 0), 0) / gr.length : 0;
+          return `<details class="sxdq" id="sxd${q.n}"><summary><span class="sxn">${q.n}</span><span class="sxdb"><i class="ok" style="width:${Math.round(avg * 100)}%"></i></span><b>${Math.round(avg * 100)}%</b><small>orta qiymət · ${gr.length} yoxlanıb</small></summary><div class="sxqt">${q.h}</div><div class="sxdist">${GR.map(([v, t], i) => `<div><span>${t}</span><span class="sxdb"><i style="width:${gr.length ? cnt[i] / gr.length * 100 : 0}%"></i></span><b>${cnt[i]}</b></div>`).join('')}</div></details>`;
+        }
+        const c = fin.filter(r => r.S.per[q.n] === 1).length, w = fin.filter(r => r.S.per[q.n] === -1).length, b = N - c - w;
+        let dist = '';
+        if (q.t === 'mc') {
+          const ch = L5.split('').map(v => fin.filter(r => r.a.a?.[q.n] === v).length), kk = key?.mc[q.n];
+          dist = `<div class="sxdist">${L5.split('').map((v, i) => `<div class="${v === kk ? 'ok' : ''}"><span>${v}${v === kk ? ' ✓' : ''}</span><span class="sxdb"><i style="width:${pc(ch[i])}%"></i></span><b>${ch[i]} · ${pc(ch[i])}%</b></div>`).join('')}<div><span>boş</span><span class="sxdb"><i class="mu" style="width:${pc(b)}%"></i></span><b>${b} · ${pc(b)}%</b></div></div>`;
+        } else {
+          const W = {}; fin.filter(r => r.S.per[q.n] === -1).forEach(r => { const t = ansText(q, r.a.a?.[q.n]); W[t] = (W[t] || 0) + 1; });
+          const top = Object.entries(W).sort((x, y) => y[1] - x[1]).slice(0, 6);
+          dist = `<p class="mt" style="margin:6px 0">Düzgün cavab: <b class="okc">${E(keyText(q, key))}</b></p>${top.length ? `<div class="sxdist">${top.map(([t, n]) => `<div><span class="mono">${E(t)}</span><span class="sxdb"><i class="bd" style="width:${pc(n)}%"></i></span><b>${n} nəfər</b></div>`).join('')}</div>` : '<p class="mt">Səhv cavab yoxdur.</p>'}`;
+        }
+        const hard = pc(c) < 40 ? '<em class="sxhard">çətin</em>' : pc(c) >= 85 ? '<em class="sxeasy">asan</em>' : '';
+        return `<details class="sxdq" id="sxd${q.n}"><summary><span class="sxn">${q.n}</span><span class="sxdb tri"><i class="ok" style="width:${pc(c)}%"></i><i class="bd" style="width:${pc(w)}%"></i><i class="mu" style="width:${pc(b)}%"></i></span><b>${pc(c)}%</b><small>düz ${c} · səhv ${w} · boş ${b}</small>${hard}</summary><div class="sxqt">${q.h}</div>${dist}</details>`;
+      }).join('') + '</div>';
+    }
+    draw();
+  }
+  async function grade(el, id, u) {
+    const [meta, Q, key, att, imgs] = await Promise.all([api.listSinaq().then(l => l.find(m => m.id === id)), api.getSinaqQ(id), api.getSinaqKey(id), api.getAtt(id, u), api.listImg(id, u)]);
+    if (!att) { el.innerHTML = '<div class="err">Cəhd tapılmadı.</div>'; return; }
+    const g = { ...(att.g || {}) }, W = Q.filter(q => kind(q) === 'w');
+    const draw = () => {
+      const S = score(Q, key, { ...att, g });
+      el.innerHTML = `<div class="ah"><h2>${E(att.name || u)}</h2><a class="btn g" href="#admin-x-${E(id)}">◀</a></div>
+      <p class="mt">${E(meta?.title || '')} · ${E(C.gName(att.group))} · ${isDone(att) ? (att.sub ? 'təhvil verib' : 'vaxt bitib') : 'hələ yazır'}${att.lv ? ` · <b class="badc">🔀 sınaq zamanı ${att.lv} dəfə proqramdan çıxıb</b>` : ''}${att.ok ? ' · <b style="color:var(--ok)">bal təsdiqlənib</b>' : ''}</p>
+      <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq</small></div><div><b>${f1(S.part)}</b><small>1–27 bal</small></div><div class="ok"><b>${W.every(q => g[q.n] != null) ? f1(S.total) : '—'}</b><small>yekun</small></div></div>
+      <h3 style="margin:16px 0 8px">✍ Yazılı suallar</h3>
+      ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div><div class="sxqt">${q.h}</div>
+        ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
+        <div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>${solHTML(q)}</div>`; }).join('')}
+      <button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}
+      <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Cavabı</th><th>Düzgün</th><th></th></tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr><td>${q.n}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(keyText(q, key))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td></tr>`).join('')}</table></div>
+      <button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">🗑 Cəhdi sil (şagird yenidən başlaya bilsin)</button>`;
+      el.querySelectorAll('.sxim img,.qimg').forEach(i => i.onclick = () => zoom(i.src));
+      el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
+      el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); });
+      el.querySelector('#sxok').onclick = async e => {
+        if (!W.every(q => g[q.n] != null)) { toast('Hər yazılı suala qiymət seçin.'); return; }
+        busy(e.currentTarget, true); try { await api.gradeAtt(id, u, { g, ok: true, okAt: now() }); toast('Təsdiqləndi ✓'); location.hash = 'admin-x-' + id; } catch (er) { toast(er.message); busy(e.currentTarget, false); }
+      };
+      const un = el.querySelector('#sxun'); if (un) un.onclick = async () => { await api.gradeAtt(id, u, { ok: false }); att.ok = false; toast('Təsdiq geri alındı'); draw(); };
+      el.querySelector('#sxdel').onclick = async () => { if (!await ask(`<b>${E(att.name || u)}</b> üçün bu sınağın cəhdi, cavabları və şəkilləri silinsin? Şagird sınağa yenidən başlaya biləcək.`, 'Sil')) return; await api.delAtt(id, u); toast('Silindi'); location.hash = 'admin-x-' + id; };
+    };
+    draw();
+  }
+  const leave = () => { clearInterval(SN?.tm); SN?.cleanup?.(); SN = null; };
+  return { studentList, mySinaqs, exam, adminView, score, leave };
+}

@@ -190,7 +190,7 @@ W.testBank = el => {
   const mStr = m => m.map((r, k) => `${k + 1} – ${r.length ? r.slice().sort().join(', ') : '?'}`).join('; ');
   const okA = k => { const q = B[k], a = A[k]; if (a == null) return false; if (q.mt) return Array.isArray(a) && q.a.every((r, j) => r.slice().sort().join() === (a[j] || []).slice().sort().join()); if (q.ans != null) return norm(a) === norm(q.ans); return a === q.a; };
   let draft = null;
-  function grid() { return `<div class="tbg">${B.map((q, k) => `<button data-j="${k}" class="${A[k] == null ? '' : okA(k) ? 'ok' : 'bad'} ${k === i ? 'cur' : ''}">${k + 1}</button>`).join('')}</div>`; }
+  function grid() { return `<div class="tbg">${B.map((q, k) => `<button data-j="${k}" class="${A[k] == null ? '' : okA(k) ? 'ok' : 'bad'} ${k === i ? 'tcur' : ''}">${k + 1}</button>`).join('')}</div>`; }
   function body(q, a) {
     if (q.mt) {
       const m = a || draft || q.mt.L.map(() => []); if (!a) draft = m;

@@ -1,4 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
+import { initSinaq } from './sinaq.js?v=24';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -25,6 +26,7 @@ const catOf = k => k.cat === 'py' ? 'py' : 'info';
 const sortK = a => a.sort((x, y) => ((x.lesson ?? 999) - (y.lesson ?? 999)) || (x.order ?? 0) - (y.order ?? 0));
 const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
+const SX = initSinaq({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, setMode: r => setMode(r), me: () => ME, groups: () => GROUPS, gName: id => gName(id), gChecks: (a, b) => gChecks(a, b) });
 function setMode(rd) { document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }
 
 // ---------- açıq / tünd rejim ----------
@@ -84,6 +86,9 @@ function loginView(tab = 0, msg = loginMsg) {
 async function route() {
   if (ME === null) return loginView();
   const h = location.hash.slice(1);
+  const sm = h.match(/^s-([a-z0-9-]+)$/);
+  if (sm) return SX.exam(sm[1]);
+  SX.leave();
   const km = h.match(/^k-([a-z0-9-]+?)(?:-(\d+))?$/);
   if (km) return openK(km[1], +(km[2] || 0));
   if (ME.role === 'admin') return admin(h.startsWith('admin-') ? h.slice(6) : 'k');
@@ -118,11 +123,12 @@ async function library() {
   let ks = [];
   try { ks = sortK((await api.myKonspekts()).filter(k => (k.groups || []).includes(ME.group))); }
   catch (e) { $('#kl').innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
-  if (!ks.length) { $('#kl').innerHTML = '<div class="empty">Hələ sizə konspekt açılmayıb.<br>Müəlliminiz açandan sonra burada görünəcək.</div>'; return; }
-  const have = CATS.filter(([c]) => ks.some(k => catOf(k) === c));
+  const sns = await SX.mySinaqs().catch(() => []);
+  if (!ks.length && !sns.length) { $('#kl').innerHTML = '<div class="empty">Hələ sizə konspekt açılmayıb.<br>Müəlliminiz açandan sonra burada görünəcək.</div>'; return; }
+  const have = [...CATS.filter(([c]) => ks.some(k => catOf(k) === c)), ...(sns.length ? [['sn', 'Sınaqlar', '📝']] : [])];
   let cat = localStorage.getItem('kp_cat'); if (!have.some(([c]) => c === cat)) cat = have[0][0];
   const draw = () => {
-    $('#kl').innerHTML = (have.length > 1 ? `<div class="ctabs">${have.map(([c, t, ic]) => `<button class="${c === cat ? 'on' : ''}" data-cat="${c}">${ic} ${t}<small>${ks.filter(k => catOf(k) === c).length}</small></button>`).join('')}</div>` : '') + ks.filter(k => catOf(k) === cat).map(k => {
+    $('#kl').innerHTML = (have.length > 1 ? `<div class="ctabs">${have.map(([c, t, ic]) => `<button class="${c === cat ? 'on' : ''}" data-cat="${c}">${ic} ${t}<small>${c === 'sn' ? sns.length : ks.filter(k => catOf(k) === c).length}</small></button>`).join('')}</div>` : '') + (cat === 'sn' ? '<div id="sxl"></div>' : '') + ks.filter(k => catOf(k) === cat).map(k => {
       let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { }
       const p = PROG[k.id] || {}, done = new Set([...(p.done || []), ...(loc.done || [])]).size, best = Math.max(p.best ?? -1, loc.best ?? -1);
       const pc = k.secCount ? Math.round(done / k.secCount * 100) : 0, py = catOf(k) === 'py';
@@ -130,17 +136,18 @@ async function library() {
     }).join('');
     $('#kl').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; localStorage.setItem('kp_cat', cat); draw(); });
     app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
+    if (cat === 'sn') SX.studentList($('#sxl'));
   };
   draw();
 }
 
 // ---------- müəllim paneli ----------
-const TABS = [['k', 'Konspektlər'], ['s', 'Şagirdlər'], ['g', 'Qruplar'], ['r', 'Nəticələr']];
+const TABS = [['k', 'Konspektlər'], ['x', 'Sınaqlar'], ['s', 'Şagirdlər'], ['g', 'Qruplar'], ['r', 'Nəticələr']];
 async function admin(tab) {
   setMode(false);
-  app.innerHTML = `<div class="tabs">${TABS.map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${t}</button>`).join('')}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div>`;
+  app.innerHTML = `<div class="tabs">${TABS.map(([k, t]) => `<button class="${k === tab || (k === 'x' && tab[0] === 'x') ? 'on' : ''}" data-tab="${k}">${t}</button>`).join('')}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => location.hash = 'admin-' + b.dataset.tab);
-  try { GROUPS = sortG(await api.listGroups()); await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
+  try { GROUPS = sortG(await api.listGroups()); tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
   catch (e) { $('#ap').innerHTML = `<div class="err">${E(e.message)}</div>`; }
 }
 const gChecks = (sel = [], name = 'g') => GROUPS.length ? `<div class="gchk">${GROUPS.map(g => `<label><input type="checkbox" name="${name}" value="${E(g.id)}" ${sel.includes(g.id) ? 'checked' : ''}>${E(g.name)}</label>`).join('')}</div>` : '<div class="mt">Əvvəlcə “Qruplar” bölməsində qrup yaradın.</div>';
