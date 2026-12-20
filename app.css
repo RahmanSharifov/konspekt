@@ -488,3 +488,8 @@ table.sstt{margin:6px 0 4px;font-size:14px}table.sstt td,table.sstt th{padding:5
 .sxqt table.t td,.sxqt table.t th{padding-top:3px;padding-bottom:3px;line-height:1.3}
 .tw2{display:flex;gap:8px;align-items:flex-start;margin:8px 0}.tw2>.tw{flex:1 1 0;margin:0!important;min-width:0}
 .tw2 table.t{width:100%}
+
+.sxyt{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;margin:4px -2px 2px;scrollbar-width:none}.sxyt::-webkit-scrollbar{display:none}
+.sxyt button{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:78px;padding:7px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--blue);font:800 18px Inter,sans-serif;cursor:pointer;box-shadow:var(--sh1);transition:transform .12s,background .2s}
+.sxyt button small{color:var(--mut);font:600 11px Inter,sans-serif}
+.sxyt button.on{background:linear-gradient(135deg,#3e6ae0,#6a3fd1);color:#fff;border-color:transparent;box-shadow:0 8px 18px rgba(70,70,200,.25)}.sxyt button.on small{color:rgba(255,255,255,.85)}.sxyt button:active{transform:scale(.95)}

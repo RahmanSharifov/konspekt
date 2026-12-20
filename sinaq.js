@@ -90,6 +90,7 @@ export function initSinaq(C) {
   const yearOf = m => +m.year || 0;
   const byYear = L => { const Y = {}; L.forEach(m => (Y[yearOf(m)] ||= []).push(m)); return Object.keys(Y).map(Number).sort((a, b) => b - a).map(y => [y, Y[y].sort((a, b) => (a.no ?? 99) - (b.no ?? 99) || (a.order ?? 0) - (b.order ?? 0))]); };
   const serChips = (L, cur, attr) => `<div class="sxser">${SER.filter(([k]) => L.some(m => serOf(m) === k)).map(([k, t, ic]) => `<button ${attr}="${k}" class="${k === cur ? 'on' : ''}"><span>${ic}</span>${t}<small>${L.filter(m => serOf(m) === k).length}</small></button>`).join('')}</div>`;
+  const yrTabs = (S, key, ser, attr, render) => { const Y = byYear(S).reverse(); if (!Y.length) return ''; let c = +localStorage.getItem(key + '_' + ser); if (!Y.some(([y]) => y === c)) c = Y[Y.length - 1][0]; const cur = Y.find(([y]) => y === c); return `<div class="sxyt">${Y.map(([y, arr]) => `<button ${attr}="${y}" class="${y === c ? 'on' : ''}">${y || 'İlsiz'}<small>${arr.length} sınaq</small></button>`).join('')}</div>${cur[1].map(render).join('')}`; };
   const pickSer = (L, key) => { let c = localStorage.getItem(key); if (!L.some(m => serOf(m) === c)) c = (SER.find(([k]) => L.some(m => serOf(m) === k)) || ['ozel'])[0]; return c; };
 
   // ================= ŞAGİRD =================
@@ -110,7 +111,8 @@ export function initSinaq(C) {
     };
     const draw = () => {
       const S = L.filter(m => serOf(m) === ser);
-      el.innerHTML = serChips(L, ser, 'data-ser') + byYear(S).map(([y, arr]) => `<h4 class="sxy"><span>${y || 'İlsiz'}</span><small>${arr.length} sınaq</small></h4>${arr.map(card).join('')}`).join('');
+      el.innerHTML = serChips(L, ser, 'data-ser') + yrTabs(S, 'kp_yr', ser, 'data-syr', card);
+      el.querySelectorAll('[data-syr]').forEach(b => b.onclick = () => { localStorage.setItem('kp_yr_' + ser, b.dataset.syr); draw(); });
       el.querySelectorAll('[data-ser]').forEach(b => b.onclick = () => { ser = b.dataset.ser; localStorage.setItem('kp_ser', ser); draw(); });
       el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
     };
@@ -299,7 +301,7 @@ export function initSinaq(C) {
       <div class="mt" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--ambt)">💡 <b>Cavablar və həllər açıqdır</b> <small>(bütün qruplar yazıb qurtarandan sonra işarələyin)</small>:</div><div data-rv>${C.gChecks(s.review || [], 'xr_' + s.id)}</div></div>`;
     el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
     <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupları işarələyəndə həmin qrupun şagirdləri başlaya bilər.</p>
-    ${L.length ? serChips(L, aser, 'data-aser') + byYear(L.filter(m => serOf(m) === aser)).map(([y, arr]) => `<h4 class="sxy"><span>${y || 'İlsiz'}</span><small>${arr.length} sınaq</small></h4>${arr.map(item).join('')}`).join('') : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+    ${L.length ? serChips(L, aser, 'data-aser') + yrTabs(L.filter(m => serOf(m) === aser), 'kp_ayr', aser, 'data-ayr', item) : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
     el.querySelector('#sxf').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       let S; try { S = JSON.parse(await f.text()); if (S.kind !== 'sinaq' || !S.id || !Array.isArray(S.q) || !S.key) throw 0; } catch (er) { toast('Bu fayl sınaq faylı deyil.'); return; }
@@ -309,6 +311,7 @@ export function initSinaq(C) {
       catch (er) { toast(er.message); }
     };
     el.querySelectorAll('[data-aser]').forEach(b => b.onclick = () => { localStorage.setItem('kp_aser', b.dataset.aser); adminList(el); });
+    el.querySelectorAll('[data-ayr]').forEach(b => b.onclick = () => { localStorage.setItem('kp_ayr_' + aser, b.dataset.ayr); adminList(el); });
     el.querySelectorAll('.it').forEach(it => {
       const id = it.dataset.id;
       it.querySelector('[data-ser2]').onchange = async e => { await api.updateSinaq(id, { series: e.target.value }); toast('Bölmə dəyişdi ✓'); adminList(el); };
