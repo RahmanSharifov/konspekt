@@ -467,3 +467,14 @@ body.admw .it .tt b{font-size:17px}
 .sxy{display:flex;align-items:baseline;gap:8px;margin:14px 2px 8px;font-size:18px}.sxy span{padding:2px 12px;border-radius:10px;background:linear-gradient(135deg,var(--bluet),transparent);color:var(--blue);font-weight:800}.sxy small{color:var(--mut);font-weight:600;font-size:13px}
 .kc .ic.sx small{display:block;font-size:10px;opacity:.85;line-height:1}.kc .ic.sx{flex-direction:column;line-height:1.05}
 .sxmeta{display:grid;grid-template-columns:1.4fr 1fr .7fr;gap:8px;margin-top:10px}.sxmeta label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--mut)}.sxmeta .sel{min-height:40px;padding:6px 10px}
+/* kodla çəkilmiş fiqurlar (SVG) */
+.qsvg{display:block;width:100%;height:auto;margin:12px auto;color:var(--ink);cursor:zoom-in;overflow:visible}
+.sxo .qsvg{margin:0;max-height:150px;width:auto;max-width:100%;cursor:pointer}
+.sxz .sxzs{background:var(--bg);border-radius:12px;padding:14px;width:min(96vw,900px);max-height:92vh;overflow:auto}.sxz .sxzs .qsvg{max-width:none!important;max-height:86vh;width:100%;cursor:zoom-out}
+/* şagird üslubunda həllər */
+.sxsl{line-height:1.6}.sxsl p{margin:4px 0 8px}
+ol.sst{list-style:none;counter-reset:st;margin:6px 0;padding:0;display:grid;gap:7px}
+ol.sst li{counter-increment:st;position:relative;padding:8px 10px 8px 40px;border-radius:12px;background:var(--pan);border:1px solid var(--line)}
+ol.sst li::before{content:counter(st);position:absolute;left:9px;top:8px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font:800 12px Inter,sans-serif}
+.sans{margin-top:8px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,#178a3e 13%,transparent);border:1px solid color-mix(in srgb,#178a3e 40%,transparent);font-weight:600}
+table.sstt{margin:6px 0 4px;font-size:14px}table.sstt td,table.sstt th{padding:5px 9px;text-align:center;white-space:nowrap}

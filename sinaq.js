@@ -66,9 +66,9 @@ export function initSinaq(C) {
       return d;
     } finally { URL.revokeObjectURL(url); }
   }
-  function zoom(src) { const m = document.createElement('div'); m.className = 'mask sxz'; m.innerHTML = `<img src="${src}" alt="">`; m.onclick = () => m.remove(); document.body.append(m); }
+  function zoom(x) { const m = document.createElement('div'); m.className = 'mask sxz'; m.innerHTML = typeof x === 'string' ? `<img src="${x}" alt="">` : x.tagName === 'IMG' ? `<img src="${x.src}" alt="">` : `<div class="sxzs">${x.outerHTML}</div>`; m.onclick = () => m.remove(); document.body.append(m); }
   function mountPy(root) { root.querySelectorAll('[data-sxpy]').forEach(d => { if (d.dataset.ok) return; d.dataset.ok = 1; try { window.PY.mount(d, JSON.parse(d.dataset.sxpy)); } catch (e) { d.innerHTML = '<div class="msg bad">Kod açılmadı.</div>'; } }); }
-  const solHTML = q => q.sol ? `<details class="sol sxsol"><summary>💡 Həllə bax</summary><div class="sxsolb"><p>${q.sol}</p>${q.py ? `<div class="w" data-sxpy='${E(JSON.stringify({ code: q.py.code, inp: q.py.inp || [], title: 'Addım-addım izlə' }))}'></div>` : ''}</div></details>` : '';
+  const solHTML = q => q.sol ? `<details class="sol sxsol"><summary>💡 Həllə bax</summary><div class="sxsolb"><div class="sxsl">${q.sol}</div>${q.py ? `<div class="w" data-sxpy='${E(JSON.stringify({ code: q.py.code, inp: q.py.inp || [], title: 'Addım-addım izlə' }))}'></div>` : ''}</div></details>` : '';
 
   // sual faylı keşi: eyni versiya yenidən yüklənmir
   const QC = {};
@@ -85,7 +85,7 @@ export function initSinaq(C) {
   function countUp(el, to) { if (!el) return; const t0 = performance.now(), d = 900; const f = t => { const k = Math.min(1, (t - t0) / d), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = f1(v); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 
   // seriya → il → №
-  const SER = [['qebul', 'Qəbullar', '🎓'], ['otk', 'OTK', '🏛'], ['array', 'Array', '🧮'], ['ozel', 'Özəl sınaqlar', '⭐']];
+  const SER = [['qebul', 'Qəbullar', '🎓'], ['dim', 'DİM sınaqları', '📝'], ['otk', 'OTK', '🏛'], ['array', 'Array', '🧮'], ['ozel', 'Özəl sınaqlar', '⭐']];
   const serOf = m => SER.some(x => x[0] === m.series) ? m.series : 'ozel';
   const yearOf = m => +m.year || 0;
   const byYear = L => { const Y = {}; L.forEach(m => (Y[yearOf(m)] ||= []).push(m)); return Object.keys(Y).map(Number).sort((a, b) => b - a).map(y => [y, Y[y].sort((a, b) => (a.no ?? 99) - (b.no ?? 99) || (a.order ?? 0) - (b.order ?? 0))]); };
@@ -180,7 +180,7 @@ export function initSinaq(C) {
       else if (q.t === 'match') body = `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${E(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${E(t)}</p>`).join('')}</div></div><div class="mtg">${q.L.map((_, r) => `<div class="mtr"><b>${r + 1} –</b>${q.R.map((_, c) => `<button data-r="${r + 1}" data-c="${l5[c]}" class="${String(a?.[r + 1] || '').includes(l5[c]) ? 'on' : ''}">${l5[c]}</button>`).join('')}</div>`).join('')}</div>`;
       else body = `<div class="sxph"><p class="sxlbl">Həlli kağızda yaz, <b>aydın şəklini çək</b> və yüklə (bir neçə şəkil ola bilər):</p><div class="sxth" id="sxth"></div><label class="btn sxup">📷 Şəkil əlavə et<input type="file" accept="image/*" id="sxf" hidden multiple></label></div>`;
       $('#sxq').innerHTML = `<div class="card sxcard ${dir ? (dir > 0 ? 'sin-r' : 'sin-l') : ''}"><div class="sxhd"><span class="sxn">${pos + 1}</span><span class="sxtag q-${k}">${tag}</span><span class="mt">${pos + 1} / ${O.length}</span></div><div class="sxqt">${q.h}</div>${body}</div>`;
-      $('#sxq').querySelectorAll('.sxqt .qimg').forEach(i => i.onclick = () => zoom(i.src));
+      $('#sxq').querySelectorAll('.sxqt .qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       $('#sxp').disabled = pos === 0; $('#sxn').textContent = pos === O.length - 1 ? 'Sona çatdın ✓' : 'Növbəti ▶'; $('#sxn').disabled = pos === O.length - 1;
       if (q.t === 'mc') { $('#sxq').querySelectorAll('.sxo button').forEach(b => b.onclick = () => { setA(n, b.dataset.v); $('#sxq').querySelectorAll('.sxo button').forEach(x => x.classList.toggle('on', x === b)); if (!$('#sxclr')) draw(); }); const c = $('#sxclr'); if (c) c.onclick = () => { setA(n, ''); draw(); }; }
       if (q.t === 'num') { const i = $('#sxin'); i.oninput = () => setA(n, i.value.trim()); }
@@ -191,7 +191,7 @@ export function initSinaq(C) {
     function drawTh(n) {
       const el = $('#sxth'); if (!el) return; const L = IM[n] || [];
       el.innerHTML = L.length ? L.map(x => `<div class="sxim ${x.up ? 'up' : ''}"><img src="${x.d}" alt="">${x.up ? '<span class="spin"></span>' : `<button data-x="${x.id}" title="Sil">✕</button>`}</div>`).join('') : '<p class="mt">Hələ şəkil yüklənməyib.</p>';
-      el.querySelectorAll('img').forEach(i => i.onclick = () => zoom(i.src));
+      el.querySelectorAll('img').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!await ask('Bu şəkil silinsin?', 'Sil')) return; try { await api.delImg(b.dataset.x); IM[n] = IM[n].filter(x => x.id !== b.dataset.x); drawTh(n); drawNav(); } catch (e) { toast(e.message); } });
     }
     async function upload(n, files) {
@@ -259,7 +259,7 @@ export function initSinaq(C) {
       <div class="seg" style="margin-bottom:12px"><button class="${only ? '' : 'on'}" data-f="0">Hamısı</button><button class="${only ? 'on' : ''}" data-f="1">Yalnız səhv və boş</button></div>
       ${list.map(q => rvCard(q, att.a?.[q.n], key, S.per[q.n], IMG.filter(x => x.q === q.n), att.g?.[q.n])).join('') || '<div class="empty">Səhv sual yoxdur 🎉</div>'}`;
       app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { only = b.dataset.f === '1'; draw(); });
-      app.querySelectorAll('.qimg,.sxim img').forEach(i => i.onclick = () => zoom(i.src));
+      app.querySelectorAll('.qimg,.sxqt .qsvg,.sxim img').forEach(i => i.onclick = () => zoom(i));
       app.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
     };
     draw();
@@ -278,7 +278,7 @@ export function initSinaq(C) {
     const [Q, key] = await Promise.all([api.getSinaqQ(id), api.getSinaqKey(id)]);
     const meta = (await api.listSinaq()).find(m => m.id === id) || { title: id };
     app.innerHTML = `<div class="ah"><h2>👁 ${E(meta.title)}</h2><button class="btn g" onclick="location.hash='admin-x'">◀</button></div><p class="mt">Müəllim baxışı: düzgün cavablar yaşıl, həllər açıla bilir.</p>${Q.map(q => rvCard(q, null, key, 0, [], null).replace(/<span class="sxm">(boş|yoxlanılır)<\/span>/, '')).join('')}`;
-    app.querySelectorAll('.qimg').forEach(i => i.onclick = () => zoom(i.src));
+    app.querySelectorAll('.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
     app.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
   }
   async function adminView(el, tab) {
@@ -346,7 +346,7 @@ export function initSinaq(C) {
       el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { fg = b.dataset.g; sessionStorage.setItem('sx_fg_' + id, fg); draw(); });
       el.querySelectorAll('tr[data-u]').forEach(tr => tr.onclick = () => location.hash = `admin-x-${id}~${tr.dataset.u}`);
       el.querySelectorAll('[data-aq]').forEach(b => b.onclick = () => { const d = el.querySelector(`#sxd${b.dataset.aq}`); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
-      el.querySelectorAll('details.sxdq').forEach(d => d.ontoggle = () => { if (d.open) { d.querySelectorAll('.qimg').forEach(i => i.onclick = () => zoom(i.src)); } });
+      el.querySelectorAll('details.sxdq').forEach(d => d.ontoggle = () => { if (d.open) { d.querySelectorAll('.qimg,.qsvg').forEach(i => i.onclick = () => zoom(i)); } });
       el.querySelector('#sxcsv').onclick = () => {
         const W = Q.filter(q => kind(q) === 'w').map(q => q.n), h = ['Şagird', 'Qrup', 'Qapalı düz', 'Qapalı səhv', 'Boş', 'Açıq düz', '1-27 bal', ...W.map(n => n + '-cu'), 'Yekun', ...Q.map(q => 'S' + q.n)];
         const lines = [h, ...rows.map(r => [r.a.name || r.a.u, C.gName(r.a.group), r.S.D, r.S.Y, r.S.B, r.S.K, f1(r.S.part), ...W.map(n => r.a.g?.[n] ?? ''), r.a.ok ? f1(r.S.total) : '', ...Q.map(q => kind(q) === 'w' ? (r.a.g?.[q.n] ?? '') : ansText(q, r.a.a?.[q.n]))])];
@@ -395,7 +395,7 @@ export function initSinaq(C) {
       <button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}
       <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Cavabı</th><th>Düzgün</th><th></th></tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr><td>${q.n}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(keyText(q, key))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td></tr>`).join('')}</table></div>
       <button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">🗑 Cəhdi sil (şagird yenidən başlaya bilsin)</button>`;
-      el.querySelectorAll('.sxim img,.qimg').forEach(i => i.onclick = () => zoom(i.src));
+      el.querySelectorAll('.sxim img,.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
       el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); });
       el.querySelector('#sxok').onclick = async e => {

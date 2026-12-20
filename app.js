@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=27';
+import { initSinaq } from './sinaq.js?v=28';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
