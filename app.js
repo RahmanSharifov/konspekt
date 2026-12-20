@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=25';
+import { initSinaq } from './sinaq.js?v=26';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -27,7 +27,7 @@ const sortK = a => a.sort((x, y) => ((x.lesson ?? 999) - (y.lesson ?? 999)) || (
 const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
 const SX = initSinaq({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, setMode: r => setMode(r), me: () => ME, groups: () => GROUPS, gName: id => gName(id), gChecks: (a, b) => gChecks(a, b) });
-function setMode(rd) { document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }
+function setMode(rd) { document.body.classList.remove('admw'); document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }
 
 // ---------- açıq / tünd rejim ----------
 {
@@ -157,11 +157,29 @@ async function library() {
 
 // ---------- müəllim paneli ----------
 const TABS = [['k', 'Konspektlər'], ['x', 'Sınaqlar'], ['s', 'Şagirdlər'], ['g', 'Qruplar'], ['r', 'Nəticələr']];
+const A_IC = {
+  k: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8M8 11h6"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="18" rx="2.5"/><path d="M9 4V2.8h6V4M8.5 13l2.2 2.2L15.5 10"/></svg>',
+  s: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/></svg>',
+  g: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>',
+  r: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'
+};
+let KPI = null;
+async function kpis(fresh) {
+  if (!fresh && KPI && Date.now() - KPI.t < 60e3) return KPI;
+  const [st, ks, sn] = await Promise.all([api.listStudents().catch(() => []), api.listKonspekts().catch(() => []), api.listSinaq().catch(() => [])]);
+  return KPI = { t: Date.now(), st: st.filter(x => x.active !== false).length, ks: ks.length, kp: ks.filter(k => k.published).length, sn: sn.length, so: sn.filter(x => (x.groups || []).length).length };
+}
 async function admin(tab) {
-  setMode(false);
-  app.innerHTML = `<div class="tabs">${TABS.map(([k, t]) => `<button class="${k === tab || (k === 'x' && tab[0] === 'x') ? 'on' : ''}" data-tab="${k}">${t}</button>`).join('')}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div>`;
+  setMode(false); document.body.classList.add('admw');
+  const cur = tab[0] === 'x' ? 'x' : tab;
+  app.innerHTML = `<div class="adm"><aside class="asd"><div class="asdh"><span class="asdl">👨‍🏫</span><div><b>Müəllim paneli</b><small>${E(ME.name || '')}</small></div></div>
+    ${TABS.map(([k, t]) => `<button class="${k === cur ? 'on' : ''}" data-tab="${k}"><span class="ai">${A_IC[k]}</span><span>${t}</span></button>`).join('')}</aside>
+    <section class="amain"><div class="akpi" id="akpi">${'<div class="skk"></div>'.repeat(4)}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div></section></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => location.hash = 'admin-' + b.dataset.tab);
-  try { GROUPS = sortG(await api.listGroups()); tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
+  try { GROUPS = sortG(await api.listGroups()); } catch (e) { }
+  kpis(tab === 'k').then(K => { const el = $('#akpi'); if (!el) return; el.innerHTML = [['s', '👥', K.st, 'aktiv şagird', 'c1'], ['g', '🧩', GROUPS.length, 'qrup', 'c2'], ['k', '📚', K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', '📝', K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${v}</b><small>${l}</small></button>`).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => location.hash = 'admin-' + b.dataset.tab); }).catch(() => { });
+  try { tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
   catch (e) { $('#ap').innerHTML = `<div class="err">${E(e.message)}</div>`; }
 }
 const gChecks = (sel = [], name = 'g') => GROUPS.length ? `<div class="gchk">${GROUPS.map(g => `<label><input type="checkbox" name="${name}" value="${E(g.id)}" ${sel.includes(g.id) ? 'checked' : ''}>${E(g.name)}</label>`).join('')}</div>` : '<div class="mt">Əvvəlcə “Qruplar” bölməsində qrup yaradın.</div>';
