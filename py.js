@@ -349,6 +349,8 @@ function mkBuiltins(rt) {
     ord: fn('ord', args => { const v = args[0]; if (!isS(v)) throw TE(`ord() expected string of length 1, but ${tname(v)} found`); const c = [...v]; if (c.length !== 1) throw TE(`ord() expected a character, but string of length ${c.length} found`); return BigInt(c[0].codePointAt(0)); }),
     chr: fn('chr', args => { const n = Number(toInt(args[0])); if (n < 0 || n > 0x10ffff) throw VE('chr() arg not in range(0x110000)'); return String.fromCodePoint(n); }),
     len: fn('len', args => { const v = args[0]; if (v && v.range) { const [a, b, c] = v.range; const n = c > 0n ? (b - a + c - 1n) / c : (a - b - c - 1n) / -c; return n > 0n ? n : 0n; } if (!(isS(v) || isL(v))) throw TE(`object of type '${tname(v)}' has no len()`); return BigInt(v.length); }),
+    sum: fn('sum', args => { let r = args.length > 1 ? args[1] : 0n; for (const x of iter(args[0])) r = binop('+', r, x); return r; }),
+    sorted: fn('sorted', (args, kw) => { const L = [...iter(args[0])]; L.sort((x, y) => cmp1('<', x, y) ? -1 : cmp1('<', y, x) ? 1 : 0); if (kw && kw.reverse !== undefined && truthy(kw.reverse)) L.reverse(); return L; }),
     max: fn('max', args => { const a = args.length === 1 && isL(args[0]) ? args[0] : args; if (!a.length) throw VE('max() arg is an empty sequence'); return a.reduce((m, x) => cmp1('>', x, m) ? x : m); }),
     min: fn('min', args => { const a = args.length === 1 && isL(args[0]) ? args[0] : args; if (!a.length) throw VE('min() arg is an empty sequence'); return a.reduce((m, x) => cmp1('<', x, m) ? x : m); }),
   };
@@ -543,7 +545,7 @@ R.ev = function (n) {
       if (!f || !f.fn) throw TE(`'${tname(f)}' object is not callable`);
       const args = n.args.map(a => this.ev(a)), kw = {}; for (const k in n.kw) kw[k] = this.ev(n.kw[k]);
       if (f.user) return this.callUser(f, args);
-      if (f.name !== 'print' && !(f.meth && f.name === 'sort') && Object.keys(kw).length) throw TE(`${f.name}() takes no keyword arguments`);
+      if (f.name !== 'print' && f.name !== 'sorted' && !(f.meth && f.name === 'sort') && Object.keys(kw).length) throw TE(`${f.name}() takes no keyword arguments`);
       const r = f.fn(args, kw);
       if (f.mut && n.f.k === 'attr' && n.f.o.k === 'name') this.changed.add(n.f.o.id);
       return r;
