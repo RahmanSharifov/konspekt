@@ -77,7 +77,13 @@ P.and = function () { let a = this.not(); while (this.is('and')) { this.i++; a =
 P.not = function () { if (this.is('not')) { this.i++; return { k: 'not', a: this.not() }; } return this.cmp(); };
 P.cmp = function () {
   const a = this.arith(), ops = [], xs = [a];
-  while (['==', '!=', '<', '>', '<=', '>='].some(o => this.is(o))) { ops.push(this.pk().v); this.i++; xs.push(this.arith()); }
+  for (;;) {
+    if (['==', '!=', '<', '>', '<=', '>='].some(o => this.is(o))) { ops.push(this.pk().v); this.i++; }
+    else if (this.is('in')) { ops.push('in'); this.i++; }
+    else if (this.is('not') && this.is('in', 1)) { ops.push('not in'); this.i += 2; }
+    else break;
+    xs.push(this.arith());
+  }
   return ops.length ? { k: 'cmp', ops, xs } : a;
 };
 P.arith = function () { let a = this.term(); while (this.is('+') || this.is('-')) { const op = this.pk().v; this.i++; a = { k: 'bin', op, a, b: this.term() }; } return a; };
@@ -97,7 +103,12 @@ P.post = function () {
       }
       this.i++; a = { k: 'call', f: a, args, kw };
     } else if (this.is('.')) { this.i++; const t = this.pk(); if (!t || t.k !== 'id') throw new PyErr('SyntaxError', 'invalid syntax'); this.i++; a = { k: 'attr', o: a, n: t.v }; }
-    else if (this.is('[')) { this.i++; const x = this.expr(); this.eat(']'); a = { k: 'idx', o: a, x }; }
+    else if (this.is('[')) {
+      this.i++; const part = [null, null, null]; let j = 0, sl = false;
+      while (!this.is(']')) { if (!this.pk()) throw new PyErr('SyntaxError', "'[' was never closed"); if (this.is(':')) { sl = true; j++; this.i++; if (j > 2) throw new PyErr('SyntaxError', 'invalid syntax'); continue; } if (part[j]) throw new PyErr('SyntaxError', 'invalid syntax'); part[j] = this.expr(); }
+      this.i++;
+      if (sl) a = { k: 'slice', o: a, p: part }; else { if (!part[0]) throw new PyErr('SyntaxError', 'invalid syntax'); a = { k: 'idx', o: a, x: part[0] }; }
+    }
     else return a;
   }
 };
@@ -131,6 +142,7 @@ function parseLine(src) {
     const names = []; for (let j = 3; j < T.length; j++) { if (T[j].v === ',') continue; if (T[j].k !== 'id' && T[j].v !== '*') throw new PyErr('SyntaxError', 'invalid syntax'); names.push(T[j].v); }
     return { k: 'from', mod: T[1].v, names };
   }
+  if (T[0].k === 'kw' && T[0].v === 'return') { if (!inDef) throw new PyErr('SyntaxError', "'return' outside function"); const q = new Parser(T.slice(1)); const e = q.pk() ? q.expr() : null; if (q.pk()) throw new PyErr('SyntaxError', 'invalid syntax'); return { k: 'return', e }; }
   if (T[0].k === 'kw' && T[1] && T[1].k === 'op' && T[1].v === '=') throw new PyErr('SyntaxError', 'invalid syntax');
   if (T[0].k === 'kw' && ['if', 'elif', 'else', 'for', 'while', 'def', 'class', 'try'].includes(T[0].v)) throw new PyErr('Dəstəklənmir', `“${T[0].v}” bu mini Python-da hələ yoxdur (növbəti dərslərdə əlavə olunacaq)`);
   // təyinat: yuxarı səviyyədə "=" və ya "+=" axtar
@@ -139,6 +151,7 @@ function parseLine(src) {
   const target = (a, b) => {
     const S = T.slice(a, b);
     if (S.length === 1 && S[0].k === 'id') return S[0].v;
+    if (S.length >= 4 && S[0].k === 'id' && S[1].v === '[' && S[S.length - 1].v === ']' && !S.slice(2, -1).some(t => t.v === ':')) { const q = new Parser(S.slice(2, -1)); const x = q.expr(); if (!q.pk()) return { name: S[0].v, x }; }
     if (S.length === 1 && S[0].k === 'kw') throw new PyErr('SyntaxError', S[0].v === 'True' || S[0].v === 'False' || S[0].v === 'None' ? `cannot assign to ${S[0].v}` : 'invalid syntax');
     if (S.some(t => t.v === ',')) throw new PyErr('Dəstəklənmir', 'bir neçə dəyişənə birdən qiymət vermək (a, b = …) hələ keçilməyib');
     if (S.length > 1 && S.every(t => t.k === 'id' || t.k === 'num' || t.k === 'kw')) throw new PyErr('SyntaxError', 'invalid syntax');
@@ -235,6 +248,12 @@ function binop(op, a, b) {
   }
 }
 function cmp1(op, a, b) {
+  if (op === 'in' || op === 'not in') {
+    let r; if (isS(b)) { if (!isS(a)) throw TE(`'in <string>' requires string as left operand, not ${tname(a)}`); r = b.includes(a); }
+    else if (isL(b)) r = b.some(x => cmp1('==', x, a)); else if (b && b.range) r = isN(a) && [...iter(b)].some(x => cmp1('==', x, a));
+    else throw TE(`argument of type '${tname(b)}' is not iterable`);
+    return op === 'in' ? r : !r;
+  }
   if (op === '==' || op === '!=') {
     let eq; if (isN(a) && isN(b)) eq = Number(num(a)) === Number(num(b)) && (isF(a) || isF(b) || num(a) === num(b)); else if (isL(a) && isL(b)) eq = a.length === b.length && a.every((x, i) => cmp1('==', x, b[i])); else eq = a === b;
     return op === '==' ? eq : !eq;
@@ -247,6 +266,38 @@ function cmp1(op, a, b) {
 }
 const toInt = v => { if (isB(v)) return v ? 1n : 0n; if (isI(v)) return v; throw TE(`'${tname(v)}' object cannot be interpreted as an integer`); };
 const toNum = (v, f) => { if (!isN(v)) throw TE(`must be real number, not ${tname(v)}`); return Number(num(v)); };
+// ---------- sətir və siyahı metodları ----------
+const needS = (v, m) => { if (!isS(v)) throw TE(`must be str, not ${tname(v)}`); return v; };
+const A0 = (a, n, m) => { if (a.length > n) throw TE(`${m}() takes at most ${n} argument${n === 1 ? '' : 's'} (${a.length} given)`); };
+const SM = {
+  upper: (o, a) => (A0(a, 0, 'upper'), o.toUpperCase()), lower: (o, a) => (A0(a, 0, 'lower'), o.toLowerCase()),
+  capitalize: o => o ? o[0].toUpperCase() + o.slice(1).toLowerCase() : o,
+  title: o => o.toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (m, p, c) => p + c.toUpperCase()),
+  strip: (o, a) => a[0] != null ? o.replace(new RegExp('^[' + needS(a[0]).replace(/[\]\\^-]/g, '\\$&') + ']+|[' + a[0].replace(/[\]\\^-]/g, '\\$&') + ']+$', 'g'), '') : o.trim(),
+  lstrip: o => o.replace(/^\s+/, ''), rstrip: o => o.replace(/\s+$/, ''),
+  split: (o, a) => { if (a[0] == null) return o.split(/\s+/).filter(x => x); const d = needS(a[0]); if (!d) throw VE('empty separator'); return o.split(d); },
+  join: (o, a) => { const L = [...iter(a[0])]; L.forEach((x, i) => { if (!isS(x)) throw TE(`sequence item ${i}: expected str instance, ${tname(x)} found`); }); return L.join(o); },
+  count: (o, a) => { const t = needS(a[0]); if (!t) return BigInt(o.length + 1); return BigInt(o.split(t).length - 1); },
+  find: (o, a) => BigInt(o.indexOf(needS(a[0]))),
+  index: (o, a) => { const i = o.indexOf(needS(a[0])); if (i < 0) throw VE('substring not found'); return BigInt(i); },
+  replace: (o, a) => o.split(needS(a[0])).join(needS(a[1])),
+  startswith: (o, a) => o.startsWith(needS(a[0])), endswith: (o, a) => o.endsWith(needS(a[0])),
+  isdigit: o => /^[0-9]+$/.test(o), isalpha: o => /^\p{L}+$/u.test(o), isalnum: o => /^[\p{L}0-9]+$/u.test(o),
+  isupper: o => /\p{L}/u.test(o) && o === o.toUpperCase(), islower: o => /\p{L}/u.test(o) && o === o.toLowerCase(), isspace: o => /^\s+$/.test(o),
+  swapcase: o => [...o].map(c => c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()).join(''),
+};
+const LM = {
+  append: (o, a) => { if (a.length !== 1) throw TE(`list.append() takes exactly one argument (${a.length} given)`); o.push(a[0]); return null; },
+  extend: (o, a) => { o.push(...iter(a[0])); return null; },
+  insert: (o, a) => { let i = Number(toInt(a[0])); if (i < 0) i = Math.max(0, i + o.length); o.splice(Math.min(i, o.length), 0, a[1]); return null; },
+  pop: (o, a) => { if (!o.length) throw new PyErr('IndexError', 'pop from empty list'); let i = a.length ? Number(toInt(a[0])) : o.length - 1; if (i < 0) i += o.length; if (i < 0 || i >= o.length) throw new PyErr('IndexError', 'pop index out of range'); return o.splice(i, 1)[0]; },
+  remove: (o, a) => { const i = o.findIndex(x => cmp1('==', x, a[0])); if (i < 0) throw VE('list.remove(x): x not in list'); o.splice(i, 1); return null; },
+  count: (o, a) => BigInt(o.filter(x => cmp1('==', x, a[0])).length),
+  index: (o, a) => { const i = o.findIndex(x => cmp1('==', x, a[0])); if (i < 0) throw VE(`${repr(a[0])} is not in list`); return BigInt(i); },
+  reverse: o => { o.reverse(); return null; },
+  sort: (o, a, rt) => { o.sort((x, y) => cmp1('<', x, y) ? -1 : cmp1('<', y, x) ? 1 : 0); return null; },
+  clear: o => { o.length = 0; return null; }, copy: o => o.slice(),
+};
 function mkBuiltins(rt) {
   const fn = (name, f) => ({ fn: f, name });
   const B = {
@@ -327,6 +378,7 @@ const MODS = {
 };
 
 // ---------- proqram: bloklar (if / elif / else) ----------
+let inDef = 0;
 function parseProgram(lines) {
   const L = [];
   lines.forEach((raw, i) => {
@@ -404,6 +456,17 @@ function parseProgram(lines) {
       if (l.ind > ind) throw pe('IndentationError', 'unexpected indent', l.i);
       const kw = (/^(if|elif|else|while|for|def|class|try)\b/.exec(l.text) || [])[1];
       if (kw === 'elif' || kw === 'else') throw pe('SyntaxError', 'invalid syntax', l.i);
+      if (kw === 'def') {
+        let T; try { T = tokenize(l.text); } catch (e) { e.line = l.i; throw e; }
+        if (!T[1] || T[1].k !== 'id' || !T[2] || T[2].v !== '(') throw pe('SyntaxError', 'invalid syntax', l.i);
+        const params = []; let j = 3;
+        while (T[j] && T[j].v !== ')') { if (T[j].k !== 'id') throw pe('SyntaxError', 'invalid syntax', l.i); params.push(T[j].v); j++; if (T[j] && T[j].v === ',') j++; }
+        if (!T[j]) throw pe('SyntaxError', "'(' was never closed", l.i);
+        if (!T[j + 1] || T[j + 1].v !== ':') throw pe('SyntaxError', "expected ':'", l.i);
+        const h = { rest: l.text.slice(T[j + 1].p + 1) };
+        const sl = loop; loop = 0; inDef++; let r; try { r = body(pos, l, h, 'def'); } finally { inDef--; loop = sl; }
+        out.push({ line: l.i, s: { k: 'def', name: T[1].v, params, body: r[0] } }); pos = r[1]; continue;
+      }
       if (kw === 'while') {
         const h = header(l, 'while'); loop++; const r = body(pos, l, h, 'while'); loop--;
         out.push({ line: l.i, s: { k: 'while', cond: h.cond, body: r[0] } }); pos = r[1]; continue;
@@ -446,6 +509,7 @@ const R = Runtime.prototype;
 R.write = function (s, t = 'o') { if (!s) return; const l = this.out[this.out.length - 1]; if (l && l.t === t) l.s += s; else this.out.push({ t, s }); };
 R.text = function () { return this.out.map(x => x.s).join(''); };
 R.get = function (id) {
+  if (this.Lc && this.Lc.has(id)) return this.Lc.get(id);
   if (this.G.has(id)) return this.G.get(id);
   if (id in this.B) return this.B[id];
   throw new PyErr('NameError', `name '${id}' is not defined`);
@@ -454,6 +518,16 @@ R.ev = function (n) {
   switch (n.k) {
     case 'lit': return n.v;
     case 'name': return this.get(n.id);
+    case 'slice': {
+      const o = this.ev(n.o); if (!(isS(o) || isL(o))) throw TE(`'${tname(o)}' object is not subscriptable`);
+      const g = x => { if (!x) return null; const v = this.ev(x); if (v === null) return null; if (!(isI(v) || isB(v))) throw TE('slice indices must be integers or None'); return Number(num(v)); };
+      const L = o.length; let st = g(n.p[2]); if (st === 0) throw VE('slice step cannot be zero'); st = st ?? 1;
+      let a = g(n.p[0]), b = g(n.p[1]);
+      const nz = (x, d) => x === null ? d : x < 0 ? Math.max(x + L, st > 0 ? 0 : -1) : Math.min(x, st > 0 ? L : L - 1);
+      a = nz(a, st > 0 ? 0 : L - 1); b = nz(b, st > 0 ? L : -1);
+      const r = []; if (st > 0) for (let i = a; i < b; i += st) r.push(o[i]); else for (let i = a; i > b; i += st) r.push(o[i]);
+      return isS(o) ? r.join('') : r;
+    }
     case 'list': return n.items.map(x => this.ev(x));
     case 'un': { const v = this.ev(n.a); if (!isN(v)) throw TE(`bad operand type for unary ${n.op}: '${tname(v)}'`); const x = num(v); return n.op === '-' ? (isI(x) ? -x : -x) : x; }
     case 'bin': return binop(n.op, this.ev(n.a), this.ev(n.b));
@@ -461,24 +535,48 @@ R.ev = function (n) {
     case 'and': { const a = this.ev(n.a); return truthy(a) ? this.ev(n.b) : a; }
     case 'or': { const a = this.ev(n.a); return truthy(a) ? a : this.ev(n.b); }
     case 'not': return !truthy(this.ev(n.a));
-    case 'attr': { const o = this.ev(n.o); if (o && o.mod) { if (!(n.n in o)) throw new PyErr('AttributeError', `module '${o.mod}' has no attribute '${n.n}'`); return o[n.n]; } throw new PyErr('AttributeError', `'${tname(o)}' object has no attribute '${n.n}'`); }
+    case 'attr': { const o = this.ev(n.o); if (isS(o) || isL(o)) { const M = (isS(o) ? SM : LM)[n.n]; if (!M) throw new PyErr('AttributeError', `'${tname(o)}' object has no attribute '${n.n}'`); return { fn: (a, kw) => { const r = M(o, a, this); if (n.n === 'sort' && kw && kw.reverse !== undefined && truthy(kw.reverse)) o.reverse(); return r; }, name: n.n, meth: true, mut: isL(o) }; } if (o && o.mod) { if (!(n.n in o)) throw new PyErr('AttributeError', `module '${o.mod}' has no attribute '${n.n}'`); return o[n.n]; } throw new PyErr('AttributeError', `'${tname(o)}' object has no attribute '${n.n}'`); }
     case 'idx': { const o = this.ev(n.o), x = this.ev(n.x); if (!(isS(o) || isL(o))) throw TE(`'${tname(o)}' object is not subscriptable`); if (!(isI(x) || isB(x))) throw TE(`${tname(o)} indices must be integers, not ${tname(x)}`); let i = Number(num(x)); if (i < 0) i += o.length; if (i < 0 || i >= o.length) throw new PyErr('IndexError', `${tname(o)} index out of range`); return o[i]; }
     case 'call': {
       const f = this.ev(n.f);
       if (f && f.cls) { const B = this.B[f.cls]; if (!B) throw TE(`cannot create '${f.cls}' instances`); return B.fn(n.args.map(a => this.ev(a)), {}); }
       if (!f || !f.fn) throw TE(`'${tname(f)}' object is not callable`);
       const args = n.args.map(a => this.ev(a)), kw = {}; for (const k in n.kw) kw[k] = this.ev(n.kw[k]);
-      if (f.name !== 'print' && Object.keys(kw).length) throw TE(`${f.name}() takes no keyword arguments`);
-      return f.fn(args, kw);
+      if (f.user) return this.callUser(f, args);
+      if (f.name !== 'print' && !(f.meth && f.name === 'sort') && Object.keys(kw).length) throw TE(`${f.name}() takes no keyword arguments`);
+      const r = f.fn(args, kw);
+      if (f.mut && n.f.k === 'attr' && n.f.o.k === 'name') this.changed.add(n.f.o.id);
+      return r;
     }
   }
+};
+R.setv = function (nm, v) {
+  if (typeof nm === 'object') { const o = this.get(nm.name); const i = this.lidx(o, nm.x); o[i] = v; this.changed.add(nm.name); return; }
+  if (this.Lc) this.Lc.set(nm, v); else { this.G.set(nm, v); this.changed.add(nm); }
+};
+R.lidx = function (o, xn) {
+  if (isS(o)) throw TE("'str' object does not support item assignment"); if (!isL(o)) throw TE(`'${tname(o)}' object does not support item assignment`);
+  const x = this.ev(xn); if (!(isI(x) || isB(x))) throw TE(`list indices must be integers, not ${tname(x)}`);
+  let i = Number(num(x)); if (i < 0) i += o.length; if (i < 0 || i >= o.length) throw new PyErr('IndexError', 'list assignment index out of range'); return i;
+};
+R.callUser = function (f, args) {
+  if (args.length !== f.params.length) throw TE(`${f.name}() takes ${f.params.length} positional argument${f.params.length === 1 ? '' : 's'} but ${args.length} ${args.length === 1 ? 'was' : 'were'} given`);
+  if ((this.depth = (this.depth || 0) + 1) > 200) { this.depth = 0; throw new PyErr('RecursionError', 'maximum recursion depth exceeded'); }
+  const saveL = this.Lc, saveR = this.retv; this.Lc = new Map(f.params.map((p, i) => [p, args[i]])); this.retv = null;
+  try {
+    const g = this.run(f.body); let k = 0;
+    for (;;) { const r = g.next(); if (r.done) break; if (r.value.wait != null) throw new NeedInput(r.value.wait); if (++k > 20000) throw new PyErr('Sonsuz dövr', 'funksiya 20 000 addımdan çox işlədi'); }
+    return this.retv;
+  } finally { this.Lc = saveL; this.retv = saveR; this.depth--; }
 };
 R.exec = function (s) {
   switch (s.k) {
     case 'import': { if (!MODS[s.mod]) throw new PyErr('ModuleNotFoundError', `No module named '${s.mod}'`); this.G.set(s.mod, MODS[s.mod]()); this.changed.add(s.mod); break; }
     case 'from': { if (!MODS[s.mod]) throw new PyErr('ModuleNotFoundError', `No module named '${s.mod}'`); const m = MODS[s.mod](); for (const nm of s.names) { if (nm === '*') { for (const k in m) if (k !== 'mod') { this.G.set(k, m[k]); this.changed.add(k); } continue; } if (!(nm in m) || nm === 'mod') throw new PyErr('ImportError', `cannot import name '${nm}' from '${s.mod}'`); this.G.set(nm, m[nm]); this.changed.add(nm); } break; }
-    case 'assign': { const v = this.ev(s.e); for (const nm of s.names) { this.G.set(nm, v); this.changed.add(nm); } break; }
-    case 'aug': { const v = binop(s.op, this.get(s.name), this.ev(s.e)); this.G.set(s.name, v); this.changed.add(s.name); break; }
+    case 'assign': { const v = this.ev(s.e); for (const nm of s.names) this.setv(nm, v); break; }
+    case 'aug': { if (typeof s.name === 'object') { const t = s.name, o = this.get(t.name), i = this.lidx(o, t.x); o[i] = binop(s.op, o[i], this.ev(s.e)); this.changed.add(t.name); break; } this.setv(s.name, binop(s.op, this.get(s.name), this.ev(s.e))); break; }
+    case 'return': { this.retv = s.e ? this.ev(s.e) : null; break; }
+    case 'def': { const f = { user: true, fn: true, name: s.name, params: s.params, body: s.body }; this.setv(s.name, f); break; }
     case 'expr': this.ev(s.e); break;
     case 'pass': break;
   }
@@ -495,6 +593,7 @@ R.run = function* (stmts) {
   for (const { line, s } of stmts) {
     yield { line };
     if (s.k === 'break' || s.k === 'continue') return s.k;
+    if (s.k === 'return') { yield* this.retry(() => this.exec(s), line); return 'return'; }
     if (s.k === 'if') {
       let done = false;
       for (const b of s.br) {
@@ -509,15 +608,15 @@ R.run = function* (stmts) {
         if (!first) yield { line }; first = false;
         const c = yield* this.retry(() => this.ev(s.cond), line);
         if (!truthy(c)) break;
-        const r = yield* this.run(s.body); if (r === 'break') break;
+        const r = yield* this.run(s.body); if (r === 'break') break; if (r === 'return') return r;
       }
     } else if (s.k === 'for') {
       const seq = yield* this.retry(() => this.ev(s.it), line);
       let first = true;
       for (const v of iter(seq)) {
         if (!first) yield { line }; first = false;
-        this.G.set(s.name, v); this.changed.add(s.name);
-        const r = yield* this.run(s.body); if (r === 'break') break;
+        this.setv(s.name, v);
+        const r = yield* this.run(s.body); if (r === 'break') break; if (r === 'return') return r;
       }
     } else yield* this.retry(() => this.exec(s), line);
   }
