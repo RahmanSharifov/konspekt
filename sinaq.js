@@ -84,22 +84,37 @@ export function initSinaq(C) {
   const animRing = root => requestAnimationFrame(() => root.querySelectorAll('.sxrp').forEach(c => c.style.strokeDashoffset = c.dataset.off));
   function countUp(el, to) { if (!el) return; const t0 = performance.now(), d = 900; const f = t => { const k = Math.min(1, (t - t0) / d), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = f1(v); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 
+  // seriya → il → №
+  const SER = [['qebul', 'Qəbullar', '🎓'], ['otk', 'OTK', '🏛'], ['array', 'Array', '🧮'], ['ozel', 'Özəl sınaqlar', '⭐']];
+  const serOf = m => SER.some(x => x[0] === m.series) ? m.series : 'ozel';
+  const yearOf = m => +m.year || 0;
+  const byYear = L => { const Y = {}; L.forEach(m => (Y[yearOf(m)] ||= []).push(m)); return Object.keys(Y).map(Number).sort((a, b) => b - a).map(y => [y, Y[y].sort((a, b) => (a.no ?? 99) - (b.no ?? 99) || (a.order ?? 0) - (b.order ?? 0))]); };
+  const serChips = (L, cur, attr) => `<div class="sxser">${SER.filter(([k]) => L.some(m => serOf(m) === k)).map(([k, t, ic]) => `<button ${attr}="${k}" class="${k === cur ? 'on' : ''}"><span>${ic}</span>${t}<small>${L.filter(m => serOf(m) === k).length}</small></button>`).join('')}</div>`;
+  const pickSer = (L, key) => { let c = localStorage.getItem(key); if (!L.some(m => serOf(m) === c)) c = (SER.find(([k]) => L.some(m => serOf(m) === k)) || ['ozel'])[0]; return c; };
+
   // ================= ŞAGİRD =================
   let SN = null;
   async function mySinaqs() { const l = await metaList(true); return l.filter(m => canStart(m) || canReview(m)).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)); }
   async function studentList(el) {
-    el.innerHTML = '<p style="color:var(--mut)">Yüklənir…</p>';
+    el.innerHTML = '<div class="skl"></div><div class="skl"></div>';
     let L; try { L = await mySinaqs(); } catch (e) { el.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
     if (!L.length) { el.innerHTML = '<div class="empty">Hələ sizə sınaq açılmayıb.</div>'; return; }
-    const atts = await Promise.all(L.map(m => api.getAtt(m.id).catch(() => null)));
-    el.innerHTML = L.map((m, i) => {
-      const a = atts[i]; let st, cls = '';
+    const atts = Object.fromEntries(await Promise.all(L.map(async m => [m.id, await api.getAtt(m.id).catch(() => null)])));
+    let ser = pickSer(L, 'kp_ser');
+    const card = m => {
+      const a = atts[m.id]; let st, cls = '';
       if (!a) st = canStart(m) ? `<b class="sxb sgo">Başla ➜</b> · ${m.nq || 30} sual · ${m.dur} dəq` : 'Bağlıdır';
       else if (!isDone(a)) { st = `<b class="sxb run">Davam edir</b> · ${mmss(deadline(a) - now())} qalıb`; cls = ' run'; }
       else st = a.ok ? '<b class="sxb ok">Yekun bal hazırdır</b>' : '<b class="sxb">Təhvil verilib</b> · yazılı hissə yoxlanılır';
-      return `<button class="kc sxc${cls}" data-s="${E(m.id)}"><span class="ic sx">📝</span><span><h3>${E(m.title)}</h3><small>${st}${canReview(m) && a ? ' · 💡 cavablar açıqdır' : ''}</small></span></button>`;
-    }).join('');
-    el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
+      return `<button class="kc sxc${cls}" data-s="${E(m.id)}"><span class="ic sx">${m.no ? `<small>№</small>${E(m.no)}` : '📝'}</span><span><h3>${E(m.title)}</h3><small>${st}${canReview(m) && a ? ' · 💡 cavablar açıqdır' : ''}</small></span></button>`;
+    };
+    const draw = () => {
+      const S = L.filter(m => serOf(m) === ser);
+      el.innerHTML = serChips(L, ser, 'data-ser') + byYear(S).map(([y, arr]) => `<h4 class="sxy"><span>${y || 'İlsiz'}</span><small>${arr.length} sınaq</small></h4>${arr.map(card).join('')}`).join('');
+      el.querySelectorAll('[data-ser]').forEach(b => b.onclick = () => { ser = b.dataset.ser; localStorage.setItem('kp_ser', ser); draw(); });
+      el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
+    };
+    draw();
   }
 
   async function exam(id) {
@@ -275,23 +290,30 @@ export function initSinaq(C) {
   async function adminList(el) {
     if (!sessionStorage.getItem('sx_purge')) { sessionStorage.setItem('sx_purge', 1); api.purgeImgs(60).then(n => n && toast(`${n} köhnə şəkil silindi (60 gündən çox)`)).catch(() => { }); }
     const L = (await api.listSinaq()).sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
-    el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
-    <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupları işarələyəndə həmin qrupun şagirdləri başlaya bilər.</p>
-    ${L.length ? L.map(s => `<div class="it" data-id="${E(s.id)}"><div class="tt"><b>${E(s.title)}<br><span class="mt" style="font-weight:500">${s.nq || 30} sual · yenilənib: ${new Date(s.updated || 0).toLocaleDateString('az-AZ')}</span></b>
+    let aser = pickSer(L, 'kp_aser');
+    const item = s => `<div class="it" data-id="${E(s.id)}"><div class="tt"><b>${E(s.title)}<br><span class="mt" style="font-weight:500">${s.nq || 30} sual · yenilənib: ${new Date(s.updated || 0).toLocaleDateString('az-AZ')}</span></b>
       <button class="ib" data-v title="Bax">👁</button><button class="ib r" data-del title="Sil">🗑</button></div>
       <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><a class="btn" href="#admin-x-${E(s.id)}">📊 Nəticələr və yoxlama</a><label class="mt" style="display:flex;align-items:center;gap:6px">Müddət<input class="sel" data-dur type="number" min="10" max="240" value="${s.dur}" style="width:76px">dəq</label></div>
+      <div class="sxmeta"><label>Bölmə<select class="sel" data-ser2>${SER.map(([k, t]) => `<option value="${k}" ${serOf(s) === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>İl<input class="sel" data-yr type="number" min="2000" max="2100" value="${E(s.year || '')}" placeholder="2024"></label><label>№<input class="sel" data-no type="number" min="1" max="99" value="${E(s.no || '')}" placeholder="1"></label></div>
       <div class="mt" style="margin-top:10px">▶ <b>Başlaya bilər</b> (sınaq bu qruplara açıqdır):</div>${C.gChecks(s.groups || [], 'xg_' + s.id)}
-      <div class="mt" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--ambt)">💡 <b>Cavablar və həllər açıqdır</b> <small>(bütün qruplar yazıb qurtarandan sonra işarələyin)</small>:</div><div data-rv>${C.gChecks(s.review || [], 'xr_' + s.id)}</div></div>`).join('') : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+      <div class="mt" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--ambt)">💡 <b>Cavablar və həllər açıqdır</b> <small>(bütün qruplar yazıb qurtarandan sonra işarələyin)</small>:</div><div data-rv>${C.gChecks(s.review || [], 'xr_' + s.id)}</div></div>`;
+    el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
+    <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupları işarələyəndə həmin qrupun şagirdləri başlaya bilər.</p>
+    ${L.length ? serChips(L, aser, 'data-aser') + byYear(L.filter(m => serOf(m) === aser)).map(([y, arr]) => `<h4 class="sxy"><span>${y || 'İlsiz'}</span><small>${arr.length} sınaq</small></h4>${arr.map(item).join('')}`).join('') : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
     el.querySelector('#sxf').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       let S; try { S = JSON.parse(await f.text()); if (S.kind !== 'sinaq' || !S.id || !Array.isArray(S.q) || !S.key) throw 0; } catch (er) { toast('Bu fayl sınaq faylı deyil.'); return; }
       const old = L.find(s => s.id === S.id);
       if (old && !await ask(`“${E(S.title)}” artıq var. Suallar və açar yeni faylla əvəz edilsin? (Şagird cavabları qalır.)`, 'Yenilə', false)) return;
-      try { await api.saveSinaq({ id: S.id, title: S.title, nq: S.q.length, updated: now(), ...(old ? {} : { dur: S.dur || 60, groups: [], review: [], order: now() }) }, S.q, S.key); toast(old ? 'Sınaq yeniləndi ✓' : 'Sınaq əlavə olundu ✓ — qrupu seçib açın'); adminList(el); }
+      try { await api.saveSinaq({ id: S.id, title: S.title, nq: S.q.length, updated: now(), ...(S.series ? { series: S.series } : {}), ...(S.year ? { year: +S.year } : {}), ...(S.no ? { no: +S.no } : {}), ...(old ? {} : { dur: S.dur || 60, groups: [], review: [], order: now() }) }, S.q, S.key); if (S.series) localStorage.setItem('kp_aser', S.series); toast(old ? 'Sınaq yeniləndi ✓' : 'Sınaq əlavə olundu ✓ — qrupu seçib açın'); adminList(el); }
       catch (er) { toast(er.message); }
     };
+    el.querySelectorAll('[data-aser]').forEach(b => b.onclick = () => { localStorage.setItem('kp_aser', b.dataset.aser); adminList(el); });
     el.querySelectorAll('.it').forEach(it => {
       const id = it.dataset.id;
+      it.querySelector('[data-ser2]').onchange = async e => { await api.updateSinaq(id, { series: e.target.value }); toast('Bölmə dəyişdi ✓'); adminList(el); };
+      it.querySelector('[data-yr]').onchange = async e => { await api.updateSinaq(id, { year: +e.target.value || null }); toast('İl yadda saxlanıldı ✓'); adminList(el); };
+      it.querySelector('[data-no]').onchange = async e => { await api.updateSinaq(id, { no: +e.target.value || null }); toast('Nömrə yadda saxlanıldı ✓'); adminList(el); };
       it.querySelector('[data-v]').onclick = () => location.hash = 's-' + id;
       it.querySelector('[data-del]').onclick = async () => { if (!await ask('Sınaq silinsin? Şagird cavabları ayrıca qalır, amma sınaq siyahıdan çıxacaq.', 'Sil')) return; await api.delSinaq(id); adminList(el); };
       it.querySelector('[data-dur]').onchange = async e => { const v = Math.max(10, Math.min(240, +e.target.value || 60)); await api.updateSinaq(id, { dur: v }); toast('Müddət: ' + v + ' dəq ✓'); };
