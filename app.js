@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=24';
+import { initSinaq } from './sinaq.js?v=25';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -117,9 +117,16 @@ window.onKProgress = (kid, S) => {
 };
 
 // ---------- şagird: konspektlərim ----------
+const NAV_IC = {
+  info: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8M8 11h6"/></svg>',
+  py: '<svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>',
+  sn: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="18" rx="2.5"/><path d="M9 4V2.8h6V4M8.5 13l2.2 2.2L15.5 10"/></svg>'
+};
+const CAT_T = { info: 'İnformatika dərsləri', py: 'Python dərsləri', sn: 'Sınaqlar' };
 async function library() {
   setMode(false);
-  app.innerHTML = `<div class="hi fade"><h2>Salam, ${E(ME.name.split(' ')[0])}!</h2><p>${E(gName(ME.group))}</p></div><div id="kl"><p style="color:var(--mut)">Yüklənir…</p></div>`;
+  const first = E(ME.name.split(' ')[0]);
+  app.innerHTML = `<div class="hm fade"><div class="hmc"><div class="hmav">${E((ME.name || '?')[0])}</div><div class="hmt"><small>Xoş gəldin 👋</small><h2>${first}</h2><span>${E(gName(ME.group))}</span></div></div><div class="hms" id="hms"></div></div><div id="kl" class="kl"><div class="skl"></div><div class="skl"></div><div class="skl"></div></div>`;
   let ks = [];
   try { ks = sortK((await api.myKonspekts()).filter(k => (k.groups || []).includes(ME.group))); }
   catch (e) { $('#kl').innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
@@ -127,17 +134,24 @@ async function library() {
   if (!ks.length && !sns.length) { $('#kl').innerHTML = '<div class="empty">Hələ sizə konspekt açılmayıb.<br>Müəlliminiz açandan sonra burada görünəcək.</div>'; return; }
   const have = [...CATS.filter(([c]) => ks.some(k => catOf(k) === c)), ...(sns.length ? [['sn', 'Sınaqlar', '📝']] : [])];
   let cat = localStorage.getItem('kp_cat'); if (!have.some(([c]) => c === cat)) cat = have[0][0];
+  const prog = k => { let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { } const p = PROG[k.id] || {}, done = new Set([...(p.done || []), ...(loc.done || [])]).size, best = Math.max(p.best ?? -1, loc.best ?? -1); return { pc: k.secCount ? Math.min(100, Math.round(done / k.secCount * 100)) : 0, best }; };
+  const avg = ks.length ? Math.round(ks.reduce((x, k) => x + prog(k).pc, 0) / ks.length) : 0;
+  $('#hms').innerHTML = `<div><b>${ks.length}</b><small>konspekt</small></div><div><b>${avg}%</b><small>oxunub</small></div><div><b>${sns.length}</b><small>sınaq</small></div>`;
   const draw = () => {
-    $('#kl').innerHTML = (have.length > 1 ? `<div class="ctabs">${have.map(([c, t, ic]) => `<button class="${c === cat ? 'on' : ''}" data-cat="${c}">${ic} ${t}<small>${c === 'sn' ? sns.length : ks.filter(k => catOf(k) === c).length}</small></button>`).join('')}</div>` : '') + (cat === 'sn' ? '<div id="sxl"></div>' : '') + ks.filter(k => catOf(k) === cat).map(k => {
-      let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { }
-      const p = PROG[k.id] || {}, done = new Set([...(p.done || []), ...(loc.done || [])]).size, best = Math.max(p.best ?? -1, loc.best ?? -1);
-      const pc = k.secCount ? Math.round(done / k.secCount * 100) : 0, py = catOf(k) === 'py';
-      return `<button class="kc" data-k="${E(k.id)}"><span class="ic${py ? ' py' : ''}">${py ? `<small>Dərs</small>${E(k.lesson ?? '•')}` : E((k.title || '?')[0])}</span><span><h3>${E(k.title)}</h3><small>${E(k.sub || '')} · ${k.secCount || 0} bölmə · ${pc}% oxunub${best >= 0 ? ` · test: ${best}` : ''}</small><div class="pb"><i style="width:${pc}%"></i></div></span></button>`;
-    }).join('');
-    $('#kl').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; localStorage.setItem('kp_cat', cat); draw(); });
+    $('#kl').innerHTML = `<h3 class="klh">${CAT_T[cat] || ''}</h3>` + (cat === 'sn' ? '<div id="sxl"></div>' : ks.filter(k => catOf(k) === cat).map(k => {
+      const { pc, best } = prog(k), py = catOf(k) === 'py';
+      return `<button class="kc" data-k="${E(k.id)}"><span class="ic${py ? ' py' : ''}">${py ? `<small>Dərs</small>${E(k.lesson ?? '•')}` : E((k.title || '?')[0])}</span><span><h3>${E(k.title)}</h3><small>${E(k.sub || '')} · ${k.secCount || 0} bölmə${best >= 0 ? ` · test: ${best}` : ''}</small><div class="kcp"><div class="pb"><i style="width:${pc}%"></i></div><b>${pc}%</b></div></span></button>`;
+    }).join(''));
     app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
     if (cat === 'sn') SX.studentList($('#sxl'));
+    const nav = $('#bnav'); if (nav) nav.querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
   };
+  if (have.length > 1) {
+    const nav = document.createElement('nav'); nav.id = 'bnav'; nav.className = 'bnav';
+    nav.innerHTML = have.map(([c, t]) => `<button data-cat="${c}"><span class="bi">${NAV_IC[c] || ''}<em>${c === 'sn' ? sns.length : ks.filter(k => catOf(k) === c).length}</em></span><span>${c === 'info' ? 'İnformatika' : t}</span></button>`).join('');
+    app.append(nav); $('#kl').classList.add('hasnav');
+    nav.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { if (cat === b.dataset.cat) return; cat = b.dataset.cat; localStorage.setItem('kp_cat', cat); draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  }
   draw();
 }
 
