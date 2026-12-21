@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=55';
+import { initSinaq } from './sinaq.js?v=56';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -349,19 +349,20 @@ async function livePoll() {
   if (ME?.role !== 'admin') { clearInterval(LIVE.t); LIVE.t = null; return; }
   try {
     if (Date.now() - LIVE.tt > 5 * 60e3) { LIVE.titles = Object.fromEntries((await api.listSinaq()).map(m => [m.id, m])); LIVE.tt = Date.now(); }
-    const now = Date.now(), A = (await api.listLive()).filter(a => a.start && now < a.start + (a.dur || 60) * 60e3 + 60e3).sort((x, y) => x.start - y.start);
+    const now = Date.now(), R = await api.listLive(), A = R.filter(a => a.start && now < a.start + (a.dur || 60) * 60e3 + 60e3).sort((x, y) => x.start - y.start);
     const keys = new Set(A.map(a => a.s + a.u));
     if (LIVE.seen) A.filter(a => !LIVE.seen.has(a.s + a.u)).forEach(a => toast(`🟢 ${a.name || a.u} sınağa başladı`));
-    LIVE.seen = keys; LIVE.list = A;
+    LIVE.seen = keys; LIVE.list = A; LIVE.late = R.filter(a => a.late && a.lateOk == null);
     document.title = (A.length ? `(${A.length}) ` : '') + 'Konspekt PRO';
   } catch (e) { }
   liveDraw();
 }
 function liveDraw() {
   const el = $('#alive'); if (!el) return; const A = LIVE.list, now = Date.now();
-  if (!A.length) { el.innerHTML = ''; return; }
+  const lt = (LIVE.late || []).map(a => `<a class="err" style="display:block;text-decoration:none" href="#admin-x-${E(a.s)}~${E(a.u)}">⏰ <b>${E(a.name || a.u)}</b> — ${E(LIVE.titles[a.s]?.title || a.s)}: internet kəsildiyi üçün gecikmiş cavabları var. Baxmaq üçün toxun.</a>`).join('');
+  if (!A.length) { el.innerHTML = lt; return; }
   const left = a => Math.max(0, Math.ceil((a.start + (a.dur || 60) * 60e3 - now) / 60e3));
-  el.innerHTML = `<div class="live"><button class="livebtn" id="livet"><i class="ldot"></i><b>Hazırda ${A.length} şagird sınaq yazır</b><span>${LIVE.open ? '▲' : '▼'}</span></button>
+  el.innerHTML = lt + `<div class="live"><button class="livebtn" id="livet"><i class="ldot"></i><b>Hazırda ${A.length} şagird sınaq yazır</b><span>${LIVE.open ? '▲' : '▼'}</span></button>
   ${LIVE.open ? `<div class="livel">${A.map(a => { const m = LIVE.titles[a.s], nq = m?.nq || 30, n = Object.values(a.a || {}).filter(v => v !== '' && v != null).length; return `<a class="liver" href="#admin-x-${E(a.s)}~${E(a.u)}"><span><b>${E(a.name || a.u)}</b><small>${E(gName(a.group))} · ${E(m?.title || a.s)}</small></span><span class="lmeta"><em>${n}/${nq}</em><small>cavab</small></span><span class="lmeta"><em>${left(a)}</em><small>dəq qalıb</small></span>${a.lv ? `<span class="lmeta bad"><em>${a.lv}</em><small>çıxış</small></span>` : ''}</a>`; }).join('')}</div>` : ''}</div>`;
   el.querySelector('#livet').onclick = () => { LIVE.open = !LIVE.open; liveDraw(); };
 }

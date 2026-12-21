@@ -39,6 +39,8 @@ service cloud.firestore {
     match /sinaqQ/{s} { allow read: if isAdmin() || (isStudent() && (inList(s, 'groups') || inList(s, 'review') || exists(attPath(s)))); allow write: if isAdmin(); }
     // açar: yalnız öz sınağını bitirəndən sonra (bal üçün) və ya müəllim cavabları açanda
     match /sinaqKey/{s} { allow read: if isAdmin() || (isStudent() && (inList(s, 'review') || (exists(attPath(s)) && attEnded(get(attPath(s)).data)))); allow write: if isAdmin(); }
+    // həllər: şagird yalnız müəllim cavabları açandan sonra oxuyur
+    match /sinaqSol/{s} { allow read: if isAdmin() || (isStudent() && inList(s, 'review')); allow write: if isAdmin(); }
     match /sinaqAtt/{a} {
       allow read: if isAdmin() || (isStudent() && a.split('__')[1] == myName());
       allow create: if isStudent() && a == request.resource.data.s + '__' + myName()
@@ -46,11 +48,18 @@ service cloud.firestore {
         && inList(request.resource.data.s, 'groups') && request.resource.data.dur == sMeta(request.resource.data.s).dur
         && request.resource.data.start == request.time && request.resource.data.last == request.time
         && request.resource.data.sub == false && request.resource.data.a.size() == 0
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
         && request.resource.data.keys().hasOnly(['s', 'u', 'name', 'group', 'dur', 'o', 'a', 'sub', 'start', 'last']);
       allow update: if (isStudent() && resource.data.u == myName() && attOpen(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['a', 'sub', 'subAt', 'last', 'lv'])
-        && (request.resource.data.sub == false || request.resource.data.subAt == request.time)
+        && request.resource.data.a is map && request.resource.data.a.size() <= 60
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lv']) || (request.resource.data.lv is int && request.resource.data.lv >= resource.data.get('lv', 0) && request.resource.data.lv <= 9999))
+        && ((request.resource.data.sub == false && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subAt'])) || (request.resource.data.sub == true && request.resource.data.subAt == request.time))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['last']) || request.resource.data.last == request.time))
+        // vaxt bitəndən sonra çatan cavablar: ayrıca sahəyə, bir dəfə; bala müəllim qərarı ilə düşür
+        || (isStudent() && resource.data.u == myName() && resource.data.sub == false && attEnded(resource.data) && !('late' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['late', 'lateAt'])
+        && request.resource.data.late is map && request.resource.data.late.size() <= 60 && request.resource.data.lateAt == request.time)
         || isAdmin();
       allow delete: if isAdmin();
     }
@@ -58,7 +67,9 @@ service cloud.firestore {
     match /sinaqRank/{s} { allow read: if isAdmin() || isStudent(); allow write: if isAdmin(); }
     match /sinaqImg/{i} {
       allow read: if isAdmin() || (isStudent() && resource.data.u == myName());
-      allow create: if isStudent() && request.resource.data.u == myName() && request.resource.data.d.size() < 700000
+      allow create: if isStudent() && request.resource.data.u == myName() && request.resource.data.d is string && request.resource.data.d.size() < 700000
+        && request.resource.data.d[0:23] == 'data:image/jpeg;base64,' && request.resource.data.q is int
+        && request.resource.data.keys().hasOnly(['s', 'u', 'q', 'd', 't'])
         && exists(attPath(request.resource.data.s)) && attOpen(get(attPath(request.resource.data.s)).data);
       allow delete: if isAdmin() || (isStudent() && resource.data.u == myName() && attOpen(get(attPath(resource.data.s)).data));
     }

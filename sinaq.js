@@ -11,7 +11,13 @@ export function initSinaq(C) {
     getAtt: async (id, u) => { await needAuto(); return fixA(await A0.getAtt(id, u)); },
     listAtt: async id => { await needAuto(); return (await A0.listAtt(id)).map(fixA); },
     listAttU: async u => { await needAuto(); return (await A0.listAttU(u)).map(fixA); } };
-  const L5 = 'ABCDE', l5 = 'abcde', now = () => Date.now();
+  // həllər ayrıca saxlanır: müəllimə həmişə, şagirdə yalnız cavablar açılanda qoşulur
+  const isAdm = () => C.me()?.role === 'admin';
+  const bare = Q => Q.map(({ sol, py, ...r }) => r);
+  const withSol = async (id, Q) => { let S = {}; try { S = await A0.getSinaqSol(id); } catch (e) { } return Q.map(q => S[q.n] ? { ...q, ...S[q.n] } : q); };
+  api.getSinaqQ = async id => { const Q = await A0.getSinaqQ(id); return isAdm() ? withSol(id, Q) : bare(Q); };
+  try { Object.keys(localStorage).filter(k => k.startsWith('kpsq_')).forEach(k => localStorage.removeItem(k)); } catch (e) { } // köhnə keşdə həllər vardı
+  const L5 = 'ABCDE', l5 = 'abcde', now = () => Date.now() + (A0.skew?.() || 0); // server saatı
   const GR = [['0', '0'], ['1/3', '⅓'], ['1/2', '½'], ['2/3', '⅔'], ['1', '1']];
   const gv = g => g == null ? null : ({ '0': 0, '1/3': 1 / 3, '1/2': .5, '2/3': 2 / 3, '1': 1 })[g];
   const gl = g => (GR.find(x => x[0] === g) || [, '—'])[1];
@@ -50,7 +56,7 @@ export function initSinaq(C) {
     return R;
   }
   const deadline = att => att.start + att.dur * 60e3;
-  const isDone = att => att && (att.sub || now() > deadline(att) + 3 * 60e3);
+  const isDone = att => att && (att.sub || att.ended || now() > deadline(att) + 3 * 60e3);
   const myG = () => C.me().group;
   const canStart = m => (m.groups || []).includes(myG());
   const canReview = m => (m.review || []).includes(myG());
@@ -84,9 +90,10 @@ export function initSinaq(C) {
   const QC = {};
   async function getQ(id, upd) {
     if (QC[id] && QC[id].u === upd) return QC[id].q;
-    try { const l = JSON.parse(localStorage.getItem('kpsq_' + id) || 'null'); if (l && l.u === upd && upd) { QC[id] = l; return l.q; } } catch (e) { }
+    const adm = isAdm();
+    if (!adm) try { const l = JSON.parse(localStorage.getItem('kpq2_' + id) || 'null'); if (l && l.u === upd && upd) { QC[id] = l; return l.q; } } catch (e) { }
     const q = await api.getSinaqQ(id); QC[id] = { u: upd, q };
-    try { localStorage.setItem('kpsq_' + id, JSON.stringify(QC[id])); } catch (e) { }
+    if (!adm) try { localStorage.setItem('kpq2_' + id, JSON.stringify(QC[id])); } catch (e) { }
     return q;
   }
   let ML = null; const metaList = async (fresh) => (!fresh && ML && now() - ML.t < 20e3) ? ML.l : (ML = { t: now(), l: await api.listSinaq() }).l;
@@ -145,6 +152,7 @@ export function initSinaq(C) {
     let L; try { L = await mySinaqs(); } catch (e) { el.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
     if (!L.length) { el.innerHTML = '<div class="empty">Hələ sizə sınaq açılmayıb.</div>'; return; }
     const atts = Object.fromEntries(await Promise.all(L.map(async m => [m.id, await api.getAtt(m.id).catch(() => null)])));
+    L.forEach(m => { const a = atts[m.id]; if (a && isDone(a) && !a.sub && !a.late) sendLate(m.id, a); });
     let ser = pickSer(L, 'kp_ser');
     const card = m => {
       const a = atts[m.id]; let st, cls = '';
@@ -164,6 +172,18 @@ export function initSinaq(C) {
     draw();
   }
 
+  // telefonda qalan (serverə çatmamış) cavablar
+  const lkey = id => 'kps_' + id + '_' + C.me().username;
+  const lread = (id, att) => { try { const l = JSON.parse(localStorage.getItem(lkey(id)) || 'null'); return l && l.start === att.start ? l : null; } catch (e) { return null; } };
+  const lclear = id => { try { localStorage.removeItem(lkey(id)); } catch (e) { } };
+  const lunsent = (id, att) => { const l = lread(id, att), P = {}; if (l) for (const n of l.p || Object.keys(l.a || {})) if (JSON.stringify(l.a[n]) !== JSON.stringify(att.a?.[n])) P[n] = l.a[n]; return P; };
+  // vaxt bitəndən sonra çatan cavablar: bala avtomatik düşmür, müəllim qərar verir
+  async function sendLate(id, att) {
+    if (att.sub || att.late) { lclear(id); return att; }
+    const P = lunsent(id, att); if (!Object.keys(P).length) return att;
+    try { await api.lateAtt(id, P); lclear(id); return { ...att, late: P, lateAt: now() }; } catch (e) { return att; }
+  }
+  const denied = e => e?.code === 'permission-denied' || /Vaxt/.test(e?.message || '');
   async function exam(id) {
     C.setMode(false); clearInterval(SN?.tm); SN?.cleanup?.();
     app.innerHTML = '<p style="padding:40px 0;color:var(--mut)">Sınaq yüklənir…</p>';
@@ -173,8 +193,14 @@ export function initSinaq(C) {
       const meta = L.find(m => m.id === id); if (!meta) throw new Error('Sınaq tapılmadı.');
       if (!att) { if (!canStart(meta)) throw new Error('Bu sınaq sizə açıq deyil.'); getQ(id, meta.updated).catch(() => { }); return intro(meta); }
       const Q = await getQ(id, meta.updated);
-      if (isDone(att)) return result(meta, Q, att);
-      try { att = await api.pingAtt(id); } catch (e) { att = await api.getAtt(id); if (isDone(att) || /Vaxt/.test(e.message)) return result(meta, Q, att); }
+      if (att.sub) { lclear(id); return result(meta, Q, att); }
+      // bitib-bitmədiyini telefonun saatı yox, server deyir
+      try { att = await api.pingAtt(id); }
+      catch (e) {
+        if (!denied(e)) throw new Error('Serverə çatmaq olmadı. İnterneti yoxlayıb yenidən aç — cavabların telefonda saxlanılıb.');
+        att = await api.getAtt(id); if (!att.sub) att = await sendLate(id, att);
+        return result(meta, Q, { ...att, ended: true, ok: att.ok || meta.nw === 0 });
+      }
       run(meta, Q, att);
     } catch (e) { app.innerHTML = `<div class="empty">${E(e.message)}<br><br><button class="btn" data-lib>◀ Geri</button></div>`; }
   }
@@ -193,23 +219,28 @@ export function initSinaq(C) {
 
   function run(meta, Q, att) {
     const id = meta.id, O = att.o?.length ? att.o : Q.map(q => q.n), QN = Object.fromEntries(Q.map(q => [q.n, q]));
-    const LK = 'kps_' + id + '_' + C.me().username;
-    let A = { ...(att.a || {}) }; try { const l = JSON.parse(localStorage.getItem(LK) || 'null'); if (l && l.start === att.start) A = { ...l.a, ...A }; } catch (e) { }
-    let pos = 0, pend = {}, saveT = null, net = 'ok', IM = {}, warned = false, ended = false;
-    const skew = att.skew || 0, left = () => deadline(att) - (now() + skew);
-    SN = { id };
+    const L0 = lread(id, att), DT = new Set(); // DT: hələ serverə çatmamış cavabların nömrələri
+    let A = { ...(att.a || {}) };
+    if (L0?.p) L0.p.forEach(n => { A[n] = L0.a[n]; DT.add(String(n)); }); // telefondakı göndərilməmiş cavab daha yenidir
+    else if (L0) Object.keys(L0.a || {}).forEach(n => { if (!(n in A)) { A[n] = L0.a[n]; DT.add(String(n)); } });
+    let pos = 0, saveT = null, fl = null, net = 'ok', IM = {}, warned = false, ended = false, wantSub = !!L0?.sub, pinged = Date.now();
+    const left = () => deadline(att) - now();
+    const me0 = SN = { id };
     app.innerHTML = `<div class="sxbar"><div class="sxclock"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--pan2)" stroke-width="4"/><circle id="sxcr" cx="18" cy="18" r="15.5" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-dasharray="97.4" transform="rotate(-90 18 18)"/></svg><b id="sxt">--:--</b></div><div class="sxmid"><span id="sxpc" class="sxpc"></span><div class="sxpb"><i id="sxpbi"></i></div><span id="sxs" class="sxsv"></span></div><button class="btn" id="sxsub">Təhvil ver</button></div>
       <div class="sxnav" id="sxnav"></div><div id="sxq" class="fade"></div>
       <div class="sxpn"><button class="btn g" id="sxp">◀ Əvvəlki</button><button class="btn" id="sxn">Növbəti ▶</button></div>`;
-    const local = () => { try { localStorage.setItem(LK, JSON.stringify({ start: att.start, a: A })); } catch (e) { } };
+    const local = () => { try { localStorage.setItem(lkey(id), JSON.stringify({ start: att.start, a: A, p: [...DT], ...(wantSub ? { sub: 1 } : {}) })); } catch (e) { } };
     const status = () => { const s = $('#sxs'); if (!s) return; s.className = 'sxsv ' + net; s.textContent = net === 'ok' ? '✓ yadda saxlanılıb' : net === 'wait' ? 'saxlanılır…' : '⚠ internet yoxdur — cavablar telefonda saxlanılır'; };
-    async function flush() {
-      clearTimeout(saveT); const p = pend; if (!Object.keys(p).length) return; pend = {}; net = 'wait'; status();
-      try { await api.saveAns(id, p); net = Object.keys(pend).length ? 'wait' : 'ok'; }
-      catch (e) { pend = { ...p, ...pend }; net = 'off'; if (left() < -2 * 60e3) return; saveT = setTimeout(flush, 4000); }
-      status();
+    // növbə ilə: əvvəlki yazı serverə çatmamış yenisi göndərilmir
+    function flush() {
+      clearTimeout(saveT); if (fl || ended || !DT.size) return;
+      const ks = [...DT], p = Object.fromEntries(ks.map(n => [n, A[n]]));
+      net = navigator.onLine === false ? 'off' : 'wait'; status();
+      const slow = setTimeout(() => { net = 'off'; status(); }, 6000);
+      fl = Promise.resolve(api.saveAns(id, p)).then(() => { ks.forEach(n => { if (JSON.stringify(A[n]) === JSON.stringify(p[n])) DT.delete(n); }); if (!ended) local(); net = DT.size ? 'wait' : 'ok'; }, () => { net = 'off'; })
+        .then(() => { clearTimeout(slow); fl = null; status(); if (DT.size && !ended && SN === me0) saveT = setTimeout(flush, net === 'off' ? 4000 : 300); });
     }
-    const setA = (n, v) => { A[n] = v; pend[n] = v; local(); net = 'wait'; status(); clearTimeout(saveT); saveT = setTimeout(flush, 700); drawNav(); };
+    const setA = (n, v) => { A[n] = v; DT.add(String(n)); local(); if (net !== 'off') net = 'wait'; status(); clearTimeout(saveT); saveT = setTimeout(flush, 700); drawNav(); };
     function drawNav() {
       const dn = O.filter(n => { const q = QN[n]; return q.t === 'photo' ? (IM[n] || []).length : !empty(q, A[n]); }).length;
       const pc = $('#sxpc'); if (pc) { pc.textContent = `${dn} / ${O.length} cavablandı`; $('#sxpbi').style.width = dn / O.length * 100 + '%'; }
@@ -237,7 +268,7 @@ export function initSinaq(C) {
     }
     function drawTh(n) {
       const el = $('#sxth'); if (!el) return; const L = IM[n] || [];
-      el.innerHTML = L.length ? L.map(x => `<div class="sxim ${x.up ? 'up' : ''}"><img src="${x.d}" alt="">${x.up ? '<span class="spin"></span>' : `<button data-x="${x.id}" title="Sil">✕</button>`}</div>`).join('') : '<p class="mt">Hələ şəkil yüklənməyib.</p>';
+      el.innerHTML = L.length ? L.map(x => `<div class="sxim ${x.up ? 'up' : ''}"><img src="${x.d}" alt="">${x.up ? '<span class="spin"></span>' : `<button data-x="${E(x.id)}" title="Sil">✕</button>`}</div>`).join('') : '<p class="mt">Hələ şəkil yüklənməyib.</p>';
       el.querySelectorAll('img').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!await ask('Bu şəkil silinsin?', 'Sil')) return; try { await api.delImg(b.dataset.x); IM[n] = IM[n].filter(x => x.id !== b.dataset.x); drawTh(n); drawNav(); } catch (e) { toast(e.message); } });
     }
@@ -252,12 +283,26 @@ export function initSinaq(C) {
       }
     }
     async function submit(auto) {
-      if (ended) return; ended = true; clearInterval(SN.tm); SN.cleanup?.(); await flush().catch(() => { });
-      try { await api.submitAtt(id); } catch (e) { }
-      try { localStorage.removeItem(LK); } catch (e) { }
+      if (ended) return; ended = true; clearInterval(me0.tm); clearTimeout(saveT); me0.cleanup?.(); wantSub = true; local();
+      const here = () => SN === me0, nap = t => new Promise(r => setTimeout(r, t));
+      const guard = e => { e.preventDefault(); e.returnValue = ''; }; addEventListener('beforeunload', guard);
+      app.innerHTML = '<div class="card sxres" id="sxwait"><span class="spin" style="border-color:var(--pan2);border-top-color:var(--blue);width:34px;height:34px"></span><h2 style="margin-top:12px">Təhvil verilir…</h2><p class="mt" id="sxwt"></p></div>';
+      const slow = setTimeout(() => { const w = $('#sxwt'); if (w) w.innerHTML = '⚠ <b>İnternet zəifdir və ya yoxdur.</b><br>Cavabların telefonda saxlanılıb, internet gələn kimi özü göndəriləcək. Səhifəni bağlama.'; }, 5000);
+      let fin = null;
+      for (;;) {
+        try { await api.submitAtt(id, Object.fromEntries([...DT].map(n => [n, A[n]]))); lclear(id); break; }
+        catch (e) {
+          let f = null; try { f = await api.getAtt(id); } catch (_) { }
+          if (f?.sub) { lclear(id); fin = f; break; }
+          if (f && denied(e)) { fin = { ...(await sendLate(id, f)), ended: true, ok: f.ok || meta.nw === 0 }; break; }
+          await nap(4000);
+        }
+      }
+      clearTimeout(slow); removeEventListener('beforeunload', guard);
+      if (!here()) return;
       if (auto) toast('Vaxt bitdi — sınaq təhvil verildi.');
-      const fresh = await api.getAtt(id).catch(() => ({ ...att, a: A, sub: true }));
-      result(meta, Q, { ...fresh, a: { ...A, ...fresh.a } });
+      if (!fin) fin = await api.getAtt(id).catch(() => ({ ...att, a: A, sub: true }));
+      if (here()) result(meta, Q, fin);
     }
     $('#sxp').onclick = () => go(pos - 1); $('#sxn').onclick = () => go(pos + 1);
     $('#sxsub').onclick = async () => {
@@ -272,14 +317,18 @@ export function initSinaq(C) {
     document.addEventListener('contextmenu', stop); document.addEventListener('copy', stop); document.addEventListener('dragstart', stop);
     const hide = () => { if (ended || cov) return; cov = document.createElement('div'); cov.className = 'sxcov'; cov.innerHTML = '<div>🔒<b>Sınaq gizlədildi</b><small>Sınaqdan çıxdın — bu müəllimə görünür.<br>Davam etmək üçün toxun.</small></div>'; document.body.append(cov); lv++; api.markLeave?.(id, lv).catch(() => { }); };
     const show = () => { if (cov && document.visibilityState === 'visible') cov.onclick = () => { cov.remove(); cov = null; }; };
-    const vis = () => document.visibilityState === 'hidden' ? hide() : show();
+    const vis = () => {
+      if (document.visibilityState === 'hidden') return hide(); show();
+      if (!ended && Date.now() - pinged > 30e3) { pinged = Date.now(); api.pingAtt(id).catch(() => { }); } // saatı serverlə yenidən tutuşdur
+    };
     document.addEventListener('visibilitychange', vis);
-    SN.cleanup = () => { document.body.classList.remove('sxlock'); document.removeEventListener('contextmenu', stop); document.removeEventListener('copy', stop); document.removeEventListener('dragstart', stop); document.removeEventListener('visibilitychange', vis); cov?.remove(); };
+    SN.cleanup = () => { document.body.classList.remove('sxlock'); document.removeEventListener('contextmenu', stop); document.removeEventListener('copy', stop); document.removeEventListener('dragstart', stop); document.removeEventListener('visibilitychange', vis); removeEventListener('online', onl); cov?.remove(); };
+    const onl = () => flush();
     SN.tm = setInterval(tick, 1000); tick();
-    addEventListener('online', () => flush(), { once: false });
+    addEventListener('online', onl);
     status(); draw(); drawNav();
     api.listImg(id).then(L => { L.forEach(x => (IM[x.q] ||= []).push({ id: x.id, d: x.d })); drawNav(); const q = QN[O[pos]]; if (q.t === 'photo') drawTh(q.n); }).catch(() => { });
-    if (Object.keys(A).some(n => JSON.stringify(A[n]) !== JSON.stringify(att.a?.[n]))) { Object.keys(A).forEach(n => { if (JSON.stringify(A[n]) !== JSON.stringify(att.a?.[n])) pend[n] = A[n]; }); flush(); }
+    if (wantSub) submit(false); else flush();
   }
 
   async function result(meta, Q, att) {
@@ -291,6 +340,7 @@ export function initSinaq(C) {
     ${key ? `<div class="sxscore">${ring(sc / mx, 170, 14, att.ok ? 'var(--ok)' : 'var(--blue)')}<div><b id="sxsc">0</b><small>/ ${f1(mx)} bal</small><em>${att.ok ? 'Yekun bal' : '1–' + (S.MC + S.KN) + ' üzrə ilkin bal'}</em></div></div>${att.ok ? '' : `<div class="msg">✍ Yazılı hissə (${S.MC + S.KN + 1}–${Q.length}) müəllim tərəfindən yoxlanılır. Təsdiqdən sonra yekun bal burada görünəcək.</div>`}
     <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>qapalı səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq düz</small></div>${att.ok && S.WN ? `<div class="ok"><b>${String(r1(S.W)).replace('.', ',')}/${S.WN}</b><small>yazılı</small></div>` : ''}</div>`
         : '<div class="msg">Sınaq təhvil verildi. Nəticə tezliklə görünəcək.</div>'}
+    ${att.late && att.lateOk == null ? '<div class="msg">⏰ İnternet kəsildiyi üçün bəzi cavabların vaxtdan sonra çatdı. Onların sayılıb-sayılmayacağına müəllim baxacaq.</div>' : ''}
     ${me ? `<div class="sxrank"><div><span>🏅</span><b>${me.rg}<small>/${gs?.n || '?'}</small></b><em>qrupda yerin</em></div><div><span>🌍</span><b>${me.ra}<small>/${RK.all.n}</small></b><em>bütün şagirdlər</em></div><div><span>📊</span><b>${f1(gs?.avg || 0)}</b><em>qrup ortalaması</em></div><div><span>🏆</span><b>${f1(gs?.max || 0)}</b><em>qrupda ən yüksək</em></div></div><p class="mt" style="font-size:12px;margin:6px 0 0">Sıralama balı təsdiqlənmiş şagirdlər arasındadır, digərləri yoxlandıqca yenilənir.</p>` : ''}
     ${rev ? '<button class="go" id="sxrv">💡 Suallara, cavablara və həllərə bax</button>' : '<p class="mt" style="margin-top:12px">Suallar və düzgün cavablar bütün qruplar yazıb qurtarandan sonra açılacaq.</p>'}
     <button class="btn g" data-lib style="margin-top:10px;width:100%">◀ Ana səhifə</button></div>`;
@@ -298,7 +348,7 @@ export function initSinaq(C) {
     const b = $('#sxrv'); if (b) b.onclick = () => review(meta, Q, att, key, S);
   }
   async function review(meta, Q, att, key, S) {
-    const IMG = await api.listImg(meta.id).catch(() => []);
+    const IMG = await api.listImg(meta.id).catch(() => []); Q = await withSol(meta.id, Q);
     let only = false;
     const draw = () => {
       const list = Q.filter(q => !only || S.per[q.n] !== 1);
@@ -356,6 +406,11 @@ export function initSinaq(C) {
     el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><a class="btn g" href="#admin-x~an">📊 Qrup analizi</a><a class="btn g qbtn" href="#admin-x~nv">✍ Yoxlama<em id="qbadge">${QB}</em></a><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
     <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupları işarələyəndə həmin qrupun şagirdləri başlaya bilər.</p>
     ${L.length ? serChips(L, aser, 'data-aser', true) + grpTabs(L.filter(m => serOf(m) === aser), 'kp_ayr', aser, 'data-ayr', item) : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+    if (!LC) (async () => { // həlləri hələ sualın içində olan sınaqları ayır
+      const T = L.filter(m => m.split !== (m.updated ?? 0)); if (!T.length) return; let n = 0;
+      try { for (const m of T) { await A0.splitSinaq(m); m.split = m.updated ?? 0; n++; } toast(`🔒 ${n} sınağın həlləri qorunan yerə köçürüldü`); }
+      catch (e) { const h = el.querySelector('.ah'); if (h && !el.querySelector('#spw')) h.insertAdjacentHTML('afterend', `<div class="err" id="spw">⚠ ${T.length - n} sınağın həlləri hələ qorunmur: ${/permission/.test(e?.code || '') ? 'Firebase qaydaları yenilənməyib.' : E(e.message)}</div>`); }
+    })();
     // avtomatik yoxlanan sınaqların sıralamasını yenilə
     if (!LC) L.filter(m => m.nw === 0).forEach(async m => { try { const A = await api.listAtt(m.id); if (!A.some(a => a.ok)) return; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); const RN = buildRank(Q, key, A), old = await api.getRank(m.id); if (JSON.stringify(RN) !== JSON.stringify({ all: old?.all, g: old?.g, u: old?.u })) await api.setRank(m.id, RN); } catch (e) { } });
     if (!LC) pendingAll().then(P => { const b = el.querySelector('#qbadge'); QB = P.length || ''; if (b) b.textContent = QB; }).catch(() => { });
@@ -415,7 +470,7 @@ export function initSinaq(C) {
       el.querySelector('#sxcsv').onclick = () => {
         const W = Q.filter(q => kind(q) === 'w').map(q => q.n), h = ['Şagird', 'Qrup', 'Qapalı düz', 'Qapalı səhv', 'Boş', 'Açıq düz', '1-27 bal', ...W.map(n => n + '-cu'), 'Yekun', ...Q.map(q => 'S' + q.n)];
         const lines = [h, ...rows.map(r => [r.a.name || r.a.u, C.gName(r.a.group), r.S.D, r.S.Y, r.S.B, r.S.K, f1(r.S.part), ...W.map(n => r.a.g?.[n] ?? ''), r.a.ok ? f1(r.S.total) : '', ...Q.map(q => kind(q) === 'w' ? (r.a.g?.[q.n] ?? '') : ansText(q, r.a.a?.[q.n]))])];
-        const csv = '\ufeff' + lines.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+        const csv = '\ufeff' + lines.map(l => l.map(v => { v = String(v); if (/^[=+\-@\t\r]/.test(v) && isNaN(+v.replace(',', '.'))) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }).join(';')).join('\r\n');
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `${meta.title.replace(/[^\wəöüğışçƏÖÜĞİŞÇ -]+/g, '')} nəticələr.csv`; a.click();
       };
     };
@@ -453,6 +508,9 @@ export function initSinaq(C) {
       el.innerHTML = `<div class="ah"><h2>${E(att.name || u)}</h2><a class="btn g" href="#admin-x-${E(id)}">◀</a></div>
       <p class="mt">${E(meta?.title || '')} · ${E(C.gName(att.group))} · ${isDone(att) ? (att.sub ? 'təhvil verib' : 'vaxt bitib') : 'hələ yazır'}${att.lv ? ` · <b class="badc">🔀 sınaq zamanı ${att.lv} dəfə proqramdan çıxıb</b>` : ''}${att.ok ? ` · <b style="color:var(--ok)">${att.auto ? 'bal avtomatik hesablanıb' : 'bal təsdiqlənib'}</b>` : ''}</p>
       <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq</small></div><div><b>${f1(S.part)}</b><small>1–${S.MC + S.KN} bal</small></div><div class="ok"><b>${W.every(q => g[q.n] != null) ? f1(S.total) : '—'}</b><small>yekun</small></div></div>
+      ${att.late && att.lateOk == null ? `<div class="msg" style="margin-top:12px;background:var(--ambt)">⏰ <b>Gecikmiş cavablar.</b> Şagirdin interneti kəsilib, ${Object.keys(att.late).length} cavab vaxt bitəndən ${Math.max(0, Math.round((att.lateAt - deadline(att)) / 60e3))} dəqiqə sonra çatıb. Hələ bala düşməyib.
+        <div class="tw" style="margin:8px 0"><table class="t"><tr><th>№</th><th>Vaxtında</th><th>Gec gələn</th><th>Düzgün</th></tr>${Q.filter(q => q.n in att.late).map(q => `<tr><td>${q.n}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(ansText(q, att.late[q.n]))}</td><td>${E(keyText(q, key))}</td></tr>`).join('')}</table></div>
+        <small>Diqqət: gecikmə uzundursa, şagird cavabları başqasından öyrənmiş də ola bilər.</small><div class="row" style="gap:8px;margin-top:8px"><button class="btn" id="ltok">✓ Qəbul et</button><button class="btn g" id="ltno">✕ Sayma</button></div></div>` : ''}
       ${W.length ? `<h3 style="margin:16px 0 8px">✍ Yazılı suallar</h3>`: '<div class="msg ok" style="margin-top:12px">✓ Bu sınaqda yazılı sual yoxdur — bal avtomatik hesablanır, təsdiq lazım deyil.</div>'}
       ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div><div class="sxqt">${q.h}</div>
         ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
@@ -463,6 +521,8 @@ export function initSinaq(C) {
       el.querySelectorAll('.sxim img,.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
       el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); });
+      const lt = async v => { try { const na = v ? { ...att.a, ...att.late } : att.a; await api.gradeAtt(id, u, { ...(v ? { a: na } : {}), lateOk: v }); att.a = na; att.lateOk = v; toast(v ? 'Cavablar qəbul olundu ✓' : 'Gecikmiş cavablar sayılmadı'); draw(); } catch (er) { toast(er.message); } };
+      const lk = el.querySelector('#ltok'); if (lk) { lk.onclick = () => lt(true); el.querySelector('#ltno').onclick = () => lt(false); }
       const okb = el.querySelector('#sxok'); if (okb) okb.onclick = async e => {
         if (!W.every(q => g[q.n] != null)) { toast('Hər yazılı suala qiymət seçin.'); return; }
         busy(e.currentTarget, true); try { await api.gradeAtt(id, u, { g, ok: true, okAt: now() }); toast('Təsdiqləndi ✓'); location.hash = 'admin-x-' + id; } catch (er) { toast(er.message); busy(e.currentTarget, false); }
@@ -480,7 +540,7 @@ export function initSinaq(C) {
     const L = (await mySinaqs()).filter(canReview), out = [];
     await Promise.all(L.map(async m => {
       const att = await api.getAtt(m.id).catch(() => null); if (!att || !isDone(att)) return;
-      const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); if (!key) return;
+      const [Q, key] = await Promise.all([getQ(m.id, m.updated).then(q => withSol(m.id, q)), api.getSinaqKey(m.id)]); if (!key) return;
       const S = score(Q, key, att);
       Q.forEach(q => { if (kind(q) !== 'w' && S.per[q.n] !== 1) out.push({ m, q, key, was: S.per[q.n], k: m.id + ':' + q.n, tp: topicOf(q) }); });
     }));
