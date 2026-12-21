@@ -27,12 +27,12 @@ W.mystery2End = el => {
 
 // ---------- jurnalı qoru: 3 prinsip ----------
 W.ciaLab = el => {
-  const P = [['Gizlilik', 'Jurnala gizli bax', 'Parol qoy', 'Yad adam qiymətləri gördü.', 'Parol soruşdu, yad adam girə bilmədi.'], ['Tamlıq', 'Qiyməti dəyiş', 'Rəqəmli imza qoy', '4 oldu 10. Heç kim fərq etmədi.', 'İmza uyğun gəlmədi, dəyişiklik qəbul olunmadı.'], ['Əlçatanlıq', 'Serveri söndür', 'Ehtiyat server qoş', 'Müəllim jurnalı aça bilmir.', 'Ehtiyat server işə düşdü, jurnal açıqdır.']];
+  const P = [['Gizlilik', 'Jurnala gizli bax', 'Parol qoy', 'Yad adam qiymətləri gördü.', 'Parol soruşdu, yad adam girə bilmədi.'], ['Tamlıq', 'Qiyməti dəyiş', 'Rəqəmli imza qoy', 'Turalın 55 balı 90 oldu, qiyməti 3-dən 5-ə qalxdı. Heç kim fərq etmədi.', 'İmza uyğun gəlmədi, dəyişiklik qəbul olunmadı.'], ['Əlçatanlıq', 'Serveri söndür', 'Ehtiyat server qoş', 'Müəllim jurnalı aça bilmir.', 'Ehtiyat server işə düşdü, jurnal açıqdır.']];
   let sh = [0, 0, 0], hit = -1, done = new Set();
   const draw = () => {
     const br = hit >= 0 && !sh[hit];
     el.innerHTML = head('Elektron jurnalı qoru', 'TƏCRÜBƏ') + `<p class="ltx">Əvvəl hücum et və nəyin pozulduğuna bax. Sonra qorunma əlavə edib yenə hücum et.</p>
-    <div class="cij ${br && hit === 2 ? 'off' : ''}">${br && hit === 2 ? '<b>Jurnal açılmır</b>' : `<table><tr><td>Aylin</td><td>9</td></tr><tr class="${br && hit === 1 ? 'chg' : ''}"><td>Tural</td><td>${br && hit === 1 ? '10' : '4'}</td></tr><tr><td>Nuray</td><td>8</td></tr></table>${br && hit === 0 ? '<span class="eye">👁 yad adam baxır</span>' : ''}`}</div>
+    <div class="cij ${br && hit === 2 ? 'off' : ''}">${br && hit === 2 ? '<b>Jurnal açılmır</b>' : `<table><tr><th>Şagird</th><th>Bal</th><th>Qiymət</th></tr><tr><td>Aylin</td><td>90</td><td>5</td></tr><tr class="${br && hit === 1 ? 'chg' : ''}"><td>Tural</td><td>${br && hit === 1 ? 90 : 55}</td><td>${br && hit === 1 ? 5 : 3}</td></tr><tr><td>Nuray</td><td>75</td><td>4</td></tr></table>${br && hit === 0 ? '<span class="eye">👁 yad adam baxır</span>' : ''}`}</div>
     <div class="cil">${P.map((p, i) => `<div class="${br && hit === i ? 'bad' : sh[i] ? 'ok' : ''}"><b>${p[0]}</b><button class="btn" data-h="${i}">${p[1]}</button><label class="sw"><input type="checkbox" data-s="${i}" ${sh[i] ? 'checked' : ''}>${p[2]}</label></div>`).join('')}</div>
     <div class="msg ${hit < 0 ? '' : br ? 'bad' : 'ok'}">${hit < 0 ? 'Hansı hücumdan başlayırsan?' : `<b>${P[hit][0]}${br ? ' pozuldu.' : ' qorundu.'}</b> ${P[hit][br ? 3 : 4]}`}${done.size === 3 ? '<br>Üç qorunma üç fərqli prinsip üçündür. Biri o birini əvəz etmir.' : ''}</div>`;
     el.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hit = +b.dataset.h; if (sh[hit]) done.add(hit); draw(); });
