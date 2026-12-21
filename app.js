@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=33';
+import { initSinaq } from './sinaq.js?v=34';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -178,7 +178,7 @@ async function admin(tab) {
     <section class="amain"><div class="akpi" id="akpi">${'<div class="skk"></div>'.repeat(4)}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div></section></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => location.hash = 'admin-' + b.dataset.tab);
   try { GROUPS = sortG(await api.listGroups()); } catch (e) { }
-  kpis(tab === 'k').then(K => { const el = $('#akpi'); if (!el) return; el.innerHTML = [['s', '👥', K.st, 'aktiv şagird', 'c1'], ['g', '🧩', GROUPS.length, 'qrup', 'c2'], ['k', '📚', K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', '📝', K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${v}</b><small>${l}</small></button>`).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => location.hash = 'admin-' + b.dataset.tab); }).catch(() => { });
+  kpis(tab === 'k').then(K => { const el = $('#akpi'); if (!el) return; const draw = () => { el.innerHTML = [['s', '👥', K.st, 'aktiv şagird', 'c1'], ['g', '🧩', GROUPS.length, 'qrup', 'c2'], ['k', '📚', K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', '📝', K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hz = true, hid = hz && localStorage.getItem('kp_show_' + t) !== '1'; return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small>${hz ? `<i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${hid ? '👁' : '🙈'}</i>` : ''}</button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const kk = 'kp_show_' + b.dataset.tab; localStorage.setItem(kk, localStorage.getItem(kk) === '1' ? '0' : '1'); draw(); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }).catch(() => { });
   try { tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
   catch (e) { $('#ap').innerHTML = `<div class="err">${E(e.message)}</div>`; }
 }
