@@ -524,7 +524,7 @@ export function initSinaq(C) {
       return `<svg viewBox="0 0 ${W} ${H}" class="scchart">${grid}<polyline points="${gl}" class="scga"/><polyline points="${line}" class="scl"/>${pts.map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="5.5" class="${r.ok ? 'scp' : 'scp0'}"><title>${E(r.m.title)}: ${r.ok ? f1(r.t) : 'yoxlanır'}</title></circle><text x="${x}" y="${y - 10}" text-anchor="middle" class="scv">${r.ok ? f1(r.t) : '…'}</text><text x="${x}" y="${H - 12}" text-anchor="middle" class="sct">${i + 1}</text>`).join('')}</svg><div class="sclg"><span><i class="a"></i>Şagirdin balı</span><span><i class="b"></i>Qrup ortası</span><span><i class="c"></i>Yazılı hissə yoxlanır</span></div>`;
     };
     const card = (ic, v, l, cls = '') => `<div class="scs ${cls}"><span>${ic}</span><b>${v ?? '—'}</b><small>${l}</small></div>`;
-    el.innerHTML = `<div class="ah"><h2>📈 Şagird kartı</h2><a class="btn g" href="#admin-s">◀ Şagirdlər</a></div>
+    el.innerHTML = `<div class="ah"><h2>📈 Sınaq kartı</h2><a class="btn g" href="#admin-s">◀ Şagirdlər</a></div>
     <div id="scard" class="scard">
       <div class="schead"><div class="scav">${E((st.name || '?')[0])}</div><div><h3>${E(st.name)}</h3><small>${E(C.gName(st.group))} · ${E(st.id)} · ${fdate(Date.now())}</small></div></div>
       ${SL.length ? `<div class="scsecs">${SL.map(([k, t, ic]) => { const v = secAvg(k); return `<button data-sec="${k}" class="${k === sec ? 'on' : ''}"><span>${ic}</span>${t}<small>${v != null ? 'orta ' + f1(v) : 'bal yoxdur'}</small></button>`; }).join('')}</div>` : ''}

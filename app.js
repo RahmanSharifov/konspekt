@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=38';
+import { initSinaq } from './sinaq.js?v=39';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -156,7 +156,7 @@ async function library() {
 }
 
 // ---------- müəllim paneli ----------
-const TABS = [['k', 'Konspektlər'], ['x', 'Sınaqlar'], ['s', 'Şagirdlər'], ['g', 'Qruplar'], ['r', 'Nəticələr']];
+const TABS = [['k', 'Konspektlər'], ['x', 'Sınaqlar'], ['s', 'Şagirdlər'], ['g', 'Qruplar'], ['r', 'Oxu nəticəsi']];
 const A_IC = {
   k: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8M8 11h6"/></svg>',
   x: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="18" rx="2.5"/><path d="M9 4V2.8h6V4M8.5 13l2.2 2.2L15.5 10"/></svg>',
@@ -235,7 +235,7 @@ async function aStud(el) {
   ${nAlert ? `<div class="err">⚠ ${nAlert} şagirdin hesabına başqa cihazdan giriş cəhdi olub. Aşağıda ⚠ işarəli şagirdə baxın.</div>` : ''}
   <div id="form"></div>
   <div class="row" style="margin:0 0 10px"><select class="sel" id="flt" style="max-width:280px"><option value="">Bütün qruplar</option>${GROUPS.map(g => `<option value="${E(g.id)}" ${g.id === sFilter ? 'selected' : ''}>${E(g.name)}</option>`).join('')}</select>${list.length ? '<button class="ib" id="cpAll">📋 Hamısının girişini kopyala</button>' : ''}</div>
-  ${list.length ? list.map(s => `<div class="it" data-u="${E(s.id)}"><div class="tt"><b><a class="sclink" href="#admin-s~${encodeURIComponent(s.id)}" title="Şagird kartı">${E(s.name)}</a>${s.active ? '' : ' <small style="color:var(--bad)">· dayandırılıb</small>'}<br><span class="mt mono" style="font-weight:500">${E(s.id)} · <span class="pw" data-pw="${E(s.pw)}">••••••</span></span> <a class="scmini" href="#admin-s~${encodeURIComponent(s.id)}">📈 Nəticələr</a> <button class="ib" data-eye style="height:28px;min-width:28px;padding:0 4px;display:inline-grid;place-items:center;vertical-align:middle" aria-label="Şifrəni göstər" title="Şifrəni göstər">${EYE}</button></b><label class="sw" title="Aktiv"><input type="checkbox" data-act ${s.active ? 'checked' : ''}></label></div>
+  ${list.length ? list.map(s => `<div class="it" data-u="${E(s.id)}"><div class="tt"><b><a class="sclink" href="#admin-s~${encodeURIComponent(s.id)}" title="Sınaq kartı">${E(s.name)}</a>${s.active ? '' : ' <small style="color:var(--bad)">· dayandırılıb</small>'}<br><span class="mt mono" style="font-weight:500">${E(s.id)} · <span class="pw" data-pw="${E(s.pw)}">••••••</span></span> <a class="scmini" href="#admin-s~${encodeURIComponent(s.id)}">📈 Sınaq kartı</a> <button class="ib" data-eye style="height:28px;min-width:28px;padding:0 4px;display:inline-grid;place-items:center;vertical-align:middle" aria-label="Şifrəni göstər" title="Şifrəni göstər">${EYE}</button></b><label class="sw" title="Aktiv"><input type="checkbox" data-act ${s.active ? 'checked' : ''}></label></div>
   <div class="row" style="margin-top:10px;flex-wrap:nowrap">${gSelect(s.group)}<button class="ib ${alertOf(s.id) ? 'r' : ''}" data-dev title="Cihazlar və girişlər" style="white-space:nowrap">${alertOf(s.id) ? '⚠' : '📱'} ${Object.keys(DV[s.id] || {}).length}/${DEV_LIMIT}</button><button class="ib" data-cp title="Girişi kopyala">📋</button><button class="ib" data-rs title="Yeni şifrə">🔑</button><button class="ib r" data-del title="Sil">🗑</button></div><div data-dv hidden></div></div>`).join('') : '<div class="empty">Şagird yoxdur.</div>'}`;
   const form = el.querySelector('#form');
   el.querySelector('#flt').onchange = e => { sFilter = e.target.value; aStud(el); };
@@ -318,7 +318,7 @@ async function aRes(el) {
   const students = st.filter(s => s.group === rFilter).sort((a, b) => a.name.localeCompare(b.name, 'az'));
   const kons = ks.filter(k => (k.groups || []).includes(rFilter)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const P = Object.fromEntries(pr.map(p => [p.id, p]));
-  el.innerHTML = `<div class="ah"><h2>Nəticələr</h2></div><div class="row" style="margin-bottom:12px">${gSelect(rFilter, 'rf')}</div>
+  el.innerHTML = `<div class="ah"><h2>📚 Konspekt oxu nəticələri</h2></div><div class="row" style="margin-bottom:12px">${gSelect(rFilter, 'rf')}</div>
   ${!students.length ? '<div class="empty">Bu qrupda şagird yoxdur.</div>' : !kons.length ? '<div class="empty">Bu qrupa hələ konspekt açılmayıb.</div>' :
       `<div class="scroll"><table class="stbl"><tr><th>Şagird</th>${kons.map(k => `<th>${E(k.title)}</th>`).join('')}<th>Son giriş</th></tr>${students.map(s => { const p = P[s.id] || {}; return `<tr><td><b>${E(s.name)}</b>${s.active ? '' : '<br><small style="color:var(--bad)">dayandırılıb</small>'}</td>${kons.map(k => { const x = p.k?.[k.id]; if (!x) return '<td class="cell" style="color:var(--mut)">açmayıb</td>'; const d = (x.done || []).length, pc = Math.round(d / k.secCount * 100); return `<td class="cell"><b>${d}/${k.secCount}</b> · ${pc}%<div class="pb" style="margin-top:4px"><i style="width:${pc}%"></i></div><small>${x.best != null ? 'test: ' + x.best : 'test yoxdur'}</small></td>`; }).join('')}<td style="white-space:nowrap">${fmtDate(p.seen)}</td></tr>`; }).join('')}</table></div>`}`;
   el.querySelector('#rf').onchange = e => { rFilter = e.target.value; aRes(el); };
