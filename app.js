@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=39';
+import { initSinaq } from './sinaq.js?v=40';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -230,7 +230,7 @@ async function aStud(el) {
   const alertOf = u => { const l = LG[u]; return l?.alert && l.alert > (l.seen || 0) ? l : null; };
   const nAlert = all.filter(s => alertOf(s.id)).length;
   const list = sFilter ? all.filter(s => s.group === sFilter) : all;
-  el.innerHTML = `<div class="ah"><h2>Şagirdlər${localStorage.getItem('kp_show_s') === '1' ? ` <span class="mt" style="font-size:15px">(${all.length})</span>` : ''}</h2><button class="btn" id="addB">＋ Şagird</button><button class="btn g" id="bulkB">Siyahı ilə</button></div>
+  el.innerHTML = `<div class="ah"><h2>Şagirdlər</h2><button class="btn" id="addB">＋ Şagird</button><button class="btn g" id="bulkB">Siyahı ilə</button></div>
   ${GROUPS.length ? '' : '<div class="err">Əvvəlcə “Qruplar” bölməsində qrup yaradın.</div>'}
   ${nAlert ? `<div class="err">⚠ ${nAlert} şagirdin hesabına başqa cihazdan giriş cəhdi olub. Aşağıda ⚠ işarəli şagirdə baxın.</div>` : ''}
   <div id="form"></div>
