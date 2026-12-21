@@ -55,8 +55,8 @@ service cloud.firestore {
     function sumK(a, c) { return okO(a, c, '23') + okO(a, c, '24') + okO(a, c, '25') + okO(a, c, '26') + okO(a, c, '27') + okO(a, c, '28') + okO(a, c, '29') + okO(a, c, '30'); }
     match /sinaqChk/{s} {
       allow read, write: if isAdmin();
-      match /d/{x} { allow get: if isStudent() && myEnded(s) && sumD(get(attPath(s)).data.a, chk(s).m) >= int(x); }
-      match /k/{x} { allow get: if isStudent() && myEnded(s) && sumK(get(attPath(s)).data.a, chk(s)) >= int(x); }
+      match /d/{x} { allow write: if isAdmin(); allow get: if isStudent() && myEnded(s) && sumD(get(attPath(s)).data.a, chk(s).m) >= int(x); }
+      match /k/{x} { allow write: if isAdmin(); allow get: if isStudent() && myEnded(s) && sumK(get(attPath(s)).data.a, chk(s)) >= int(x); }
     }
     match /sinaqAtt/{a} {
       allow get: if isAdmin() || (isStudent() && a.split('__')[1] == myName());
