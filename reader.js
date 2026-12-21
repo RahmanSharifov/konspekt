@@ -103,7 +103,7 @@ window.Reader={open(id,data,prog,n){if(KID!==id){K=data;KID=id;N=K.secs.length;S
  n>=1&&n<=N?section(n):home()},state:()=>S,close(){cur=0;KID=null}};
 
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go]');if(g&&g.dataset.go!==''){go(+g.dataset.go);return}
+ const g=document.body.classList.contains('rd')&&e.target.closest('[data-go]');if(g&&g.dataset.go!==''){go(+g.dataset.go);return}
  const r=e.target.closest('[data-replay]');if(r){const c=r.parentElement;c.innerHTML=c.innerHTML;}
 });
 // sürüşdürmə ilə keçid
