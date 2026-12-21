@@ -13,7 +13,11 @@ service cloud.firestore {
     match /students/{u} { allow read: if isAdmin() || (hasUid() && myName() == u); allow write: if isAdmin(); }
     match /groups/{g} { allow read: if isAdmin() || isStudent(); allow write: if isAdmin(); }
     match /konspekts/{k} { allow read: if isAdmin() || (isStudent() && resource.data.published == true); allow write: if isAdmin(); }
-    match /konspektData/{k} { allow read: if isAdmin() || (isStudent() && get(/databases/$(db)/documents/konspekts/$(k)).data.published == true); allow write: if isAdmin(); }
+// konspekt və test bankı: yalnız açılan qrupun şagirdinə
+    function kMeta(k) { return get(/databases/$(db)/documents/konspekts/$(k)).data; }
+    function kOpen(k) { return kMeta(k).published == true && kMeta(k).get('groups', []).hasAny([myGroup()]); }
+    match /konspektData/{k} { allow read: if isAdmin() || (isStudent() && kOpen(k)); allow write: if isAdmin(); }
+    match /konspektBank/{k} { allow read: if isAdmin() || (isStudent() && kOpen(k) && kMeta(k).get('bankGroups', []).hasAny([myGroup()])); allow write: if isAdmin(); }
     // cihaz limiti: hazırda 1 (db.js-də DEV_LIMIT ilə eyni olmalıdır); şagird qeydli cihazı silə bilməz
     match /devices/{u} {
       allow read: if isAdmin() || (isStudent() && myName() == u);
@@ -38,12 +42,25 @@ service cloud.firestore {
     function myEnded(s) { return exists(attPath(s)) && attEnded(get(attPath(s)).data); }
     match /sinaqlar/{s} { allow read: if isAdmin() || isStudent(); allow write: if isAdmin(); }
     match /sinaqQ/{s} { allow read: if isAdmin() || (isStudent() && (inList(s, 'groups') || inList(s, 'review') || exists(attPath(s)))); allow write: if isAdmin(); }
-    // açar: yalnız öz sınağını bitirəndən sonra (bal üçün)
-    match /sinaqKey/{s} { allow read: if isAdmin() || (isStudent() && myEnded(s)); allow write: if isAdmin(); }
-    // həllər: müəllim cavabları açıb VƏ şagird öz sınağını bitirib
+    // açar və həllər: müəllim cavabları açıb VƏ şagird öz sınağını bitirib
+    match /sinaqKey/{s} { allow read: if isAdmin() || (isStudent() && inList(s, 'review') && myEnded(s)); allow write: if isAdmin(); }
     match /sinaqSol/{s} { allow read: if isAdmin() || (isStudent() && inList(s, 'review') && myEnded(s)); allow write: if isAdmin(); }
+    // bal: şagird açarı görmür, server yalnız "düzlərin sayı ən azı x-dirmi" sualına cavab verir (d — qapalı, k — açıq)
+    function chk(s) { return get(/databases/$(db)/documents/sinaqChk/$(s)).data; }
+    function okM(a, m, n) { return (a.get(n, '') == m.get(n, '?')) ? 1 : 0; }
+    function okT(x, k) { return x is map && x.get('1', '') == k.get('1', '') && x.get('2', '') == k.get('2', '') && x.get('3', '') == k.get('3', '') && x.get('4', '') == k.get('4', '') && x.get('5', '') == k.get('5', '') && x.get('6', '') == k.get('6', ''); }
+    function okS(v, l) { return v is string && v.lower().replace(',', '.').replace('\\s+', '') in l; }
+    function okO(a, c, n) { return ((n in c.t) ? okT(a.get(n, ''), c.t[n]) : okS(a.get(n, ''), c.o.get(n, []))) ? 1 : 0; }
+    function sumD(a, m) { return okM(a, m, '1') + okM(a, m, '2') + okM(a, m, '3') + okM(a, m, '4') + okM(a, m, '5') + okM(a, m, '6') + okM(a, m, '7') + okM(a, m, '8') + okM(a, m, '9') + okM(a, m, '10') + okM(a, m, '11') + okM(a, m, '12') + okM(a, m, '13') + okM(a, m, '14') + okM(a, m, '15') + okM(a, m, '16') + okM(a, m, '17') + okM(a, m, '18') + okM(a, m, '19') + okM(a, m, '20') + okM(a, m, '21') + okM(a, m, '22'); }
+    function sumK(a, c) { return okO(a, c, '23') + okO(a, c, '24') + okO(a, c, '25') + okO(a, c, '26') + okO(a, c, '27') + okO(a, c, '28') + okO(a, c, '29') + okO(a, c, '30'); }
+    match /sinaqChk/{s} {
+      allow read, write: if isAdmin();
+      match /d/{x} { allow get: if isStudent() && myEnded(s) && sumD(get(attPath(s)).data.a, chk(s).m) >= int(x); }
+      match /k/{x} { allow get: if isStudent() && myEnded(s) && sumK(get(attPath(s)).data.a, chk(s)) >= int(x); }
+    }
     match /sinaqAtt/{a} {
-      allow read: if isAdmin() || (isStudent() && a.split('__')[1] == myName());
+      allow get: if isAdmin() || (isStudent() && a.split('__')[1] == myName());
+      allow list: if isAdmin() || (isStudent() && resource.data.u == myName());
       allow create: if isStudent() && a == request.resource.data.s + '__' + myName()
         && request.resource.data.u == myName() && request.resource.data.group == myGroup()
         && inList(request.resource.data.s, 'groups') && request.resource.data.dur == sMeta(request.resource.data.s).dur

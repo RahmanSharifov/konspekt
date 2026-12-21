@@ -12,7 +12,9 @@ export function slugUser(s) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, '.')
     .replace(/^\.+|\.+$/g, '').replace(/\.{2,}/g, '.').slice(0, 24);
 }
-export const randPw = () => String(100000 + Math.floor(Math.random() * 900000));
+// 4 samit + 4 rəqəm (oxşar simvollar və saitlər yoxdur: qarışmır, söz alınmır)
+export const randPw = () => { const L = 'bdfhjkmnprtvz', D = '23456789', x = crypto.getRandomValues(new Uint32Array(8)); return [...x].map((v, i) => i < 4 ? L[v % L.length] : D[v % D.length]).join(''); };
+export const weakPw = p => /^\d{1,7}$/.test(String(p || ''));
 const err = (m) => { const e = new Error(m); e.az = true; return e; };
 
 
@@ -25,6 +27,18 @@ const cleanProg = x => ({ ...x, seen: num(x.seen), k: Object.fromEntries(Object.
 // həllər suallardan ayrı saxlanır: şagird onları yalnız müəllim cavabları açanda oxuya bilir
 const hasSol = q => q.some(x => x.sol || x.py);
 const splitQ = q => ({ q: q.map(({ sol, py, ...r }) => r), sol: Object.fromEntries(q.filter(x => x.sol || x.py).map(x => [x.n, { ...(x.sol ? { sol: x.sol } : {}), ...(x.py ? { py: x.py } : {}) }])) });
+
+// bal yoxlayıcısı üçün açar: server qaydası neçə cavabın düz olduğunu bununla sayır, şagirdə açar getmir
+const cl = v => String(v ?? '').toLowerCase().replace(/\s+/g, '').replace(/,/g, '.'), so = v => [...String(v ?? '')].filter(c => /\w/.test(c)).sort().join('').toLowerCase();
+function numForms(v) { const c = cl(v), S = new Set([c]), n = +c; if (c !== '' && !isNaN(n)) { const t = String(n); S.add(t); if (Number.isInteger(n)) { S.add(t + '.0'); S.add(t + '.00'); S.add(t + '.'); } else { S.add(t + '0'); S.add(t.replace(/^(-?)0\./, '$1.')); } } return [...S]; }
+export function chkOf(key) {
+  const m = {}, o = {}, t = {};
+  for (const [n, v] of Object.entries(key.mc || {})) m[n] = String(v);
+  for (const [n, k] of Object.entries(key.open || {})) { if (!k) continue; if (k.t === 'match') t[n] = Object.fromEntries(Object.entries(k.v).map(([a, b]) => [a, so(b)])); else o[n] = k.t === 'set' ? [so(k.v)] : [...new Set(String(k.v).split('|').flatMap(numForms))]; }
+  return { m, o, t };
+}
+const splitK = K => { const { bank, ...r } = K; return { k: r, bank: Array.isArray(bank) && bank.length ? bank : null }; };
+const OLD = 'Bu istifadəçi adı ilə silinmiş köhnə şagirdin sınaq cavabları qalıb. Başqa ad seçin və ya Sınaqlar → 🧹 Yaddaş və təmizlik bölməsində köhnələri silin.';
 
 // ---------- cihaz ----------
 export const DEV_LIMIT = 1; // bir hesab neçə cihazda aça bilər (firestore.rules-da da eyni rəqəm)
@@ -86,6 +100,11 @@ async function firebaseImpl() {
     const cr = await A.createUserWithEmailAndPassword(sa, email, pw);
     return { uid: cr.user.uid, email, user: cr.user, done: () => A.signOut(sa) };
   }
+  // köhnə giriş hesabını Firebase Authentication-dan da sil (alınmasa zərəri yoxdur: uids qeydi silinib, giriş vermir)
+  async function dropAuth(s) { if (!s?.email || !s.pw) return; try { sec ??= initializeApp(FB_CONFIG, 'sec'); const sa = A.getAuth(sec), cr = await A.signInWithEmailAndPassword(sa, s.email, s.pw); await cr.user.delete(); } catch (e) { } }
+  // çoxlu sənədi hissə-hissə sil
+  async function wipe(refs) { for (let i = 0; i < refs.length; i += 400) { const b = F.writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await within(b.commit(), 40000); } }
+  const refsOf = async (col, ...q) => (await F.getDocs(F.query(c(col), ...q))).docs.map(x => x.ref);
   let me = null;
   const ms = v => v?.toMillis ? v.toMillis() : v;
   const attOut = a => cleanAtt({ ...a, start: ms(a.start), last: ms(a.last), subAt: ms(a.subAt), okAt: ms(a.okAt), lateAt: ms(a.lateAt) });
@@ -128,6 +147,7 @@ async function firebaseImpl() {
       username = slugUser(username);
       if (!username) throw err('İstifadəçi adı boşdur.');
       if ((await F.getDoc(d('logins', username))).exists()) throw err(`“${username}” adı artıq var.`);
+      if ((await refsOf('sinaqAtt', F.where('u', '==', username), F.limit(1))).length) throw err(OLD);
       let u; try { u = await newAuthUser(username, pw); } catch (e) { throw azAuthError(e); }
       try {
         const b = F.writeBatch(db);
@@ -153,14 +173,15 @@ async function firebaseImpl() {
         if (s?.uid) b.delete(d('uids', s.uid));
         await within(b.commit());
       } catch (e) { await u.user.delete().catch(() => { }); await u.done(); throw azAuthError(e); }
-      await u.done();
+      await u.done(); await dropAuth(s);
     },
     async deleteStudent(username) {
       const s = (await F.getDoc(d('students', username))).data();
+      await wipe([...await refsOf('sinaqImg', F.where('u', '==', username)), ...await refsOf('sinaqAtt', F.where('u', '==', username))]);
       const b = F.writeBatch(db);
       b.delete(d('students', username)); b.delete(d('logins', username)); b.delete(d('progress', username)); b.delete(d('devices', username)); b.delete(d('logs', username));
       if (s?.uid) b.delete(d('uids', s.uid));
-      await b.commit();
+      await b.commit(); await dropAuth(s);
     },
     // --- konspektlər
     listKonspekts: () => list('konspekts'),
@@ -169,18 +190,23 @@ async function firebaseImpl() {
       // internet yoxdursa, telefonda saxlanmış nüsxəni aç
       try {
         const x = await within(F.getDoc(d('konspektData', id)), 15000); if (!x.exists()) throw err('Konspekt tapılmadı.');
-        try { localStorage.setItem('kpk_' + id, x.data().json); } catch (e) { }
-        return JSON.parse(x.data().json);
+        const K = JSON.parse(x.data().json);
+        if (me.role === 'admin') { if (!K.bank) { const b = await F.getDoc(d('konspektBank', id)).catch(() => null); if (b?.exists()) K.bank = JSON.parse(b.data().json); } return K; }
+        try { localStorage.setItem('kpk_' + id, JSON.stringify(splitK(K).k)); } catch (e) { }
+        return K;
       } catch (e) { let c = null; try { c = localStorage.getItem('kpk_' + id); } catch (_) { } if (c) return JSON.parse(c); throw azAuthError(e); }
     },
+    // test bankı konspektdən ayrı saxlanır: yalnız bankı açılan qrupun şagirdi oxuya bilir
+    async getBank(id) { try { const x = await within(F.getDoc(d('konspektBank', id)), 15000); if (!x.exists()) return null; try { localStorage.setItem('kpb_' + id, x.data().json); } catch (e) { } return JSON.parse(x.data().json); } catch (e) { if (/permission/.test(e?.code || '')) { try { localStorage.removeItem('kpb_' + id); } catch (_) { } return null; } try { return JSON.parse(localStorage.getItem('kpb_' + id) || 'null'); } catch (_) { return null; } } },
+    async splitBank(m) { const x = await within(F.getDoc(d('konspektData', m.id))); if (!x.exists()) return; const S = splitK(JSON.parse(x.data().json)), b = F.writeBatch(db); if (S.bank) { b.set(d('konspektBank', m.id), { json: JSON.stringify(S.bank) }); b.set(d('konspektData', m.id), { json: JSON.stringify(S.k) }); } b.update(d('konspekts', m.id), { bsp: m.updated ?? 0 }); await within(b.commit(), 30000); },
     async saveKonspekt(meta, data) {
       const b = F.writeBatch(db);
-      b.set(d('konspekts', meta.id), meta, { merge: true });
-      if (data) b.set(d('konspektData', meta.id), { json: JSON.stringify(data) });
+      b.set(d('konspekts', meta.id), data ? { ...meta, bsp: meta.updated ?? 0 } : meta, { merge: true });
+      if (data) { const S = splitK(data); b.set(d('konspektData', meta.id), { json: JSON.stringify(S.k) }); S.bank ? b.set(d('konspektBank', meta.id), { json: JSON.stringify(S.bank) }) : b.delete(d('konspektBank', meta.id)); }
       await within(b.commit(), 30000);
     },
     updateKonspekt: (id, patch) => within(F.updateDoc(d('konspekts', id), patch)),
-    async delKonspekt(id) { const b = F.writeBatch(db); b.delete(d('konspekts', id)); b.delete(d('konspektData', id)); await b.commit(); },
+    async delKonspekt(id) { const b = F.writeBatch(db); b.delete(d('konspekts', id)); b.delete(d('konspektData', id)); b.delete(d('konspektBank', id)); await b.commit(); },
     // --- irəliləyiş
     async getProgress() { const x = await F.getDoc(d('progress', me.username)); return x.exists() ? x.data() : {}; },
     saveProgress: (kid, p) => F.setDoc(d('progress', me.username), { k: { [kid]: { ...p, t: now() } }, seen: now(), name: me.name }, { merge: true }),
@@ -191,11 +217,14 @@ async function firebaseImpl() {
     async getSinaqKey(id) { try { const x = await within(F.getDoc(d('sinaqKey', id))); return x.exists() ? JSON.parse(x.data().json) : null; } catch (e) { return null; } },
     skew: () => SKEW,
     async getSinaqSol(id) { const x = await within(F.getDoc(d('sinaqSol', id))); return x.exists() ? JSON.parse(x.data().json) : {}; },
-    async saveSinaq(meta, q, key) { const b = F.writeBatch(db), S = splitQ(q); b.set(d('sinaqlar', meta.id), { ...meta, split: meta.updated }, { merge: true }); b.set(d('sinaqQ', meta.id), { json: JSON.stringify(S.q) }); if (hasSol(q)) b.set(d('sinaqSol', meta.id), { json: JSON.stringify(S.sol) }); b.set(d('sinaqKey', meta.id), { json: JSON.stringify(key) }); await within(b.commit(), 30000); },
+    async saveSinaq(meta, q, key) { const b = F.writeBatch(db), S = splitQ(q); b.set(d('sinaqlar', meta.id), { ...meta, split: meta.updated, chk: meta.updated }, { merge: true }); b.set(d('sinaqChk', meta.id), chkOf(key)); b.set(d('sinaqQ', meta.id), { json: JSON.stringify(S.q) }); if (hasSol(q)) b.set(d('sinaqSol', meta.id), { json: JSON.stringify(S.sol) }); b.set(d('sinaqKey', meta.id), { json: JSON.stringify(key) }); await within(b.commit(), 30000); },
     // köhnə sınaq: həlləri sual faylından çıxarıb qorunan yerə köçür
     async splitSinaq(m) { const x = await within(F.getDoc(d('sinaqQ', m.id))); if (!x.exists()) return; const q = JSON.parse(x.data().json), b = F.writeBatch(db); if (hasSol(q)) { const S = splitQ(q); b.set(d('sinaqSol', m.id), { json: JSON.stringify(S.sol) }); b.set(d('sinaqQ', m.id), { json: JSON.stringify(S.q) }); } b.update(d('sinaqlar', m.id), { split: m.updated ?? 0 }); await within(b.commit(), 30000); },
+    async chkSinaq(m) { const x = await within(F.getDoc(d('sinaqKey', m.id))); if (!x.exists()) return; const b = F.writeBatch(db); b.set(d('sinaqChk', m.id), chkOf(JSON.parse(x.data().json))); b.update(d('sinaqlar', m.id), { chk: m.updated ?? 0 }); await within(b.commit(), 30000); },
+    // "düz cavabların sayı ən azı x-dirmi?" — cavabı server qaydası verir (açar telefona gəlmir)
+    async chkGe(id, t, x) { try { await within(F.getDocFromServer(d('sinaqChk', id, t, String(x)))); return true; } catch (e) { if (/permission/.test(e?.code || '')) return false; throw e; } },
     updateSinaq: (id, p) => within(F.updateDoc(d('sinaqlar', id), p)),
-    async delSinaq(id) { const b = F.writeBatch(db); ['sinaqlar', 'sinaqQ', 'sinaqKey', 'sinaqSol'].forEach(c => b.delete(d(c, id))); await b.commit(); },
+    async delSinaq(id) { await wipe([...await refsOf('sinaqImg', F.where('s', '==', id)), ...await refsOf('sinaqAtt', F.where('s', '==', id))]); const b = F.writeBatch(db); ['sinaqlar', 'sinaqQ', 'sinaqKey', 'sinaqSol', 'sinaqChk', 'sinaqRank'].forEach(c => b.delete(d(c, id))); await b.commit(); },
     async getAtt(id, u) { const x = await within(F.getDoc(d('sinaqAtt', id + '__' + (u || me.username)))); return x.exists() ? attOut(x.data()) : null; },
     async startAtt(id, dur, o) { await within(F.setDoc(d('sinaqAtt', id + '__' + me.username), { s: id, u: me.username, name: me.name, group: me.group, dur, o, a: {}, sub: false, start: F.serverTimestamp(), last: F.serverTimestamp() })); return this.getAtt(id); },
     async pingAtt(id) { const t0 = now(); await within(F.updateDoc(d('sinaqAtt', id + '__' + me.username), { last: F.serverTimestamp() })); const t1 = now(), a = await this.getAtt(id); SKEW = a.last - (t0 + t1) / 2; return a; },
@@ -206,14 +235,22 @@ async function firebaseImpl() {
     markLeave: (id, n) => F.updateDoc(d('sinaqAtt', id + '__' + me.username), { lv: n }),
     listAtt: (id) => list('sinaqAtt', F.where('s', '==', id)).then(a => a.map(attOut)),
     listAttU: (u) => list('sinaqAtt', F.where('u', '==', u)).then(a => a.map(attOut)),
-    listLive: () => list('sinaqAtt', F.where('sub', '==', false)).then(a => a.map(attOut)),
+    // canlı izləmə: yalnız dəyişən cəhd oxunur (təkrar-təkrar bütün siyahı yox)
+    watchLive(cb) {
+      const T = {}, go = (k, q) => F.onSnapshot(F.query(c('sinaqAtt'), q), s => { T[k] = s.docs.map(x => attOut({ id: x.id, ...x.data() })); if (T.a && T.b) cb([...new Map([...T.b, ...T.a].map(x => [x.id, x])).values()]); }, () => { T[k] ??= []; });
+      const u = [go('a', F.where('start', '>', F.Timestamp.fromMillis(now() - 5 * 36e5))), go('b', F.where('lateAt', '>', F.Timestamp.fromMillis(now() - 14 * 864e5)))];
+      return () => u.forEach(f => f());
+    },
+    async attCount(id) { const q = c('sinaqAtt'), n = async (...w) => (await F.getCountFromServer(F.query(q, F.where('s', '==', id), ...w))).data().count; const [a, b] = await Promise.all([n(), n(F.where('sub', '==', true))]); return { n: a, s: b }; },
+    listAllAtt: () => list('sinaqAtt').then(a => a.map(attOut)),
+    async imgStat() { const n = (await F.getCountFromServer(c('sinaqImg'))).data().count; if (!n) return { n: 0, b: 0 }; const S = (await F.getDocs(F.query(c('sinaqImg'), F.limit(6)))).docs.map(x => String(x.data().d || '').length); return { n, b: Math.round(n * S.reduce((x, y) => x + y, 0) / S.length) }; },
     gradeAtt: (id, u, p) => within(F.updateDoc(d('sinaqAtt', id + '__' + u), p)),
     async delAtt(id, u) { const im = await list('sinaqImg', F.where('s', '==', id), F.where('u', '==', u)); const b = F.writeBatch(db); im.forEach(x => b.delete(d('sinaqImg', x.id))); b.delete(d('sinaqAtt', id + '__' + u)); await b.commit(); },
     async addImg(id, q, data) { const r = F.doc(c('sinaqImg')); await within(F.setDoc(r, { s: id, u: me.username, q, d: data, t: now() }), 40000); return r.id; },
     delImg: (iid) => within(F.deleteDoc(d('sinaqImg', iid))),
     async getRank(id) { try { const x = await within(F.getDoc(d('sinaqRank', id))); return x.exists() ? x.data() : null; } catch (e) { return null; } },
     setRank: (id, r) => within(F.setDoc(d('sinaqRank', id), r)),
-    async purgeImgs(days) { const lim = now() - days * 864e5, A = await list('sinaqAtt', F.where('ok', '==', true)); let n = 0; for (const x of A.map(attOut).filter(x => x.okAt && x.okAt < lim && !x.purged)) { const im = await list('sinaqImg', F.where('s', '==', x.s), F.where('u', '==', x.u)); const b = F.writeBatch(db); im.forEach(i => b.delete(d('sinaqImg', i.id))); b.update(d('sinaqAtt', x.s + '__' + x.u), { purged: true }); await b.commit(); n += im.length; } return n; },
+    async purgeImgs(days) { const lim = now() - days * 864e5, A = await list('sinaqAtt', F.where('okAt', '<', lim), F.where('okAt', '>', lim - 120 * 864e5)); let n = 0; for (const x of A.map(attOut).filter(x => x.ok && !x.purged)) { const im = await list('sinaqImg', F.where('s', '==', x.s), F.where('u', '==', x.u)); const b = F.writeBatch(db); im.forEach(i => b.delete(d('sinaqImg', i.id))); b.update(d('sinaqAtt', x.s + '__' + x.u), { purged: true }); await b.commit(); n += im.length; } return n; },
     listImg: (id, u) => list('sinaqImg', F.where('s', '==', id), F.where('u', '==', u || me.username)).then(a => a.map(cleanImg)),
     // --- cihazlar və giriş jurnalı
     listDevices: () => list('devices'),
@@ -257,16 +294,18 @@ function demoImpl() {
     saveGroup: async (g) => put('groups', g.id, { ...T('groups')[g.id], name: g.name, order: g.order ?? now() }),
     delGroup: async (id) => del('groups', id),
     listStudents: async () => (await wait(), all('students')),
-    async createStudent({ name, group, username, pw }) { await wait(60); username = slugUser(username); if (!username) throw err('İstifadəçi adı boşdur.'); if (T('students')[username]) throw err(`“${username}” adı artıq var.`); put('students', username, { name, group, pw, active: true, created: now() }); return username; },
+    async createStudent({ name, group, username, pw }) { await wait(60); username = slugUser(username); if (!username) throw err('İstifadəçi adı boşdur.'); if (T('students')[username]) throw err(`“${username}” adı artıq var.`); if (all('sinaqAtt').some(a => a.u === username)) throw err(OLD); put('students', username, { name, group, pw, active: true, created: now() }); return username; },
     updateStudent: async (u, p) => put('students', u, { ...T('students')[u], ...p }),
     resetPassword: async (u, pw) => put('students', u, { ...T('students')[u], pw }),
-    deleteStudent: async (u) => { del('students', u); del('progress', u); del('devices', u); del('logs', u); },
+    deleteStudent: async (u) => { ['sinaqImg', 'sinaqAtt'].forEach(t => all(t).filter(x => x.u === u).forEach(x => del(t, x.id))); del('students', u); del('progress', u); del('devices', u); del('logs', u); },
     listKonspekts: async () => all('konspekts'),
     myKonspekts: async () => (await wait(), all('konspekts').filter(k => k.published)),
-    getKonspekt: async (id) => { await wait(); const k = T('konspektData')[id]; if (!k) throw err('Konspekt tapılmadı.'); return k; },
-    saveKonspekt: async (meta, data) => { put('konspekts', meta.id, { ...T('konspekts')[meta.id], ...meta }); if (data) put('konspektData', meta.id, data); },
+    getKonspekt: async (id) => { await wait(); const k = T('konspektData')[id]; if (!k) throw err('Konspekt tapılmadı.'); return me?.role === 'admin' && !k.bank && T('konspektBank')[id] ? { ...k, bank: T('konspektBank')[id] } : k; },
+    getBank: async (id) => { const m = T('konspekts')[id]; return m && (m.groups || []).includes(me.group) && (m.bankGroups || []).includes(me.group) ? T('konspektBank')[id] || null : null; },
+    splitBank: async (m) => { const S = splitK(T('konspektData')[m.id] || {}); if (S.bank) { put('konspektBank', m.id, S.bank); put('konspektData', m.id, S.k); } put('konspekts', m.id, { ...T('konspekts')[m.id], bsp: m.updated ?? 0 }); },
+    saveKonspekt: async (meta, data) => { put('konspekts', meta.id, { ...T('konspekts')[meta.id], ...meta, ...(data ? { bsp: meta.updated ?? 0 } : {}) }); if (data) { const S = splitK(data); put('konspektData', meta.id, S.k); S.bank ? put('konspektBank', meta.id, S.bank) : del('konspektBank', meta.id); } },
     updateKonspekt: async (id, p) => put('konspekts', id, { ...T('konspekts')[id], ...p }),
-    delKonspekt: async (id) => { del('konspekts', id); del('konspektData', id); },
+    delKonspekt: async (id) => { del('konspekts', id); del('konspektData', id); del('konspektBank', id); },
     getProgress: async () => T('progress')[me.username] || {},
     saveProgress: async (kid, p) => { const o = T('progress')[me.username] || { k: {} }; o.k = { ...o.k, [kid]: { ...p, t: now() } }; o.seen = now(); o.name = me.name; put('progress', me.username, o); },
     listProgress: async () => all('progress').map(cleanProg),
@@ -276,10 +315,13 @@ function demoImpl() {
     getSinaqKey: async (id) => T('sinaqKey')[id] || null,
     skew: () => +(L('skew') || 0),
     getSinaqSol: async (id) => T('sinaqSol')[id] || {},
-    saveSinaq: async (meta, q, key) => { const S = splitQ(q); put('sinaqlar', meta.id, { ...T('sinaqlar')[meta.id], ...meta, split: meta.updated }); put('sinaqQ', meta.id, S.q); if (hasSol(q)) put('sinaqSol', meta.id, S.sol); put('sinaqKey', meta.id, key); },
+    saveSinaq: async (meta, q, key) => { const S = splitQ(q); put('sinaqlar', meta.id, { ...T('sinaqlar')[meta.id], ...meta, split: meta.updated, chk: meta.updated }); put('sinaqChk', meta.id, chkOf(key)); put('sinaqQ', meta.id, S.q); if (hasSol(q)) put('sinaqSol', meta.id, S.sol); put('sinaqKey', meta.id, key); },
     splitSinaq: async (m) => { const q = T('sinaqQ')[m.id]; if (!q) return; if (hasSol(q)) { const S = splitQ(q); put('sinaqSol', m.id, S.sol); put('sinaqQ', m.id, S.q); } put('sinaqlar', m.id, { ...T('sinaqlar')[m.id], split: m.updated ?? 0 }); },
+    chkSinaq: async (m) => { const k = T('sinaqKey')[m.id]; if (!k) return; put('sinaqChk', m.id, chkOf(k)); put('sinaqlar', m.id, { ...T('sinaqlar')[m.id], chk: m.updated ?? 0 }); },
+    // demo: firestore.rules-dakı sayğacın eynisi
+    chkGe: async (id, t, x) => { const a = T('sinaqAtt')[id + '__' + me.username], C = T('sinaqChk')[id]; if (!a || !C || !(a.sub || now() > a.start + (a.dur + 3) * 60e3)) return false; let n = 0; if (t === 'd') { for (let i = 1; i <= 22; i++) if (a.a[i] !== undefined && a.a[i] === C.m[i]) n++; } else for (let i = 23; i <= 30; i++) { const v = a.a[i]; if (C.t[i] ? v && typeof v === 'object' && [1, 2, 3, 4, 5, 6].every(r => (v[r] || '') === (C.t[i][r] || '')) : typeof v === 'string' && (C.o[i] || []).includes(v.toLowerCase().replace(/,/g, '.').replace(/\s+/g, ''))) n++; } return n >= x; },
     updateSinaq: async (id, p) => put('sinaqlar', id, { ...T('sinaqlar')[id], ...p }),
-    delSinaq: async (id) => { del('sinaqlar', id); del('sinaqQ', id); del('sinaqKey', id); del('sinaqSol', id); },
+    delSinaq: async (id) => { ['sinaqImg', 'sinaqAtt'].forEach(t => all(t).filter(x => x.s === id).forEach(x => del(t, x.id))); del('sinaqChk', id); del('sinaqRank', id); del('sinaqlar', id); del('sinaqQ', id); del('sinaqKey', id); del('sinaqSol', id); },
     getAtt: async (id, u) => { const a = T('sinaqAtt')[id + '__' + (u || me.username)]; return a ? cleanAtt(a) : null; },
     startAtt: async (id, dur, o) => { const a = { s: id, u: me.username, name: me.name, group: me.group, dur, o, a: {}, sub: false, start: now(), last: now() }; put('sinaqAtt', id + '__' + me.username, a); return a; },
     pingAtt: async (id) => { const k = id + '__' + me.username, a = T('sinaqAtt')[k]; if (a.sub || now() > a.start + (a.dur + 3) * 60e3) throw err('Vaxt bitib.'); a.last = now(); put('sinaqAtt', k, a); return cleanAtt(a); },
@@ -289,7 +331,10 @@ function demoImpl() {
     markLeave: async (id, n) => { const k = id + '__' + me.username; put('sinaqAtt', k, { ...T('sinaqAtt')[k], lv: n }); },
     listAtt: async (id) => all('sinaqAtt').filter(a => a.s === id).map(cleanAtt),
     listAttU: async (u) => all('sinaqAtt').filter(a => a.u === u).map(cleanAtt),
-    listLive: async () => all('sinaqAtt').filter(a => !a.sub).map(cleanAtt),
+    watchLive(cb) { const f = () => cb(all('sinaqAtt').map(cleanAtt).filter(a => a.start > now() - 5 * 36e5 || a.lateAt > now() - 14 * 864e5)); f(); const t = setInterval(f, 2000); return () => clearInterval(t); },
+    attCount: async (id) => { const A = all('sinaqAtt').filter(a => a.s === id); return { n: A.length, s: A.filter(a => a.sub).length }; },
+    listAllAtt: async () => all('sinaqAtt').map(cleanAtt),
+    imgStat: async () => { const A = all('sinaqImg'); return { n: A.length, b: A.reduce((x, y) => x + String(y.d || '').length, 0) }; },
     gradeAtt: async (id, u, p) => put('sinaqAtt', id + '__' + u, { ...T('sinaqAtt')[id + '__' + u], ...p }),
     delAtt: async (id, u) => { all('sinaqImg').filter(x => x.s === id && x.u === u).forEach(x => del('sinaqImg', x.id)); del('sinaqAtt', id + '__' + u); },
     addImg: async (id, q, data) => { await wait(300); const iid = 'i' + now().toString(36) + Math.random().toString(36).slice(2, 6); put('sinaqImg', iid, { s: id, u: me.username, q, d: data, t: now() }); return iid; },
@@ -306,4 +351,16 @@ function demoImpl() {
 }
 
 async function loadDemo() { if (window.DEMO_K) return; await new Promise(r => { const t = document.createElement('script'); t.src = 'demo.js'; t.onload = t.onerror = r; document.head.append(t); }); }
-export const api = DEMO ? (await loadDemo(), demoImpl()) : await firebaseImpl();
+// ---------- oxunuş qənaəti: eyni siyahı 1 dəqiqə ərzində təkrar serverdən istənmir; yazı olanda keş silinir ----------
+function cached(a) {
+  const M = new Map(), TTL = 60e3, clr = () => M.clear();
+  for (const k of ['listStudents', 'listGroups', 'listKonspekts', 'myKonspekts', 'listSinaq', 'listDevices', 'listLogs', 'listProgress', 'listAtt', 'listAttU']) {
+    const f = a[k].bind(a);
+    a[k] = async (id, fresh) => { const key = k + '|' + (id ?? ''), h = M.get(key); if (h && !fresh && now() - h.t < TTL) return structuredClone(await h.p); const p = f(id); M.set(key, { t: now(), p }); try { return structuredClone(await p); } catch (e) { M.delete(key); throw e; } };
+  }
+  for (const k of ['loginStudent', 'loginAdmin', 'logout', 'saveGroup', 'delGroup', 'createStudent', 'updateStudent', 'resetPassword', 'deleteStudent', 'saveKonspekt', 'splitBank', 'updateKonspekt', 'delKonspekt', 'saveSinaq', 'splitSinaq', 'chkSinaq', 'updateSinaq', 'delSinaq', 'startAtt', 'submitAtt', 'lateAtt', 'gradeAtt', 'delAtt', 'purgeImgs', 'resetDevices', 'clearAlert']) {
+    const f = a[k]; a[k] = async function (...x) { clr(); try { return await f.apply(a, x); } finally { clr(); } };
+  }
+  return a;
+}
+export const api = cached(DEMO ? (await loadDemo(), demoImpl()) : await firebaseImpl());
