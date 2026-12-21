@@ -1,11 +1,11 @@
-import * as DB from './db.js?v=63';
+import * as DB from './db.js?v=64';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=63';
-import { initTeach } from './live.js?v=63';
-import { art, artOf, palOf, mosaic, IC } from './ui.js?v=63';
+import { initSinaq } from './sinaq.js?v=64';
+import { initTeach } from './live.js?v=64';
+import { art, artOf, palOf, mosaic, IC } from './ui.js?v=64';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=63'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=64'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
 const $ = s => document.querySelector(s);

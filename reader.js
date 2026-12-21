@@ -13,8 +13,14 @@ const markDone=n=>{if(!isDone(n)){S.done.push(n);save()}};
 window.kpMig=(p,m)=>{if(!p||!m?.mig||(p.v||1)>=(m.v||1))return p;const o=p.done||[];return {...p,v:m.v,done:String(m.mig).split('|').map((x,i)=>x.split(',').every(k=>o.includes(+k))?i+1:0).filter(Boolean)}};
 const partOf=n=>K.parts.filter(p=>p.from<=n).pop();
 
+// xüsusi vurğulanan qruplar (giriş, sistem, çıxış, məhsuldarlıq): parts[].k
+const pic=d=>`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const PIC={in:pic('<rect x="16" y="5" width="12" height="22" rx="3"/><path d="M3 16h15M13 11l5 5-5 5"/>'),out:pic('<rect x="4" y="5" width="12" height="22" rx="3"/><path d="M13 16h15M23 11l5 5-5 5"/>'),core:pic('<rect x="9" y="9" width="14" height="14" rx="3"/><path d="M13 4v5M19 4v5M13 23v5M19 23v5M4 13h5M4 19h5M23 13h5M23 19h5"/>'),perf:pic('<path d="M5 23a12 12 0 1 1 22 0"/><path d="M16 20l6-8"/>')};
+function partTop(n){const p=partOf(n);if(!p.k)return '';const i=K.parts.indexOf(p),to=(K.parts[i+1]?.from||N+1)-1,F=K.parts.filter(q=>['in','core','out'].includes(q.k)),O=['in','core','out'].map(k=>F.find(q=>q.k===k)).filter(Boolean);
+ const map=O.length===3?`<div class="flw" aria-label="Kompüterin hissələri">${O.map(q=>`<button data-go="${q.from}" class="k-${q.k} ${p.k===q.k||p.k==='perf'?'on':''}">${PIC[q.k]}<span>${esc(q.s||q.t)}</span></button>`).join('<em>➜</em>')}</div>`:'';
+ return n===p.from?`<div class="ptop k-${p.k}">${PIC[p.k]}<div><small>${esc(p.n||'Yeni hissə başlayır')}</small><b>${esc(p.t)}</b><p>${esc(p.l||p.d||'')}</p>${to>n?`<ol>${K.secs.slice(n-1,to).map((s,j)=>`<li>${n+j}. ${esc(s.t)}</li>`).join('')}</ol>`:''}</div></div>${map}`:map}
 function secBtn(n,cls=''){const s=K.secs[n-1];return `<button class="sec ${isDone(n)?'done':''} ${cls}" data-go="${n}"><span class="num">${isDone(n)?'✓':n}</span><span class="t">${esc(s.t)}</span></button>`}
-function secList(cur){let h='';K.parts.forEach((p,i)=>{const to=(K.parts[i+1]?.from||N+1)-1;h+=`<div class="part">${esc(p.t)}</div>`;for(let n=p.from;n<=to;n++)h+=secBtn(n,n===cur?'cur':'')});return h}
+function secList(cur){let h='';K.parts.forEach((p,i)=>{const to=(K.parts[i+1]?.from||N+1)-1;h+=p.k?`<div class="part partb k-${p.k}">${PIC[p.k]||''}<div><b>${esc(p.t)}</b><small>${esc(p.d||'')}</small></div></div>`:`<div class="part">${esc(p.t)}</div>`;for(let n=p.from;n<=to;n++)h+=secBtn(n,n===cur?'cur':'')});return h}
 function progress(){const p=Math.round(S.done.length/N*100);$('#pbar').style.width=p+'%';$('#side').innerHTML=secList(cur);return p}
 
 const CYL=`<svg class="cyl" viewBox="0 0 140 150" aria-hidden="true"><g class="disk"><ellipse cx="70" cy="28" rx="52" ry="16" fill="var(--red)"/><ellipse cx="70" cy="28" rx="40" ry="10" fill="#ffffff55"/></g><g class="disk"><path d="M18 52a52 16 0 0 0 104 0v22a52 16 0 0 1-104 0z" fill="var(--red)" opacity=".85"/></g><g class="disk"><path d="M18 90a52 16 0 0 0 104 0v22a52 16 0 0 1-104 0z" fill="var(--red)" opacity=".7"/></g><circle cx="112" cy="122" r="22" fill="var(--gold)"/><path d="M104 111v22l18-11z" fill="#a4373a"/></svg>`;
@@ -113,7 +119,7 @@ function bindSec(n,s){
 function section(n){
  cur=n;const s=K.secs[n-1];
  PYB=[];
- $('#app').innerHTML=`<div class="fade"><div class="sh"><span class="tag">${esc(partOf(n).t.split(' ')[0].replace(/,$/,''))} · Bölmə ${n} / ${N}</span><h2>${esc(s.t)}</h2></div>${dueHTML(n)}${s.b.map(b=>block(b)).join('')}</div>
+ $('#app').innerHTML=`<div class="fade"><div class="sh"><span class="tag">${esc(partOf(n).k?partOf(n).t:partOf(n).t.split(' ')[0].replace(/,$/,''))} · Bölmə ${n} / ${N}</span><h2>${esc(s.t)}</h2></div>${partTop(n)}${dueHTML(n)}${s.b.map(b=>block(b)).join('')}</div>
  <div class="nav"><div><button class="nb" data-go="${n-1||''}" ${n===1?'disabled':''} aria-label="Əvvəlki">◀</button><button class="go ${isDone(n)?'done':''}" id="doneBtn">${isDone(n)?'✓ Oxunub':'Oxudum ✓'}${n<N?' · növbəti':''}</button><button class="nb" data-go="${n<N?n+1:''}" ${n===N?'disabled':''} aria-label="Növbəti">▶</button></div></div>`;
  progress();
  document.querySelectorAll('[data-py]').forEach(d=>{try{const b=PYB[+d.dataset.py];PY.mount(d,Object.assign({code:b[1]},b[2]||{}))}catch(e){d.innerHTML='<div class="msg bad">Kod hissəsi açılmadı.</div>';console.error(e)}});
