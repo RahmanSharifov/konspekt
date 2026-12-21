@@ -107,7 +107,7 @@ export function initSinaq(C) {
   const sortNo = a => a.sort((x, y) => (yearOf(y) - yearOf(x)) || (x.no ?? 99) - (y.no ?? 99) || (x.order ?? 0) - (y.order ?? 0));
   const CLSD = ['ozel', 'otk'];
   // il (tədris ili) sətri — OTK, Array, Özəl bölmələrində ən yuxarıda
-  const yTop = (S, key, attr, ser) => { const Y = [...new Set(S.map(yearOf))].sort((a, b) => b - a); let y = +(localStorage.getItem(key + '_y_' + ser) ?? NaN); if (!Y.includes(y)) y = Y[0]; return { y, html: Y.length ? `<div class="sxyt">${Y.map(v => `<button ${attr}="y:${ser}:${v}" class="${v === y ? 'on' : ''}">${v || 'İlsiz'}<small>${S.filter(m => yearOf(m) === v).length} sınaq</small></button>`).join('')}</div>` : '' }; };
+  const yTop = (S, key, attr, ser) => { const Y = [...new Set(S.map(yearOf))].sort((a, b) => a - b); let y = +(localStorage.getItem(key + '_y_' + ser) ?? NaN); if (!Y.includes(y)) y = Y[Y.length - 1]; return { y, html: Y.length ? `<div class="sxyt">${Y.map(v => `<button ${attr}="y:${ser}:${v}" class="${v === y ? 'on' : ''}">${v || 'İlsiz'}<small>${S.filter(m => yearOf(m) === v).length} sınaq</small></button>`).join('')}</div>` : '' }; };
   const ozTabs = (S0, key, attr, render, ser = 'ozel') => {
     const YT = yTop(S0, key, attr, ser), S = S0.filter(m => yearOf(m) === YT.y);
     const cl = [...OZC, ...(S.some(m => !clsOf(m)) ? [['', 'Sinifsiz']] : [])];
