@@ -95,18 +95,19 @@ export function initSinaq(C) {
   const OZC = [['10', '10-cu sinif'], ['11', '11-ci sinif']], OZT = [['msi', 'MSİ'], ['usi', 'ÜSİ']];
   const clsOf = m => ['10', '11'].includes(String(m.cls)) ? String(m.cls) : '', typOf = m => ['msi', 'usi'].includes(m.typ) ? m.typ : '';
   const sortNo = a => a.sort((x, y) => (yearOf(y) - yearOf(x)) || (x.no ?? 99) - (y.no ?? 99) || (x.order ?? 0) - (y.order ?? 0));
-  const ozTabs = (S, key, attr, render) => {
+  const CLSD = ['ozel', 'otk'];
+  const ozTabs = (S, key, attr, render, ser = 'ozel') => {
     const cl = [...OZC, ...(S.some(m => !clsOf(m)) ? [['', 'Sinifsiz']] : [])];
-    let c = localStorage.getItem(key + '_ozc') ?? '10'; if (!cl.some(([k]) => k === c)) c = '10';
+    let c = localStorage.getItem(key + '_ozc_' + ser) ?? '10'; if (!cl.some(([k]) => k === c)) c = '10';
     const SC = S.filter(m => clsOf(m) === c);
     const tl = [...OZT, ...(SC.some(m => !typOf(m)) ? [['', 'Digər']] : [])];
-    let t = localStorage.getItem(key + '_ozt_' + c) ?? 'msi'; if (!tl.some(([k]) => k === t)) t = 'msi';
+    let t = localStorage.getItem(key + '_ozt_' + ser + c) ?? 'msi'; if (!tl.some(([k]) => k === t)) t = 'msi';
     const ST = sortNo(SC.filter(m => typOf(m) === t));
-    return `<div class="sxyt">${cl.map(([k, l]) => `<button ${attr}="c:${k}" class="${k === c ? 'on' : ''}">${l}<small>${S.filter(m => clsOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
-      + `<div class="sxyt sxyt2">${tl.map(([k, l]) => `<button ${attr}="t:${c}:${k}" class="${k === t ? 'on' : ''}">${l}<small>${SC.filter(m => typOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
-      + (ST.length ? ST.map(render).join('') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
+    return `<div class="sxyt">${cl.map(([k, l]) => `<button ${attr}="c:${ser}:${k}" class="${k === c ? 'on' : ''}">${l}<small>${S.filter(m => clsOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
+      + `<div class="sxyt sxyt2">${tl.map(([k, l]) => `<button ${attr}="t:${ser}${c}:${k}" class="${k === t ? 'on' : ''}">${l}<small>${SC.filter(m => typOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
+      + (ST.length ? (new Set(ST.map(yearOf)).size > 1 ? yrTabs(ST, key, ser + c + t, attr, render).replace('class="sxyt"', 'class="sxyt sxyt2"') : ST.map(render).join('')) : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
-  const TYPED = ['otk', 'array'];
+  const TYPED = ['array'];
   const tyTabs = (S, key, ser, attr, render) => {
     const tl = [...OZT, ...(S.some(m => !typOf(m)) ? [['', 'Növsüz']] : [])];
     let t = localStorage.getItem(key + '_ty_' + ser) ?? 'msi'; if (!tl.some(([k]) => k === t)) t = 'msi';
@@ -114,8 +115,8 @@ export function initSinaq(C) {
     return `<div class="sxyt">${tl.map(([k, l]) => `<button ${attr}="n:${ser}:${k}" class="${k === t ? 'on' : ''}">${l}<small>${S.filter(m => typOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
       + (ST.length ? yrTabs(ST, key, ser, attr, render).replace('class="sxyt"', 'class="sxyt sxyt2"') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
-  const grpTabs = (S, key, ser, attr, render) => ser === 'ozel' ? ozTabs(S, key, attr, render) : TYPED.includes(ser) ? tyTabs(S, key, ser, attr, render) : (S.length ? yrTabs(S, key, ser, attr, render) : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
-  const tabSet = (key, ser, v) => { if (v.startsWith('c:')) localStorage.setItem(key + '_ozc', v.slice(2)); else if (v.startsWith('n:')) { const [, sr, t] = v.split(':'); localStorage.setItem(key + '_ty_' + sr, t); } else if (v.startsWith('t:')) { const [, c, t] = v.split(':'); localStorage.setItem(key + '_ozt_' + c, t); } else localStorage.setItem(key + '_' + ser, v); };
+  const grpTabs = (S, key, ser, attr, render) => CLSD.includes(ser) ? ozTabs(S, key, attr, render, ser) : TYPED.includes(ser) ? tyTabs(S, key, ser, attr, render) : (S.length ? yrTabs(S, key, ser, attr, render) : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
+  const tabSet = (key, ser, v) => { if (v.startsWith('c:')) { const [, sr, c] = v.split(':'); localStorage.setItem(key + '_ozc_' + sr, c); } else if (v.startsWith('n:')) { const [, sr, t] = v.split(':'); localStorage.setItem(key + '_ty_' + sr, t); } else if (v.startsWith('t:')) { const [, sc, t] = v.split(':'); localStorage.setItem(key + '_ozt_' + sc, t); } else localStorage.setItem(key + '_' + ser, v); };
   const pickSer = (L, key) => { let c = localStorage.getItem(key); if (!L.some(m => serOf(m) === c)) c = (SER.find(([k]) => L.some(m => serOf(m) === k)) || ['ozel'])[0]; return c; };
 
   // ================= ŞAGİRD =================
@@ -321,7 +322,7 @@ export function initSinaq(C) {
     const item = s => `<div class="it" data-id="${E(s.id)}"><div class="tt"><b>${E(s.title)}<br><span class="mt" style="font-weight:500">${s.nq || 30} sual · yenilənib: ${new Date(s.updated || 0).toLocaleDateString('az-AZ')}</span></b>
       <button class="ib" data-v title="Bax">👁</button><button class="ib r" data-del title="Sil">🗑</button></div>
       <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><a class="btn" href="#admin-x-${E(s.id)}">📊 Nəticələr və yoxlama</a><label class="mt" style="display:flex;align-items:center;gap:6px">Müddət<input class="sel" data-dur type="number" min="10" max="240" value="${s.dur}" style="width:76px">dəq</label></div>
-      <div class="sxmeta"><label>Bölmə<select class="sel" data-ser2>${SER.map(([k, t]) => `<option value="${k}" ${serOf(s) === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${TYPED.includes(serOf(s)) ? `<label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${serOf(s) === 'ozel' ? `<label>Sinif<select class="sel" data-cls><option value="">—</option>${OZC.map(([k, l]) => `<option value="${k}" ${clsOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}<label>İl<input class="sel" data-yr type="number" min="2000" max="2100" value="${E(s.year || '')}" placeholder="2024"></label><label>№<input class="sel" data-no type="number" min="1" max="99" value="${E(s.no || '')}" placeholder="1"></label></div>
+      <div class="sxmeta"><label>Bölmə<select class="sel" data-ser2>${SER.map(([k, t]) => `<option value="${k}" ${serOf(s) === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${TYPED.includes(serOf(s)) ? `<label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${CLSD.includes(serOf(s)) ? `<label>Sinif<select class="sel" data-cls><option value="">—</option>${OZC.map(([k, l]) => `<option value="${k}" ${clsOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}<label>İl<input class="sel" data-yr type="number" min="2000" max="2100" value="${E(s.year || '')}" placeholder="2024"></label><label>№<input class="sel" data-no type="number" min="1" max="99" value="${E(s.no || '')}" placeholder="1"></label></div>
       <div class="mt" style="margin-top:10px">▶ <b>Başlaya bilər</b> (sınaq bu qruplara açıqdır):</div>${C.gChecks(s.groups || [], 'xg_' + s.id)}
       <div class="mt" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--ambt)">💡 <b>Cavablar və həllər açıqdır</b> <small>(bütün qruplar yazıb qurtarandan sonra işarələyin)</small>:</div><div data-rv>${C.gChecks(s.review || [], 'xr_' + s.id)}</div></div>`;
     el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
