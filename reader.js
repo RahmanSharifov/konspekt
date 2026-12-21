@@ -9,6 +9,8 @@ let K=null,KID=null,N=0,S={done:[],best:null};
 const save=()=>{try{localStorage.setItem('kp_'+KID,JSON.stringify(S))}catch(e){};window.onKProgress?.(KID,S)};
 const isDone=n=>S.done.includes(n);
 const markDone=n=>{if(!isDone(n)){S.done.push(n);save()}};
+// məzmunun bölmələri birləşəndə köhnə irəliləyiş yeni nömrələrə keçir. mig: "1|2|6,7,8" — yeni bölmə = köhnə bölmələr
+window.kpMig=(p,m)=>{if(!p||!m?.mig||(p.v||1)>=(m.v||1))return p;const o=p.done||[];return {...p,v:m.v,done:String(m.mig).split('|').map((x,i)=>x.split(',').every(k=>o.includes(+k))?i+1:0).filter(Boolean)}};
 const partOf=n=>K.parts.filter(p=>p.from<=n).pop();
 
 function secBtn(n,cls=''){const s=K.secs[n-1];return `<button class="sec ${isDone(n)?'done':''} ${cls}" data-go="${n}"><span class="num">${isDone(n)?'✓':n}</span><span class="t">${esc(s.t)}</span></button>`}
@@ -44,15 +46,17 @@ function home(){
  $('#app').innerHTML=`<section class="hero fade"><div><button class="back" data-lib>◀ Konspektlərim</button><span class="tag">${esc(K.tag||'Konspekt')}</span><h1>${esc(K.title)}</h1><p>${esc(K.sub||'')} · ${N} bölmə</p></div>
  ${heroSVG()}</section>
  <div class="stats"><div class="stat"><b>${S.done.length}/${N}</b><span>bölmə oxunub</span></div><div class="stat"><b>${p}%</b><span>irəliləyiş</span></div><div class="stat"><b>${S.best==null?'—':S.best+'/'+(K.quiz?.length||0)}</b><span>ən yaxşı test</span></div></div>
- <button class="go" data-go="${next}">${S.done.length?'Davam et':'Başla'} · ${next}. ${esc(K.secs[next-1].t)} ➜</button>
+ <button class="go" data-go="${next}">${S.done.length?'Davam et':'Başla'} · ${next}. ${esc(K.secs[next-1].t)}</button>
  ${K.know0?`<div class="cb know"><div class="ct">💡 BİLİRSƏNMİ?</div>${K.know0}</div>`:''}
  ${secList(-1)}
  <p class="foot">© Rəhman Şərifov · ${K.cat==='py'?'Python':'İnformatika'}</p>`;
  scrollTo(0,0);
 }
 
-function block(b,i){
- const [k,v,x]=b;
+let PYB=[];
+function block(b){
+ const [k,v,x]=b,i=k==='code'||k==='sol'?PYB.push(b)-1:0;
+ if(k==='sub')return `<div class="sub"><div class="subt" role="tablist">${v.map((p,j)=>`<button role="tab" data-sub="${j}" class="${j?'':'on'}" aria-selected="${!j}">${p.t}</button>`).join('')}</div>${v.map((p,j)=>`<div class="subp" data-subp="${j}" ${j?'hidden':''}>${p.h?`<h3>${p.h}</h3>`:''}${p.b.map(q=>block(q)).join('')}</div>`).join('')}</div>`;
  if(k==='tree')return treeHTML(v,x,true);
  if(k==='code')return `<div class="w" data-py="${i}"></div>`;
  if(k==='sol')return `<details class="sol"><summary>${esc((x&&x.label)||'💡 Nümunə həllə bax')}</summary><div class="w" data-py="${i}"></div></details>`;
@@ -86,19 +90,40 @@ function cycleHTML(v,c){const n=v.length,R=36,P=a=>[50+R*Math.cos(a*Math.PI/180)
  return `<div class="cyc"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><marker id="cyar" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs><circle cx="50" cy="50" r="${R}" class="cyring"/>${arcs}</svg>${c?`<div class="cyc0">${c}</div>`:''}${nodes}<button aria-label="Yenidən göstər" data-replay>↻</button></div>`}
 function chainHTML(v){return v.map((s,i)=>(i?`<em style="animation-delay:${i*.22-.1}s">➜</em>`:'')+`<span style="animation-delay:${i*.22}s">${s[0]}${s[1]?`<small>${s[1]}</small>`:''}</span>`).join('')+`<button aria-label="Yenidən göstər" data-replay>↻</button>`}
 
+// ---------- oxu qapısı və səhvin geri qayıtması ----------
+const gateBtns=q=>shuffle(q.o.map((t,i)=>i)).map(i=>`<button data-g="${i}">${q.o[i]}</button>`).join('');
+const quizSec=()=>{const i=K.secs.findIndex(s=>s.b.some(b=>b[0]==='w'&&b[1]==='quiz'));return i<0?N:i+1};
+const dueOf=n=>(S.due||[]).filter(d=>n>=d.at&&K.secs[d.n-1]?.gate?.alt)[0];
+function dueHTML(n){const d=dueOf(n);if(!d)return '';const q=K.secs[d.n-1].gate.alt;return `<div class="due" data-due="${d.n}"><small>Bunu «${esc(K.secs[d.n-1].t)}» bölməsində səhv etmişdin</small><p class="q">${q.q}</p><div class="gq">${gateBtns(q)}</div><div class="msg" hidden></div></div>`}
+function bindGate(root,q,ok,bad){const m=root.querySelector('.msg');root.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=+b.dataset.g===q.a;b.classList.add(g?'ok':'bad');m.hidden=false;m.className='msg '+(g?'ok':'bad');if(g){root.querySelectorAll('[data-g]').forEach(x=>x.disabled=true);m.innerHTML='Düzdür. '+q.e;ok()}else{b.disabled=true;m.innerHTML='Bu deyil. Bir də düşün.';bad()}})}
+function openGate(n,q,done){document.querySelector('.gate')?.remove();const g=document.createElement('div');g.className='gate';let miss=false;
+ g.innerHTML=`<div class="gbox" role="dialog" aria-modal="true" aria-label="Bölməni bağlamaq üçün sual"><small>Bölməni bağlamaq üçün bir sual</small><p class="q">${q.q}</p><div class="gq">${gateBtns(q)}</div><div class="msg" hidden></div><div class="row gr"><button class="btn g" data-x>Mətnə qayıt</button></div></div>`;
+ document.body.append(g);const close=()=>g.remove();g.querySelector('[data-x]').onclick=close;g.onclick=e=>{if(e.target===g)close()};addEventListener('hashchange',close,{once:true});
+ bindGate(g,q,()=>{markDone(n);g.querySelector('.gr').innerHTML=`<button class="btn" data-k style="flex:1">${n<N?'Növbəti bölmə':'Bitir'}</button>`;const k=g.querySelector('[data-k]');k.onclick=()=>{close();done()};k.focus()},
+  ()=>{if(!miss&&q.alt){miss=true;S.due=(S.due||[]).filter(d=>d.n!==n);S.due.push({n,at:Math.min(n+2,Math.max(quizSec(),n+1))});save()}})}
+function bindSec(n,s){
+ const B=$('#doneBtn'),next=()=>n<N?go(n+1):home(),T=[...document.querySelectorAll('.subt [data-sub]')],seen=new Set([0]);let at=0;
+ const lab=()=>{if(T.length&&!isDone(n)&&seen.size<T.length){const j=T.findIndex((_,k)=>!seen.has(k));B.textContent='Davamı: '+T[j].textContent;return j}B.innerHTML=(isDone(n)?'✓ Oxunub':'Oxudum ✓')+(n<N?' · növbəti':'');return -1};
+ const show=(j,sc)=>{at=j;seen.add(j);T.forEach((b,k)=>{b.classList.toggle('on',k===j);b.classList.toggle('sn',seen.has(k)&&k!==j);b.setAttribute('aria-selected',k===j)});document.querySelectorAll('[data-subp]').forEach(p=>p.hidden=+p.dataset.subp!==j);const r=T[j].parentNode;r.scrollTo({left:T[j].offsetLeft-40,behavior:'smooth'});if(sc)scrollTo({top:r.parentNode.getBoundingClientRect().top+scrollY-76});lab()};
+ T.forEach((b,j)=>b.onclick=()=>show(j,true));lab();
+ B.onclick=()=>{const j=lab();if(j>=0)return show(j,true);if(!isDone(n)&&s.gate)return openGate(n,s.gate,next);markDone(n);next()};
+ const d=document.querySelector('.due');if(d){const k=+d.dataset.due,q=K.secs[k-1].gate.alt;bindGate(d,q,()=>{S.due=S.due.filter(x=>x.n!==k);save()},()=>{})}
+}
 function section(n){
  cur=n;const s=K.secs[n-1];
- $('#app').innerHTML=`<div class="fade"><div class="sh"><span class="tag">${esc(partOf(n).t.split(' ')[0])} · Bölmə ${n} / ${N}</span><h2>${esc(s.t)}</h2></div>${s.b.map((b,i)=>block(b,i)).join('')}</div>
+ PYB=[];
+ $('#app').innerHTML=`<div class="fade"><div class="sh"><span class="tag">${esc(partOf(n).t.split(' ')[0].replace(/,$/,''))} · Bölmə ${n} / ${N}</span><h2>${esc(s.t)}</h2></div>${dueHTML(n)}${s.b.map(b=>block(b)).join('')}</div>
  <div class="nav"><div><button class="nb" data-go="${n-1||''}" ${n===1?'disabled':''} aria-label="Əvvəlki">◀</button><button class="go ${isDone(n)?'done':''}" id="doneBtn">${isDone(n)?'✓ Oxunub':'Oxudum ✓'}${n<N?' · növbəti':''}</button><button class="nb" data-go="${n<N?n+1:''}" ${n===N?'disabled':''} aria-label="Növbəti">▶</button></div></div>`;
  progress();
- document.querySelectorAll('[data-py]').forEach(d=>{try{const b=s.b[+d.dataset.py];PY.mount(d,Object.assign({code:b[1]},b[2]||{}))}catch(e){d.innerHTML='<div class="msg bad">Kod hissəsi açılmadı.</div>';console.error(e)}});
+ document.querySelectorAll('[data-py]').forEach(d=>{try{const b=PYB[+d.dataset.py];PY.mount(d,Object.assign({code:b[1]},b[2]||{}))}catch(e){d.innerHTML='<div class="msg bad">Kod hissəsi açılmadı.</div>';console.error(e)}});
  document.querySelectorAll('[data-w="testBank"],[data-w="pyBank"]').forEach(d=>{if(!window.KP_BANK_OK){d.removeAttribute('data-w');d.innerHTML=`<div class="msg" style="text-align:center;padding:22px 14px;background:var(--pan)"><div style="font-size:40px">🔒</div><b>Test bankı hələ bağlıdır.</b><br>Müəllim bu dərsi keçəndən sonra açacaq.</div>`}});
  document.querySelectorAll('[data-w]').forEach(d=>{try{W[d.dataset.w](d)}catch(e){d.innerHTML='<div class="msg bad">Bu hissə açılmadı.</div>';console.error(e)}});
- $('#doneBtn').onclick=()=>{markDone(n);n<N?go(n+1):home()};
+ bindSec(n,s);
  scrollTo(0,0);
 }
 function go(n){location.hash='k-'+KID+(n?'-'+n:'')}
 window.Reader={open(id,data,prog,n){if(KID!==id){K=data;KID=id;N=K.secs.length;S={done:[],best:null};try{S=Object.assign(S,JSON.parse(localStorage.getItem('kp_'+id)||'{}'))}catch(e){}
+ S=window.kpMig(S,K);if(K.v>1)S.v=K.v;prog=window.kpMig(prog,K);
  if(prog){S.done=[...new Set([...(S.done||[]),...(prog.done||[])])];if(prog.best!=null&&(S.best==null||prog.best>S.best))S.best=prog.best}}
  n>=1&&n<=N?section(n):home()},state:()=>S,close(){cur=0;KID=null}};
 
@@ -467,7 +492,7 @@ W.report=el=>{
 W.quiz=el=>{
  let i=0,A=Array(K.quiz.length).fill(null);
  function show(){
-  if(i>=K.quiz.length){const sc=A.filter((a,k)=>a===K.quiz[k].a).length;if(S.best==null||sc>S.best){S.best=sc;save()}markDone(N);progress();
+  if(i>=K.quiz.length){const sc=A.filter((a,k)=>a===K.quiz[k].a).length;if(S.best==null||sc>S.best){S.best=sc;save()}if(cur)markDone(cur);markDone(N);progress();
    const p=sc/K.quiz.length,C=2*Math.PI*52;
    el.innerHTML=head('Nəticə','TEST')+`<div class="row" style="gap:18px"><svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--pan2)" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="${p>=.7?'var(--ok)':'var(--amb)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 60 60)"><animate attributeName="stroke-dashoffset" from="${C}" to="${C*(1-p)}" dur="1s" fill="freeze"/></circle><text x="60" y="68" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">${sc}/${K.quiz.length}</text></svg><div><p class="q">${p===1?'Əla! Hamısı düzdür.':p>=.7?'Yaxşı nəticə!':'Bir az da təkrar edin.'}</p><p style="margin:0;color:var(--mut)">Ən yaxşı nəticə: ${S.best}/${K.quiz.length}</p></div></div>${A.some((a,k)=>a!==K.quiz[k].a)?`<p class="q" style="margin-top:14px">Səhv cavablar:</p><ul class="ar">${K.quiz.map((q,k)=>A[k]!==q.a?`<li>${k+1}. ${q.q} — düzgün: <b>${'ABCDE'[q.a]}) ${q.o[q.a]}</b></li>`:'').join('')}</ul>`:''}<button class="btn" id="qA">Yenidən başla</button>`;
    el.querySelector('#qA').onclick=()=>{i=0;A=A.fill(null);show()};return}

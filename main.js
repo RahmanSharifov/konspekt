@@ -1,10 +1,11 @@
-import * as DB from './db.js?v=60';
+import * as DB from './db.js?v=61';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=60';
-import { art, artOf, palOf, mosaic, IC } from './ui.js?v=60';
+import { initSinaq } from './sinaq.js?v=61';
+import { initTeach } from './live.js?v=61';
+import { art, artOf, palOf, mosaic, IC } from './ui.js?v=61';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=60'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=61'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
 const $ = s => document.querySelector(s);
@@ -33,6 +34,7 @@ const sortK = a => a.sort((x, y) => ((x.lesson ?? 999) - (y.lesson ?? 999)) || (
 const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
 const SX = initSinaq({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, setMode: r => setMode(r), me: () => ME, groups: () => GROUPS, gName: id => gName(id), gChecks: (a, b) => gChecks(a, b) });
+const LT = initTeach({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), me: () => ME, groups: () => GROUPS });
 function setMode(rd) { document.body.classList.remove('admw', 'uh'); $('#unav')?.remove(); document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }
 
 // ---------- açıq / tünd rejim ----------
@@ -67,6 +69,7 @@ api.onUser(async (u, msg) => {
     try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; }
     if (u.role === 'student') { try { PROG = (await api.getProgress()).k || {}; } catch (e) { PROG = {}; } }
   }
+  LT.user(u);
   route();
 });
 
@@ -123,12 +126,12 @@ async function openK(id, n) {
 let pt = null;
 window.onKProgress = (kid, S) => {
   if (ME?.role !== 'student') return;
-  PROG[kid] = { done: S.done, best: S.best };
+  PROG[kid] = { done: S.done, best: S.best, ...(S.v ? { v: S.v } : {}) };
   clearTimeout(pt); pt = setTimeout(() => api.saveProgress(kid, PROG[kid]).catch(() => { }), 1500);
 };
 
 // ---------- şagird ----------
-const secTotal = k => { let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { } return new Set([...(PROG[k.id]?.done || []), ...(loc.done || [])]).size; };
+const secTotal = k => { let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { } const m = window.kpMig || (x => x); return new Set([...(m(PROG[k.id], k)?.done || []), ...(m(loc, k).done || [])]).size; };
 const NAV = [['ana', 'Ana', 'home', ''], ['dersler', 'Dərslər', 'ders', 'dersler'], ['sinaqlar', 'Sınaqlar', 'sinaq', 'sinaqlar'], ['men', 'Mən', 'men', 'men']];
 let SDATA = null;
 async function sData() {
@@ -219,7 +222,7 @@ async function aKons(el) {
   <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır konspekt faylını (<b>.konspekt.json</b>) yükləyin. Eyni konspekt yenidən yüklənsə, məzmunu yenilənir — şagirdlərin irəliləyişi qalır.</p>
   <div class="ctabs">${CATS.map(([c, t, ic]) => `<button class="${c === acat ? 'on' : ''}" data-acat="${c}">${ic} ${t}<small>${all.filter(k => catOf(k) === c).length}</small></button>`).join('')}</div>
   ${ks.length ? ks.map(k => `<div class="it" data-id="${E(k.id)}"><div class="tt"><b>${E(k.title)}<br><span class="mt" style="font-weight:500">${E(k.sub || '')} · ${k.secCount} bölmə · yenilənib: ${fmtDate(k.updated)}</span></b>
-    <button class="ib" data-v title="Bax">👁</button><button class="ib r" data-del title="Sil">🗑</button></div>
+    <button class="btn g lvb ${k.live?.on ? 'on' : ''}" data-live>${k.live?.on ? 'Canlı dərsi bitir' : 'Canlı dərs'}</button><button class="ib" data-v title="Bax">👁</button><button class="ib r" data-del title="Sil">🗑</button></div>
     <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><label class="sw"><input type="checkbox" data-pub ${k.published ? 'checked' : ''}>Şagirdlərə açıq</label>
     <select class="sel" data-cat style="width:auto">${CATS.map(([c, t]) => `<option value="${c}" ${catOf(k) === c ? 'selected' : ''}>${t} bölməsi</option>`).join('')}</select>
     <label class="mt" style="display:flex;align-items:center;gap:6px">${catOf(k) === 'py' ? 'Dərs №' : 'Sıra №'}<input class="sel" data-les type="number" min="1" value="${k.lesson ?? ''}" style="width:76px"></label></div>
@@ -231,12 +234,13 @@ async function aKons(el) {
     let K; try { K = JSON.parse(await f.text()); if (!K.id || !K.title || !Array.isArray(K.secs)) throw 0; } catch (er) { toast('Bu fayl konspekt faylı deyil.'); return; }
     const old = all.find(k => k.id === K.id);
     if (old && !await ask(`“${E(K.title)}” artıq var. Məzmunu yeni faylla əvəz edilsin?`, 'Yenilə', false)) return;
-    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: K.cat === 'py' ? 'py' : 'info', hasBank: Array.isArray(K.bank) && K.bank.length > 0, ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
+    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: K.cat === 'py' ? 'py' : 'info', hasBank: Array.isArray(K.bank) && K.bank.length > 0, ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(K.mig ? { v: K.v, mig: K.mig } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
     delete KCACHE[K.id]; localStorage.setItem('kp_acat', K.cat === 'py' ? 'py' : 'info'); toast(old ? 'Konspekt yeniləndi ✓' : 'Konspekt əlavə olundu ✓ — qrupları seçib açın'); aKons(el);
   };
   el.querySelectorAll('.it').forEach(it => {
     const id = it.dataset.id;
     it.querySelector('[data-v]').onclick = () => location.hash = 'k-' + id;
+    it.querySelector('[data-live]').onclick = async e => { const k = ks.find(x => x.id === id); if (k.live?.on) { await api.updateKonspekt(id, { live: null }); toast('Canlı dərs bitdi'); return aKons(el); } if (!k.published || !(k.groups || []).length) return toast('Əvvəlcə konspekti şagirdlərə açın və qrup seçin.'); busy(e.currentTarget, true); try { LT.open(k, KCACHE[id] ??= await api.getKonspekt(id), await api.listStudents(), () => aKons(el)); } catch (er) { toast(er.message); } it.querySelector('[data-live]') && busy(it.querySelector('[data-live]'), false); };
     it.querySelector('[data-pub]').onchange = async e => { await api.updateKonspekt(id, { published: e.target.checked }); toast(e.target.checked ? 'Şagirdlərə açıldı' : 'Gizlədildi'); };
     it.querySelectorAll('.gchk input[name^="g_"]').forEach(c => c.onchange = async () => { await api.updateKonspekt(id, { groups: [...it.querySelectorAll('.gchk input[name^="g_"]:checked')].map(x => x.value) }); toast('Yadda saxlanıldı'); });
     it.querySelectorAll('[data-bank] input').forEach(c => c.onchange = async () => { await api.updateKonspekt(id, { bankGroups: [...it.querySelectorAll('[data-bank] input:checked')].map(x => x.value) }); toast(c.checked ? 'Test bankı bu qrupa açıldı' : 'Test bankı bağlandı'); });
@@ -354,7 +358,7 @@ async function aRes(el) {
   const P = Object.fromEntries(pr.map(p => [p.id, p]));
   el.innerHTML = `<div class="ah"><h2>📚 Konspekt oxu nəticələri</h2></div><div class="row" style="margin-bottom:12px">${gSelect(rFilter, 'rf')}</div>
   ${!students.length ? '<div class="empty">Bu qrupda şagird yoxdur.</div>' : !kons.length ? '<div class="empty">Bu qrupa hələ konspekt açılmayıb.</div>' :
-      `<div class="scroll"><table class="stbl"><tr><th>Şagird</th>${kons.map(k => `<th>${E(k.title)}</th>`).join('')}<th>Son giriş</th></tr>${students.map(s => { const p = P[s.id] || {}; return `<tr><td><b>${E(s.name)}</b>${s.active ? '' : '<br><small style="color:var(--bad)">dayandırılıb</small>'}</td>${kons.map(k => { const x = p.k?.[k.id]; if (!x) return '<td class="cell" style="color:var(--mut)">açmayıb</td>'; const d = (x.done || []).length, pc = Math.round(d / k.secCount * 100); return `<td class="cell"><b>${d}/${k.secCount}</b> · ${pc}%<div class="pb" style="margin-top:4px"><i style="width:${pc}%"></i></div><small>${x.best != null ? 'test: ' + x.best : 'test yoxdur'}</small></td>`; }).join('')}<td style="white-space:nowrap">${fmtDate(p.seen)}</td></tr>`; }).join('')}</table></div>`}`;
+      `<div class="scroll"><table class="stbl"><tr><th>Şagird</th>${kons.map(k => `<th>${E(k.title)}</th>`).join('')}<th>Son giriş</th></tr>${students.map(s => { const p = P[s.id] || {}; return `<tr><td><b>${E(s.name)}</b>${s.active ? '' : '<br><small style="color:var(--bad)">dayandırılıb</small>'}</td>${kons.map(k => { const x = (window.kpMig || (y => y))(p.k?.[k.id], k); if (!x) return '<td class="cell" style="color:var(--mut)">açmayıb</td>'; const d = (x.done || []).length, pc = Math.round(d / k.secCount * 100); return `<td class="cell"><b>${d}/${k.secCount}</b> · ${pc}%<div class="pb" style="margin-top:4px"><i style="width:${pc}%"></i></div><small>${x.best != null ? 'test: ' + x.best : 'test yoxdur'}</small></td>`; }).join('')}<td style="white-space:nowrap">${fmtDate(p.seen)}</td></tr>`; }).join('')}</table></div>`}`;
   el.querySelector('#rf').onchange = e => { rFilter = e.target.value; aRes(el); };
 }
 

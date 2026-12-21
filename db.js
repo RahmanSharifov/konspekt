@@ -23,7 +23,7 @@ const num = (v, d = 0) => typeof v === 'number' && Number.isFinite(v) ? v : d;
 const IMG_OK = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const cleanAtt = a => ({ ...a, name: String(a.name ?? '').slice(0, 80), dur: num(a.dur, 60), lv: Math.max(0, Math.floor(num(a.lv))), start: num(a.start), last: num(a.last), subAt: num(a.subAt) || undefined, okAt: num(a.okAt) || undefined, lateAt: num(a.lateAt) || undefined, sub: a.sub === true, a: a.a && typeof a.a === 'object' ? a.a : {}, late: a.late && typeof a.late === 'object' ? a.late : undefined });
 const cleanImg = x => ({ ...x, d: typeof x.d === 'string' && IMG_OK.test(x.d) ? x.d : '' });
-const cleanProg = x => ({ ...x, seen: num(x.seen), k: Object.fromEntries(Object.entries(x.k && typeof x.k === 'object' ? x.k : {}).map(([k, v]) => [k, { done: Array.isArray(v?.done) ? v.done : [], best: typeof v?.best === 'number' ? v.best : null, t: num(v?.t) }])) });
+const cleanProg = x => ({ ...x, seen: num(x.seen), k: Object.fromEntries(Object.entries(x.k && typeof x.k === 'object' ? x.k : {}).map(([k, v]) => [k, { done: Array.isArray(v?.done) ? v.done : [], best: typeof v?.best === 'number' ? v.best : null, t: num(v?.t), ...(v?.v ? { v: num(v.v) } : {}) }])) });
 // həllər suallardan ayrı saxlanır: şagird onları yalnız müəllim cavabları açanda oxuya bilir
 const hasSol = q => q.some(x => x.sol || x.py);
 const splitQ = q => ({ q: q.map(({ sol, py, ...r }) => r), sol: Object.fromEntries(q.filter(x => x.sol || x.py).map(x => [x.n, { ...(x.sol ? { sol: x.sol } : {}), ...(x.py ? { py: x.py } : {}) }])) });
@@ -236,6 +236,10 @@ async function firebaseImpl() {
     listAtt: (id) => list('sinaqAtt', F.where('s', '==', id)).then(a => a.map(attOut)),
     listAttU: (u) => list('sinaqAtt', F.where('u', '==', u)).then(a => a.map(attOut)),
     // canlı izləmə: yalnız dəyişən cəhd oxunur (təkrar-təkrar bütün siyahı yox)
+    // canlı dərs: sual konspektin öz sənədində, cavab şagirdin öz irəliləyiş sənədində
+    watchTeach: cb => F.onSnapshot(F.query(c('konspekts'), F.where('published', '==', true), F.where('live.on', '==', true)), s => cb(s.docs.map(x => ({ id: x.id, live: x.data().live }))), e => console.warn('canlı', e.code)),
+    sendTeach: a => F.setDoc(d('progress', me.username), { live: a, name: me.name }, { merge: true }),
+    watchTeachAns: (sid, cb) => F.onSnapshot(F.query(c('progress'), F.where('live.s', '==', sid)), s => cb(s.docs.map(x => ({ id: x.id, ...x.data().live }))), e => console.warn('canlı', e.code)),
     watchLive(cb) {
       const T = {}, go = (k, q) => F.onSnapshot(F.query(c('sinaqAtt'), q), s => { T[k] = s.docs.map(x => attOut({ id: x.id, ...x.data() })); if (T.a && T.b) cb([...new Map([...T.b, ...T.a].map(x => [x.id, x])).values()]); }, () => { T[k] ??= []; });
       const u = [go('a', F.where('start', '>', F.Timestamp.fromMillis(now() - 5 * 36e5))), go('b', F.where('lateAt', '>', F.Timestamp.fromMillis(now() - 14 * 864e5)))];
@@ -331,6 +335,9 @@ function demoImpl() {
     markLeave: async (id, n) => { const k = id + '__' + me.username; put('sinaqAtt', k, { ...T('sinaqAtt')[k], lv: n }); },
     listAtt: async (id) => all('sinaqAtt').filter(a => a.s === id).map(cleanAtt),
     listAttU: async (u) => all('sinaqAtt').filter(a => a.u === u).map(cleanAtt),
+    watchTeach(cb) { const f = () => cb(all('konspekts').filter(k => k.published && k.live?.on).map(k => ({ id: k.id, live: k.live }))); f(); const t = setInterval(f, 700); return () => clearInterval(t); },
+    sendTeach: async a => { const o = T('progress')[me.username] || { k: {} }; put('progress', me.username, { ...o, live: a, name: me.name }); },
+    watchTeachAns(sid, cb) { const f = () => cb(all('progress').filter(p => p.live?.s === sid).map(p => ({ id: p.id, ...p.live }))); f(); const t = setInterval(f, 700); return () => clearInterval(t); },
     watchLive(cb) { const f = () => cb(all('sinaqAtt').map(cleanAtt).filter(a => a.start > now() - 5 * 36e5 || a.lateAt > now() - 14 * 864e5)); f(); const t = setInterval(f, 2000); return () => clearInterval(t); },
     attCount: async (id) => { const A = all('sinaqAtt').filter(a => a.s === id); return { n: A.length, s: A.filter(a => a.sub).length }; },
     listAllAtt: async () => all('sinaqAtt').map(cleanAtt),
