@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=40';
+import { initSinaq } from './sinaq.js?v=41';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -89,6 +89,7 @@ async function route() {
   const sm = h.match(/^s-([a-z0-9-]+)$/);
   if (sm) return SX.exam(sm[1]);
   SX.leave();
+  if (h === 'sehv' && ME.role !== 'admin') return SX.mistakes();
   const km = h.match(/^k-([a-z0-9-]+?)(?:-(\d+))?$/);
   if (km) return openK(km[1], +(km[2] || 0));
   if (ME.role === 'admin') return admin(h.startsWith('admin-') ? h.slice(6) : 'k');
