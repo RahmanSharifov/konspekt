@@ -545,3 +545,14 @@ table.sstt{margin:6px 0 4px;font-size:14px}table.sstt td,table.sstt th{padding:5
 .gahr{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);text-decoration:none}.gahr>span:nth-child(2){flex:1;display:grid;min-width:0}.gahr small{color:var(--mut);font-size:12px}.gahr em{font-style:normal;font-weight:800;font-size:16px}
 @media(max-width:600px){.gatr{grid-template-columns:1fr 46px}.gatr .sxdb{grid-column:1/-1;grid-row:2}}
 .msg.ok{background:var(--okt);color:var(--ok);font-weight:600}.msg.bad{background:var(--badt);color:var(--bad);font-weight:600}
+/* Konspekt cədvəlləri: telefonda geniş cədvəl kartlara çevrilir (hər sütun öz başlığı ilə) */
+@media(max-width:640px){
+table.tcard,table.tcard tbody,table.tcard tr,table.tcard td{display:block;width:100%}
+table.tcard{box-shadow:none;background:none;border-radius:0}
+table.tcard thead{display:none}
+table.tcard tr{margin:0 0 12px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:var(--sh1)}
+table.tcard tr td,table.tcard tr:nth-child(even) td{background:none;border:0;border-top:1px solid var(--line);padding:10px 14px;white-space:normal;font-weight:inherit}
+table.tcard tr td:first-child{border-top:0}
+table.tcard td::before{content:attr(data-l);display:block;font-size:13px;font-weight:800;letter-spacing:.02em;color:var(--red);margin-bottom:4px}
+table.tcard td[data-l=""]::before{display:none}
+}

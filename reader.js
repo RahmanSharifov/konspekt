@@ -66,7 +66,8 @@ function block(b,i){
  if(cb)return `<div class="cb ${k}"><div class="ct">${cb[0]}</div>${v.startsWith('<p')?v:'<p>'+v+'</p>'}</div>`;
  if(k==='ul')return `<ul class="ar">${v.map(i=>`<li>${i}</li>`).join('')}</ul>`;
  if(k==='ol')return `<ol class="st">${v.map(i=>`<li>${i}</li>`).join('')}</ol>`;
- if(k==='tbl')return `<div class="scroll"><table class="t stack"><thead><tr>${v.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${x.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ if(k==='tbl'){const tx=c=>String(c).replace(/<[^>]+>/g,'').trim(),card=v.length>=3&&x.some(r=>r.map(tx).join('').length>60);
+  return `<div class="scroll"><table class="t stack${card?' tcard':''}"><thead><tr>${v.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${x.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(tx(v[i]||''))}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
  if(k==='chain')return `<div class="chain">${chainHTML(v)}</div>`;
  if(k==='w')return `<div class="w" data-w="${v}"></div>`;
  if(k==='img')return `<div class="gal${v.length===1?' one':''}">${v.map(([s,c])=>`<figure><img src="${s}" alt="${esc(c)}" loading="lazy" onerror="this.parentNode.remove()"><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>`;
