@@ -107,7 +107,9 @@ export function initSinaq(C) {
   const sortNo = a => a.sort((x, y) => (yearOf(y) - yearOf(x)) || (x.no ?? 99) - (y.no ?? 99) || (x.order ?? 0) - (y.order ?? 0));
   const CLSD = ['ozel', 'otk'];
   // il (tədris ili) sətri — OTK, Array, Özəl bölmələrində ən yuxarıda
-  const yTop = (S, key, attr, ser) => { const Y = [...new Set(S.map(yearOf))].sort((a, b) => a - b); let y = +(localStorage.getItem(key + '_y_' + ser) ?? NaN); if (!Y.includes(y)) y = Y[Y.length - 1]; return { y, html: Y.length ? `<div class="sxyt">${Y.map(v => `<button ${attr}="y:${ser}:${v}" class="${v === y ? 'on' : ''}">${v || 'İlsiz'}<small>${S.filter(m => yearOf(m) === v).length} sınaq</small></button>`).join('')}</div>` : '' }; };
+  const xseg = (lab, items) => `<div class="xseg"><small>${lab}</small><div class="xsegb">${items.join('')}</div></div>`;
+  const xbtn = (attr, v, on, t, n) => `<button ${attr}="${v}" class="${on ? 'on' : ''}">${t}<i>${n}</i></button>`;
+  const yTop = (S, key, attr, ser) => { const Y = [...new Set(S.map(yearOf))].sort((a, b) => a - b); let y = +(localStorage.getItem(key + '_y_' + ser) ?? NaN); if (!Y.includes(y)) y = Y[Y.length - 1]; return { y, html: Y.length ? xseg('Tədris ili', Y.map(v => xbtn(attr, `y:${ser}:${v}`, v === y, v || 'İlsiz', S.filter(m => yearOf(m) === v).length))) : '' }; };
   const ozTabs = (S0, key, attr, render, ser = 'ozel') => {
     const YT = yTop(S0, key, attr, ser), S = S0.filter(m => yearOf(m) === YT.y);
     const cl = [...OZC, ...(S.some(m => !clsOf(m)) ? [['', 'Sinifsiz']] : [])];
@@ -116,8 +118,8 @@ export function initSinaq(C) {
     const tl = [...OZT, ...(SC.some(m => !typOf(m)) ? [['', 'Digər']] : [])];
     let t = localStorage.getItem(key + '_ozt_' + ser + c) ?? 'msi'; if (!tl.some(([k]) => k === t)) t = 'msi';
     const ST = sortNo(SC.filter(m => typOf(m) === t));
-    return YT.html + `<div class="sxyt sxyt2">${cl.map(([k, l]) => `<button ${attr}="c:${ser}:${k}" class="${k === c ? 'on' : ''}">${l}<small>${S.filter(m => clsOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
-      + `<div class="sxyt sxyt2">${tl.map(([k, l]) => `<button ${attr}="t:${ser}${c}:${k}" class="${k === t ? 'on' : ''}">${l}<small>${SC.filter(m => typOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
+    return `<div class="xfil">` + YT.html + xseg('Sinif', cl.map(([k, l]) => xbtn(attr, `c:${ser}:${k}`, k === c, l, S.filter(m => clsOf(m) === k).length)))
+      + xseg('Növ', tl.map(([k, l]) => xbtn(attr, `t:${ser}${c}:${k}`, k === t, l, SC.filter(m => typOf(m) === k).length))) + `</div>`
       + (ST.length ? ST.map(render).join('') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
   const TYPED = ['array'];
@@ -126,7 +128,7 @@ export function initSinaq(C) {
     const tl = [...OZT, ...(S.some(m => !typOf(m)) ? [['', 'Növsüz']] : [])];
     let t = localStorage.getItem(key + '_ty_' + ser) ?? 'msi'; if (!tl.some(([k]) => k === t)) t = 'msi';
     const ST = S.filter(m => typOf(m) === t);
-    return YT.html + `<div class="sxyt sxyt2">${tl.map(([k, l]) => `<button ${attr}="n:${ser}:${k}" class="${k === t ? 'on' : ''}">${l}<small>${S.filter(m => typOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
+    return `<div class="xfil">` + YT.html + xseg('Növ', tl.map(([k, l]) => xbtn(attr, `n:${ser}:${k}`, k === t, l, S.filter(m => typOf(m) === k).length))) + `</div>`
       + (ST.length ? ST.map(render).join('') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
   const grpTabs = (S, key, ser, attr, render) => CLSD.includes(ser) ? ozTabs(S, key, attr, render, ser) : TYPED.includes(ser) ? tyTabs(S, key, ser, attr, render) : (S.length ? yrTabs(S, key, ser, attr, render) : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
