@@ -100,7 +100,7 @@ export function initSinaq(C) {
   const yearOf = m => +m.year || 0;
   const byYear = L => { const Y = {}; L.forEach(m => (Y[yearOf(m)] ||= []).push(m)); return Object.keys(Y).map(Number).sort((a, b) => b - a).map(y => [y, Y[y].sort((a, b) => (a.no ?? 99) - (b.no ?? 99) || (a.order ?? 0) - (b.order ?? 0))]); };
   const serChips = (L, cur, attr, all) => `<div class="sxser">${SER.filter(([k]) => all || L.some(m => serOf(m) === k)).map(([k, t, ic]) => `<button ${attr}="${k}" class="${k === cur ? 'on' : ''}"><span>${ic}</span>${t}<small>${L.filter(m => serOf(m) === k).length}</small></button>`).join('')}</div>`;
-  const yrTabs = (S, key, ser, attr, render) => { const Y = byYear(S).reverse(); if (!Y.length) return ''; let c = +localStorage.getItem(key + '_' + ser); if (!Y.some(([y]) => y === c)) c = Y[Y.length - 1][0]; const cur = Y.find(([y]) => y === c); return `<div class="sxyt">${Y.map(([y, arr]) => `<button ${attr}="${y}" class="${y === c ? 'on' : ''}">${y || 'İlsiz'}<small>${arr.length} sınaq</small></button>`).join('')}</div>${cur[1].map(render).join('')}`; };
+  const yrTabs = (S, key, ser, attr, render) => { const Y = byYear(S).reverse(); if (!Y.length) return ''; let c = +localStorage.getItem(key + '_' + ser); if (!Y.some(([y]) => y === c)) c = Y[Y.length - 1][0]; const cur = Y.find(([y]) => y === c); return `<div class="sxyt">${Y.map(([y, arr]) => `<button ${attr}="${y}" class="${y === c ? 'on' : ''}">${y || 'İlsiz'}<small>${arr.length} sınaq</small></button>`).join('')}</div><div class="xgrid">${cur[1].map(render).join('')}</div>`; };
   // Özəl: sinif (10/11) → növ (MSİ/ÜSİ) → №
   const OZC = [['10', '10-cu sinif'], ['11', '11-ci sinif']], OZT = [['msi', 'MSİ'], ['usi', 'ÜSİ']];
   const clsOf = m => ['10', '11'].includes(String(m.cls)) ? String(m.cls) : '', typOf = m => ['msi', 'usi'].includes(m.typ) ? m.typ : '';
@@ -120,7 +120,7 @@ export function initSinaq(C) {
     const ST = sortNo(SC.filter(m => typOf(m) === t));
     return `<div class="xfil">` + YT.html + xseg('Sinif', cl.map(([k, l]) => xbtn(attr, `c:${ser}:${k}`, k === c, l, S.filter(m => clsOf(m) === k).length)))
       + xseg('Növ', tl.map(([k, l]) => xbtn(attr, `t:${ser}${c}:${k}`, k === t, l, SC.filter(m => typOf(m) === k).length))) + `</div>`
-      + (ST.length ? ST.map(render).join('') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
+      + (ST.length ? `<div class="xgrid">${ST.map(render).join('')}</div>` : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
   const TYPED = ['array'];
   const tyTabs = (S0, key, ser, attr, render) => {
@@ -129,7 +129,7 @@ export function initSinaq(C) {
     let t = localStorage.getItem(key + '_ty_' + ser) ?? 'msi'; if (!tl.some(([k]) => k === t)) t = 'msi';
     const ST = S.filter(m => typOf(m) === t);
     return `<div class="xfil">` + YT.html + xseg('Növ', tl.map(([k, l]) => xbtn(attr, `n:${ser}:${k}`, k === t, l, S.filter(m => typOf(m) === k).length))) + `</div>`
-      + (ST.length ? ST.map(render).join('') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
+      + (ST.length ? `<div class="xgrid">${ST.map(render).join('')}</div>` : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
   const grpTabs = (S, key, ser, attr, render) => CLSD.includes(ser) ? ozTabs(S, key, attr, render, ser) : TYPED.includes(ser) ? tyTabs(S, key, ser, attr, render) : (S.length ? yrTabs(S, key, ser, attr, render) : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   const tabSet = (key, ser, v) => { if (v.startsWith('y:')) { const [, sr, y] = v.split(':'); localStorage.setItem(key + '_y_' + sr, y); } else if (v.startsWith('c:')) { const [, sr, c] = v.split(':'); localStorage.setItem(key + '_ozc_' + sr, c); } else if (v.startsWith('n:')) { const [, sr, t] = v.split(':'); localStorage.setItem(key + '_ty_' + sr, t); } else if (v.startsWith('t:')) { const [, sc, t] = v.split(':'); localStorage.setItem(key + '_ozt_' + sc, t); } else localStorage.setItem(key + '_' + ser, v); };
@@ -337,9 +337,10 @@ export function initSinaq(C) {
     return adminList(el);
   }
   const XOPEN = new Set(JSON.parse(sessionStorage.getItem('kp_xopen') || '[]'));
-  async function adminList(el) {
+  let QB = '';
+  async function adminList(el, LC) {
     if (!sessionStorage.getItem('sx_purge')) { sessionStorage.setItem('sx_purge', 1); api.purgeImgs(60).then(n => n && toast(`${n} köhnə şəkil silindi (60 gündən çox)`)).catch(() => { }); }
-    const L = (await api.listSinaq()).sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
+    const L = LC || (await api.listSinaq()).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)), sy = scrollY;
     let aser = SER.some(([k]) => k === localStorage.getItem('kp_aser')) ? localStorage.getItem('kp_aser') : pickSer(L, 'kp_aser');
     const gl2 = a => !a.length ? '' : a.length <= 3 ? a.map(g => C.gName(g)).join(', ') : a.length + ' qrup';
     const chips = s => `<span class="xch ${(s.groups || []).length ? 'on' : ''}">${(s.groups || []).length ? '▶ Açıq: ' + E(gl2(s.groups)) : '🔒 Bağlı'}</span><span class="xch ${(s.review || []).length ? 'am' : ''}">💡 ${(s.review || []).length ? 'Cavablar açıq: ' + E(gl2(s.review)) : 'Cavablar bağlı'}</span>${s.nw === 0 ? '<span class="xch">⚡ avtomatik bal</span>' : ''}`;
@@ -352,12 +353,12 @@ export function initSinaq(C) {
       <div class="sxmeta"><label>Bölmə<select class="sel" data-ser2>${SER.map(([k, t]) => `<option value="${k}" ${serOf(s) === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${TYPED.includes(serOf(s)) ? `<label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${CLSD.includes(serOf(s)) ? `<label>Sinif<select class="sel" data-cls><option value="">—</option>${OZC.map(([k, l]) => `<option value="${k}" ${clsOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}<label>İl<input class="sel" data-yr type="number" min="2000" max="2100" value="${E(s.year || '')}" placeholder="2024"></label><label>№<input class="sel" data-no type="number" min="1" max="99" value="${E(s.no || '')}" placeholder="1"></label></div>
       <div class="mt" style="margin-top:10px">▶ <b>Başlaya bilər</b> (sınaq bu qruplara açıqdır):</div>${C.gChecks(s.groups || [], 'xg_' + s.id)}
       <div class="mt" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--ambt)">💡 <b>Cavablar və həllər açıqdır</b> <small>(bütün qruplar yazıb qurtarandan sonra işarələyin)</small>:</div><div data-rv>${C.gChecks(s.review || [], 'xr_' + s.id)}</div></div></div>`;
-    el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><a class="btn g" href="#admin-x~an">📊 Qrup analizi</a><a class="btn g qbtn" href="#admin-x~nv">✍ Yoxlama<em id="qbadge"></em></a><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
+    el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><a class="btn g" href="#admin-x~an">📊 Qrup analizi</a><a class="btn g qbtn" href="#admin-x~nv">✍ Yoxlama<em id="qbadge">${QB}</em></a><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
     <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupları işarələyəndə həmin qrupun şagirdləri başlaya bilər.</p>
     ${L.length ? serChips(L, aser, 'data-aser', true) + grpTabs(L.filter(m => serOf(m) === aser), 'kp_ayr', aser, 'data-ayr', item) : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
     // avtomatik yoxlanan sınaqların sıralamasını yenilə
-    L.filter(m => m.nw === 0).forEach(async m => { try { const A = await api.listAtt(m.id); if (!A.some(a => a.ok)) return; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); const RN = buildRank(Q, key, A), old = await api.getRank(m.id); if (JSON.stringify(RN) !== JSON.stringify({ all: old?.all, g: old?.g, u: old?.u })) await api.setRank(m.id, RN); } catch (e) { } });
-    pendingAll().then(P => { const b = el.querySelector('#qbadge'); if (b && P.length) b.textContent = P.length; }).catch(() => { });
+    if (!LC) L.filter(m => m.nw === 0).forEach(async m => { try { const A = await api.listAtt(m.id); if (!A.some(a => a.ok)) return; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); const RN = buildRank(Q, key, A), old = await api.getRank(m.id); if (JSON.stringify(RN) !== JSON.stringify({ all: old?.all, g: old?.g, u: old?.u })) await api.setRank(m.id, RN); } catch (e) { } });
+    if (!LC) pendingAll().then(P => { const b = el.querySelector('#qbadge'); QB = P.length || ''; if (b) b.textContent = QB; }).catch(() => { });
     el.querySelector('#sxf').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       let S; try { S = JSON.parse(await f.text()); if (S.kind !== 'sinaq' || !S.id || !Array.isArray(S.q) || !S.key) throw 0; } catch (er) { toast('Bu fayl sınaq faylı deyil.'); return; }
@@ -366,8 +367,9 @@ export function initSinaq(C) {
       try { await api.saveSinaq({ id: S.id, title: S.title, nq: S.q.length, nw: S.q.filter(q => q.t === 'photo').length, updated: now(), ...(S.series ? { series: S.series } : {}), ...(S.year ? { year: +S.year } : {}), ...(S.no ? { no: +S.no } : {}), ...(S.cls ? { cls: String(S.cls) } : {}), ...(S.typ ? { typ: S.typ } : {}), ...(old ? {} : { dur: S.dur || 60, groups: [], review: [], order: now() }) }, S.q, S.key); if (S.series) localStorage.setItem('kp_aser', S.series); toast(old ? 'Sınaq yeniləndi ✓' : 'Sınaq əlavə olundu ✓ — qrupu seçib açın'); adminList(el); }
       catch (er) { toast(er.message); }
     };
-    el.querySelectorAll('[data-aser]').forEach(b => b.onclick = () => { localStorage.setItem('kp_aser', b.dataset.aser); adminList(el); });
-    el.querySelectorAll('[data-ayr]').forEach(b => b.onclick = () => { tabSet('kp_ayr', aser, b.dataset.ayr); adminList(el); });
+    el.querySelectorAll('[data-aser]').forEach(b => b.onclick = () => { localStorage.setItem('kp_aser', b.dataset.aser); adminList(el, L); });
+    el.querySelectorAll('[data-ayr]').forEach(b => b.onclick = () => { tabSet('kp_ayr', aser, b.dataset.ayr); adminList(el, L); });
+    if (LC) scrollTo(0, sy);
     el.querySelectorAll('.it').forEach(it => {
       const id = it.dataset.id;
       it.querySelector('[data-ser2]').onchange = async e => { await api.updateSinaq(id, { series: e.target.value }); toast('Bölmə dəyişdi ✓'); adminList(el); };
