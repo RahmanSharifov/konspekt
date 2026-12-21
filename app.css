@@ -574,3 +574,6 @@ table.tcard td[data-l=""]::before{display:none}
 table.tcard.t1 tr td:first-child{background:color-mix(in srgb,var(--red) 9%,var(--bg));color:var(--red);font-weight:800;font-size:1.05em;padding:10px 14px}
 table.tcard.t1 tr td:first-child::before{display:none}
 }
+/* bütün cədvəllərdə sütun xətləri (sətir xətləri kimi solğun) */
+table.t th+th,table.t td+td{border-left:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
+@media(max-width:640px){table.tcard td+td{border-left:0}}
