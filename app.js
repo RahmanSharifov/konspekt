@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=48';
+import { initSinaq } from './sinaq.js?v=49';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -327,3 +327,16 @@ async function aRes(el) {
 
 // PWA
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+
+// cədvəl görünüşü: qısa (ədədli) cədvəllərdə hər şey mərkəzdə, nömrə sütunu dar
+function tidyTables(root) {
+  root.querySelectorAll('table.t:not([data-td])').forEach(t => {
+    t.dataset.td = 1;
+    const rows = [...t.rows]; if (!rows.length) return;
+    const txt = c => c.textContent.trim();
+    const body = rows.flatMap(r => [...r.cells].slice(1));
+    if (body.length && body.every(c => txt(c).length <= 8 && !c.querySelector('pre,ul,ol,table'))) t.classList.add('tcen');
+    if (rows.every((r, i) => r.cells[0] && txt(r.cells[0]).length <= (i ? 4 : 8))) t.classList.add('tnarrow');
+  });
+}
+new MutationObserver(() => tidyTables(document)).observe(document.body, { childList: true, subtree: true });

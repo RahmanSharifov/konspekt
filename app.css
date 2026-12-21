@@ -577,3 +577,7 @@ table.tcard.t1 tr td:first-child::before{display:none}
 /* bütün cədvəllərdə sütun xətləri (sətir xətləri kimi solğun) */
 table.t th+th,table.t td+td{border-left:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
 @media(max-width:640px){table.tcard td+td{border-left:0}}
+/* cədvəl başlıqları mərkəzdə; qısa cədvəllərdə xanalar da mərkəzdə; nömrə sütunu dar */
+table.t tr th{text-align:center}
+table.t.tcen tr td{text-align:center}
+table.t.tnarrow tr>:first-child{width:1%;white-space:nowrap;text-align:center;padding-left:10px;padding-right:10px}
