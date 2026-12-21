@@ -1,5 +1,7 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=56';
+import { initSinaq } from './sinaq.js?v=57';
+import { narSvg, narBind, seedIcon, welcome56 } from './nar.js?v=57';
+const DECOR = Array.from({ length: 55 }, (_, i) => ({ t: '', pc: [100, 100, 60, 100, 30, 100, 0][i * 5 % 7], k: i % 11 === 4 ? 's' : 'k' }));
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -55,7 +57,7 @@ let loginMsg = '';
 api.onUser(async (u, msg) => {
   ME = u; loginMsg = msg || '';
   $('#homeBtn').hidden = $('#outBtn').hidden = !u;
-  $('#who').textContent = u ? (u.role === 'admin' ? 'Müəllim paneli' : u.name) : 'Rəhman Şərifov';
+  $('#who').textContent = u ? u.name : 'Rəhman Şərifov';
   if (u) {
     try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; }
     if (u.role === 'student') { try { PROG = (await api.getProgress()).k || {}; } catch (e) { PROG = {}; } }
@@ -65,7 +67,7 @@ api.onUser(async (u, msg) => {
 
 function loginView(tab = 0, msg = loginMsg) {
   setMode(false);
-  app.innerHTML = `<div class="lgn fade"><img class="logo" src="icon-192.png" alt=""><h1>Konspekt PRO</h1><p>İnformatika · Rəhman Şərifov</p>
+  app.innerHTML = `<div class="lgn fade">${narSvg(DECOR)}<h1>Konspekt PRO</h1><p>İnformatika · Rəhman Şərifov</p>
   <div class="seg" style="justify-content:center">${['Şagird', 'Müəllim'].map((t, i) => `<button data-t="${i}" class="${i === tab ? 'on' : ''}">${t}</button>`).join('')}</div>
   <form class="card" id="lf">${msg ? `<div class="err">${E(msg)}</div>` : ''}
    ${tab ? `<label class="fld"><span>E-poçt</span><input id="u" type="email" autocomplete="username" required></label>`
@@ -127,7 +129,7 @@ const CAT_T = { info: 'İnformatika dərsləri', py: 'Python dərsləri', sn: 'S
 async function library() {
   setMode(false);
   const first = E(ME.name.split(' ')[0]);
-  app.innerHTML = `<div class="hm fade"><div class="hmc"><div class="hmav">${E((ME.name || '?')[0])}</div><div class="hmt"><small>Xoş gəldin 👋</small><h2>${first}</h2><span>${E(gName(ME.group))}</span></div></div><div class="hms" id="hms"></div></div><div id="kl" class="kl"><div class="skl"></div><div class="skl"></div><div class="skl"></div></div>`;
+  app.innerHTML = `<div class="hm"><div class="hmi"><div class="hmt"><small>Salam,</small><h2>${first}</h2><span>${E(gName(ME.group))}</span><p class="hmsum" id="hms"></p></div><div id="hnar">${narSvg()}</div></div></div><div id="kl" class="kl"><div class="skl"></div><div class="skl"></div><div class="skl"></div></div>`;
   let ks = [];
   try { ks = sortK((await api.myKonspekts()).filter(k => (k.groups || []).includes(ME.group))); }
   catch (e) { $('#kl').innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
@@ -136,12 +138,16 @@ async function library() {
   const have = [...CATS.filter(([c]) => ks.some(k => catOf(k) === c)), ...(sns.length ? [['sn', 'Sınaqlar', '📝']] : [])];
   let cat = localStorage.getItem('kp_cat'); if (!have.some(([c]) => c === cat)) cat = have[0][0];
   const prog = k => { let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { } const p = PROG[k.id] || {}, done = new Set([...(p.done || []), ...(loc.done || [])]).size, best = Math.max(p.best ?? -1, loc.best ?? -1); return { pc: k.secCount ? Math.min(100, Math.round(done / k.secCount * 100)) : 0, best }; };
-  const avg = ks.length ? Math.round(ks.reduce((x, k) => x + prog(k).pc, 0) / ks.length) : 0;
-  $('#hms').innerHTML = `<div><b>${ks.length}</b><small>konspekt</small></div><div><b>${avg}%</b><small>oxunub</small></div><div><b>${sns.length}</b><small>sınaq</small></div>`;
+  const P = ks.map(k => ({ k, ...prog(k) })), full = P.filter(x => x.pc >= 100).length;
+  $('#hms').innerHTML = [ks.length ? `Tam oxunan dərs: <b>${full}/${ks.length}</b>` : '', sns.length ? `Sınaq: <b>${sns.length}</b>` : ''].filter(Boolean).join('<br>');
+  const nr = $('#hnar'); nr.innerHTML = narSvg([...P.map(x => ({ t: x.k.title, pc: x.pc, k: 'k', go: 'k-' + x.k.id })), ...sns.map(m => ({ t: m.title, pc: 0, k: 's', go: 's-' + m.id }))].slice(0, 127), 'Dərslərim və sınaqlarım'); narBind(nr);
+  const nx = P.filter(x => x.pc > 0 && x.pc < 100).sort((a, b) => b.pc - a.pc)[0] || P.find(x => !x.pc);
+  if (nx) { const b = document.createElement('button'); b.className = 'hmgo'; b.innerHTML = `<span><small>${nx.pc ? `Davam et, ${nx.pc}% oxunub` : 'Növbəti dərs'}</small><b>${E(nx.k.title)}</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>`; b.onclick = () => location.hash = 'k-' + nx.k.id; $('.hmi').append(b); }
+  welcome56(ME.name.split(' ')[0], false);
   const draw = () => {
     $('#kl').innerHTML = `<h3 class="klh">${CAT_T[cat] || ''}</h3>` + (cat === 'sn' ? '<div id="sxl"></div>' : ks.filter(k => catOf(k) === cat).map(k => {
       const { pc, best } = prog(k), py = catOf(k) === 'py';
-      return `<button class="kc" data-k="${E(k.id)}"><span class="ic${py ? ' py' : ''}">${py ? `<small>Dərs</small>${E(k.lesson ?? '•')}` : E((k.title || '?')[0])}</span><span><h3>${E(k.title)}</h3><small>${E(k.sub || '')} · ${k.secCount || 0} bölmə${best >= 0 ? ` · test: ${best}` : ''}</small><div class="kcp"><div class="pb"><i style="width:${pc}%"></i></div><b>${pc}%</b></div></span></button>`;
+      return `<button class="kc" data-k="${E(k.id)}">${seedIcon(pc, py ? `<small>Dərs</small>${E(k.lesson ?? '•')}` : E((k.title || '?')[0]))}<span><h3>${E(k.title)}</h3><small>${E(k.sub || '')} · ${k.secCount || 0} bölmə${best >= 0 ? ` · test: ${best}` : ''}</small><div class="kcp"><div class="pb"><i style="width:${pc}%"></i></div><b>${pc}%</b></div></span></button>`;
     }).join(''));
     app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
     if (cat === 'sn') SX.studentList($('#sxl'));
@@ -171,14 +177,16 @@ async function kpis(fresh) {
   const [st, ks, sn] = await Promise.all([api.listStudents().catch(() => []), api.listKonspekts().catch(() => []), api.listSinaq().catch(() => [])]);
   return KPI = { t: Date.now(), st: st.filter(x => x.active !== false).length, ks: ks.length, kp: ks.filter(k => k.published).length, sn: sn.length, so: sn.filter(x => (x.groups || []).length).length };
 }
+const tHero = () => { const d = new Date(), h = d.getHours(), AY = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'], GN = ['bazar', 'bazar ertəsi', 'çərşənbə axşamı', 'çərşənbə', 'cümə axşamı', 'cümə', 'şənbə'];
+  return `<div class="thero"><div><small>${h > 4 && h < 12 ? 'Sabahınız xeyir' : h > 11 && h < 18 ? 'Günortanız xeyir' : 'Axşamınız xeyir'}</small><h1>${E(ME.name)}</h1><p>${d.getDate()} ${AY[d.getMonth()]}, ${GN[d.getDay()]}</p></div>${narSvg(DECOR)}</div>`; };
 async function admin(tab) {
   setMode(false); document.body.classList.add('admw');
   const cur = tab[0] === 'x' ? 'x' : tab.split('~')[0];
-  app.innerHTML = `<div class="adm"><aside class="asd"><div class="asdh"><span class="asdl">👨‍🏫</span><div><b>Müəllim paneli</b><small>${E(ME.name || '')}</small></div></div>
+  app.innerHTML = `<div class="adm"><aside class="asd"><div class="asdh">${narSvg(DECOR.slice(0, 7))}<div><b>${E(ME.name)}</b><small>İnformatika müəllimi</small></div></div>
     ${TABS.map(([k, t]) => `<button class="${k === cur ? 'on' : ''}" data-tab="${k}"><span class="ai">${A_IC[k]}</span><span>${t}</span></button>`).join('')}</aside>
-    <section class="amain"><div id="alive"></div><div class="akpi" id="akpi">${'<div class="skk"></div>'.repeat(4)}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div></section></div>`;
+    <section class="amain">${tab === 'k' ? tHero() : ''}<div id="alive"></div><div class="akpi" id="akpi">${'<div class="skk"></div>'.repeat(4)}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div></section></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => location.hash = 'admin-' + b.dataset.tab);
-  liveStart();
+  liveStart(); welcome56('Rəhman müəllim', true);
   try { GROUPS = sortG(await api.listGroups()); } catch (e) { }
   kpis(tab === 'k').then(K => { const el = $('#akpi'); if (!el) return; const draw = () => { el.innerHTML = [['s', '👥', K.st, 'aktiv şagird', 'c1'], ['g', '🧩', GROUPS.length, 'qrup', 'c2'], ['k', '📚', K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', '📝', K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hz = true, hid = hz && localStorage.getItem('kp_show_' + t) !== '1'; return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small>${hz ? `<i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${hid ? '👁' : '🙈'}</i>` : ''}</button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const kk = 'kp_show_' + b.dataset.tab; localStorage.setItem(kk, localStorage.getItem(kk) === '1' ? '0' : '1'); draw(); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }).catch(() => { });
   try { tab.startsWith('s~') ? await SX.studentCard($('#ap'), decodeURIComponent(tab.slice(2))) : tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }

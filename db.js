@@ -95,7 +95,7 @@ async function firebaseImpl() {
       A.onAuthStateChanged(auth, async u => {
         if (!u) { me = null; return cb(null); }
         try {
-          if ((await F.getDoc(d('admins', u.uid))).exists()) { me = { role: 'admin', uid: u.uid, email: u.email, name: 'Müəllim' }; return cb(me); }
+          if ((await F.getDoc(d('admins', u.uid))).exists()) { me = { role: 'admin', uid: u.uid, email: u.email, name: 'Rəhman Şərifov' }; return cb(me); }
           const m = await F.getDoc(d('uids', u.uid));
           if (!m.exists()) { await A.signOut(auth); return cb(null, 'Bu hesab aktiv deyil.'); }
           const username = m.data().username, s = await F.getDoc(d('students', username));
@@ -243,7 +243,7 @@ function demoImpl() {
   }
   let cb = () => {}, me = null;
   const emit = () => { const s = L('session'); if (!s) { me = null; return cb(null); }
-    if (s.role === 'admin') { me = { role: 'admin', name: 'Müəllim', email: 'muellim@demo' }; return cb(me); }
+    if (s.role === 'admin') { me = { role: 'admin', name: 'Rəhman Şərifov', email: 'muellim@demo' }; return cb(me); }
     const st = T('students')[s.username]; if (!st || !st.active) { L('session', null); return cb(null, 'Hesabınız müəllim tərəfindən dayandırılıb.'); }
     me = { role: 'student', username: s.username, ...st }; delete me.pw; cb(me); };
   const gate = async (u) => deviceGate(async () => T('devices')[u], async (id, v) => { const o = T('devices')[u] || { d: {} }; o.d[id] = v; put('devices', u, o); },
