@@ -386,7 +386,7 @@ export function initSinaq(C) {
       el.innerHTML = `<div class="ah"><h2>📊 ${E(meta.title)}</h2><a class="btn g" href="#admin-x">◀</a></div>
       <div class="seg" style="flex-wrap:wrap;margin-bottom:10px"><button data-g="all" class="${fg === 'all' ? 'on' : ''}">Hamısı</button>${gs.map(g => `<button data-g="${E(g)}" class="${fg === g ? 'on' : ''}">${E(C.gName(g))}</button>`).join('')}</div>
       <div class="sxst" style="margin-bottom:12px"><div><b>${fin.length}</b><small>təhvil</small></div><div><b>${rows.length - fin.length}</b><small>yazır</small></div><div><b>${notS.length}</b><small>başlamayıb</small></div><div class="${toGrade ? 'bad' : 'ok'}"><b>${toGrade}</b><small>yoxlanmalı</small></div></div>
-      <div class="tw"><table class="t sxt"><tr><th>#</th><th>Şagird</th><th>Q düz/səhv/boş</th><th>Açıq</th><th>1–27</th><th>Yazılı</th><th>Yekun</th></tr>
+      <div class="tw"><table class="t sxt"><tr><th>#</th><th>Şagird</th><th>Q düz/səhv/boş</th><th>Açıq</th><th>1–${Q.filter(q => kind(q) !== 'w').length}</th><th>Yazılı</th><th>Yekun</th></tr>
       ${rows.map((r, i) => `<tr data-u="${E(r.a.u)}" class="${r.done ? '' : 'sxrun'}"><td>${i + 1}</td><td><b>${E(r.a.name || r.a.u)}</b><br><small class="mt">${E(C.gName(r.a.group))}${r.done ? '' : ` · yazır, ${mmss(deadline(r.a) - now())} qalıb`}${r.a.lv ? ` · <b class="badc">🔀 ${r.a.lv} dəfə çıxıb</b>` : ''}</small></td><td>${r.S.D} / ${r.S.Y} / ${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td><b>${f1(r.S.part)}</b></td><td>${r.a.ok ? Q.filter(q => kind(q) === 'w').map(q => gl(r.a.g?.[q.n])).join(' + ') : r.done ? '<b class="sxb">⏳ yoxla</b>' : '—'}</td><td>${r.a.ok ? `<b>${f1(r.S.total)}</b>` : '—'}</td></tr>`).join('')}
       ${notS.map(s => `<tr class="sxns"><td>—</td><td>${E(s.name)}<br><small class="mt">${E(C.gName(s.group))} · başlamayıb</small></td><td colspan="5"></td></tr>`).join('')}</table></div>
       ${fin.length ? `<h3 style="margin:18px 0 8px">Sual analizi <small class="mt">(düz cavab faizi, ${fin.length} şagird)</small></h3><div class="sxan">${stat.map(s => `<div data-aq="${s.n}" title="${s.n}-ci sual: ${s.p}%"><i style="height:${Math.max(4, s.p)}%;background:${s.p >= 70 ? 'var(--ok)' : s.p >= 40 ? '#d9a400' : 'var(--bad)'}"></i><b>${s.p}</b><small>${s.n}</small></div>`).join('')}</div>
@@ -435,19 +435,19 @@ export function initSinaq(C) {
     const draw = () => {
       const S = score(Q, key, { ...att, g });
       el.innerHTML = `<div class="ah"><h2>${E(att.name || u)}</h2><a class="btn g" href="#admin-x-${E(id)}">◀</a></div>
-      <p class="mt">${E(meta?.title || '')} · ${E(C.gName(att.group))} · ${isDone(att) ? (att.sub ? 'təhvil verib' : 'vaxt bitib') : 'hələ yazır'}${att.lv ? ` · <b class="badc">🔀 sınaq zamanı ${att.lv} dəfə proqramdan çıxıb</b>` : ''}${att.ok ? ' · <b style="color:var(--ok)">bal təsdiqlənib</b>' : ''}</p>
-      <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq</small></div><div><b>${f1(S.part)}</b><small>1–27 bal</small></div><div class="ok"><b>${W.every(q => g[q.n] != null) ? f1(S.total) : '—'}</b><small>yekun</small></div></div>
-      <h3 style="margin:16px 0 8px">✍ Yazılı suallar</h3>
+      <p class="mt">${E(meta?.title || '')} · ${E(C.gName(att.group))} · ${isDone(att) ? (att.sub ? 'təhvil verib' : 'vaxt bitib') : 'hələ yazır'}${att.lv ? ` · <b class="badc">🔀 sınaq zamanı ${att.lv} dəfə proqramdan çıxıb</b>` : ''}${att.ok ? ` · <b style="color:var(--ok)">${att.auto ? 'bal avtomatik hesablanıb' : 'bal təsdiqlənib'}</b>` : ''}</p>
+      <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq</small></div><div><b>${f1(S.part)}</b><small>1–${S.MC + S.KN} bal</small></div><div class="ok"><b>${W.every(q => g[q.n] != null) ? f1(S.total) : '—'}</b><small>yekun</small></div></div>
+      ${W.length ? `<h3 style="margin:16px 0 8px">✍ Yazılı suallar</h3>`: '<div class="msg ok" style="margin-top:12px">✓ Bu sınaqda yazılı sual yoxdur — bal avtomatik hesablanır, təsdiq lazım deyil.</div>'}
       ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div><div class="sxqt">${q.h}</div>
         ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
         <div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>${solHTML(q)}</div>`; }).join('')}
-      <button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}
+      ${W.length ? `<button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}` : ''}
       <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Cavabı</th><th>Düzgün</th><th></th></tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr><td>${q.n}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(keyText(q, key))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td></tr>`).join('')}</table></div>
       <button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">🗑 Cəhdi sil (şagird yenidən başlaya bilsin)</button>`;
       el.querySelectorAll('.sxim img,.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
       el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); });
-      el.querySelector('#sxok').onclick = async e => {
+      const okb = el.querySelector('#sxok'); if (okb) okb.onclick = async e => {
         if (!W.every(q => g[q.n] != null)) { toast('Hər yazılı suala qiymət seçin.'); return; }
         busy(e.currentTarget, true); try { await api.gradeAtt(id, u, { g, ok: true, okAt: now() }); toast('Təsdiqləndi ✓'); location.hash = 'admin-x-' + id; } catch (er) { toast(er.message); busy(e.currentTarget, false); }
       };
@@ -542,7 +542,7 @@ export function initSinaq(C) {
   // ================= YOXLAMA NÖVBƏSİ (müəllim) =================
   async function pendingAll() {
     const metas = await api.listSinaq(), out = [];
-    await Promise.all(metas.map(async m => { const A = await api.listAtt(m.id).catch(() => []); A.filter(a => isDone(a) && !a.ok).forEach(a => out.push({ m, a })); }));
+    await Promise.all(metas.filter(m => m.nw !== 0).map(async m => { const A = await api.listAtt(m.id).catch(() => []); A.filter(a => isDone(a) && !a.ok).forEach(a => out.push({ m, a })); }));
     return out.sort((x, y) => (x.a.subAt || deadline(x.a)) - (y.a.subAt || deadline(y.a)));
   }
   async function queue(el) {
@@ -558,7 +558,7 @@ export function initSinaq(C) {
         const S = score(Q, key, { ...a, g }), full = W.every(q => g[q.n] != null);
         el.innerHTML = `<div class="ah"><h2>✍ Yoxlama növbəsi</h2><a class="btn g" href="#admin-x">◀</a></div>
         <div class="qhd"><div><b>${E(a.name || a.u)}</b><small>${E(C.gName(a.group))} · ${E(m.title)}</small></div><div class="qcnt"><b>${P.length}</b><small>iş qalıb</small></div></div>
-        <div class="sxst" style="margin:10px 0"><div><b>${f1(S.part)}</b><small>1–27 bal</small></div><div class="ok"><b>${full ? f1(S.total) : '—'}</b><small>yekun</small></div><div><b>${imgs.length}</b><small>şəkil</small></div></div>
+        <div class="sxst" style="margin:10px 0"><div><b>${f1(S.part)}</b><small>1–${S.MC + S.KN} bal</small></div><div class="ok"><b>${full ? f1(S.total) : '—'}</b><small>yekun</small></div><div><b>${imgs.length}</b><small>şəkil</small></div></div>
         ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div><details class="qqt"><summary>Sualın mətni</summary><div class="sxqt">${q.h}</div></details>
           ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
           <div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>${solHTML(q)}</div>`; }).join('')}
