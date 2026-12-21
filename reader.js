@@ -66,6 +66,7 @@ function block(b){
  if(k==='h')return `<h3>${v}</h3>`;
  if(k==='cap')return `<p class="cap">${v}</p>`;
  if(k==='exam')return '';
+ if(k==='quiz')return '<div class="w" data-w="quiz"></div>';
  const cb={rem:['📌 YADDA SAXLA!'],warn:['⚠️ DİQQƏT!'],know:['💡 BİLİRSƏNMİ?']}[k];
  if(cb)return `<div class="cb ${k}"><div class="ct">${cb[0]}</div>${v.startsWith('<p')?v:'<p>'+v+'</p>'}</div>`;
  if(k==='ul')return `<ul class="ar">${v.map(i=>`<li>${i}</li>`).join('')}</ul>`;
@@ -92,7 +93,7 @@ function chainHTML(v){return v.map((s,i)=>(i?`<em style="animation-delay:${i*.22
 
 // ---------- oxu qapısı və səhvin geri qayıtması ----------
 const gateBtns=q=>shuffle(q.o.map((t,i)=>i)).map(i=>`<button data-g="${i}">${q.o[i]}</button>`).join('');
-const quizSec=()=>{const i=K.secs.findIndex(s=>s.b.some(b=>b[0]==='w'&&b[1]==='quiz'));return i<0?N:i+1};
+const quizSec=()=>{const i=K.secs.findIndex(s=>s.b.some(b=>b[0]==='quiz'||b[0]==='w'&&b[1]==='quiz'));return i<0?N:i+1};
 const dueOf=n=>(S.due||[]).filter(d=>n>=d.at&&K.secs[d.n-1]?.gate?.alt)[0];
 function dueHTML(n){const d=dueOf(n);if(!d)return '';const q=K.secs[d.n-1].gate.alt;return `<div class="due" data-due="${d.n}"><small>Bunu «${esc(K.secs[d.n-1].t)}» bölməsində səhv etmişdin</small><p class="q">${q.q}</p><div class="gq">${gateBtns(q)}</div><div class="msg" hidden></div></div>`}
 function bindGate(root,q,ok,bad){const m=root.querySelector('.msg');root.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=+b.dataset.g===q.a;b.classList.add(g?'ok':'bad');m.hidden=false;m.className='msg '+(g?'ok':'bad');if(g){root.querySelectorAll('[data-g]').forEach(x=>x.disabled=true);m.innerHTML='Düzdür. '+q.e;ok()}else{b.disabled=true;m.innerHTML='Bu deyil. Bir də düşün.';bad()}})}
