@@ -67,8 +67,9 @@ function block(b,i){
  if(k==='ul')return `<ul class="ar">${v.map(i=>`<li>${i}</li>`).join('')}</ul>`;
  if(k==='ol')return `<ol class="st">${v.map(i=>`<li>${i}</li>`).join('')}</ol>`;
  if(k==='tbl'){const tx=c=>String(c).replace(/<[^>]+>/g,'').trim(),card=v.length>=3&&x.some(r=>r.map(tx).join('').length>60);
-  return `<div class="scroll"><table class="t stack${card?' tcard':''}"><thead><tr>${v.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${x.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(tx(v[i]||''))}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
+  return `<div class="scroll"><table class="t stack${card?' tcard':''}${card&&x.length>1&&x.every(r=>tx(r[0]).length<=25)?' t1':''}"><thead><tr>${v.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${x.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(tx(v[i]||''))}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
  if(k==='chain')return `<div class="chain">${chainHTML(v)}</div>`;
+ if(k==='cycle')return cycleHTML(v,x);
  if(k==='w')return `<div class="w" data-w="${v}"></div>`;
  if(k==='img')return `<div class="gal${v.length===1?' one':''}">${v.map(([s,c])=>`<figure><img src="${s}" alt="${esc(c)}" loading="lazy" onerror="this.parentNode.remove()"><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>`;
  return '';
@@ -78,6 +79,11 @@ function treeHTML(r,kids,top,pm){const n=(kids||[]).length;
  const many=n>=(top?4:3)||(pm&&n>=2)||(n>=3&&kids.some(k=>(k[1]||'').length>40));
  const eq=n&&kids.some(k=>(k[1]||'').length>30);
  return `<div class="tree${top?' trtop':''}${many?' many':''}${eq?' eq':''}">${node(r,top?'root':'')}${n?`<div class="tr-ks">${kids.map((k,i)=>`<div class="tr-k" style="animation-delay:${.15+i*.12}s">${treeHTML([k[0],k[1]],k[2],false,many).replace('<div class="tree','<div class="tree sub')}</div>`).join('')}</div>`:''}</div>`}
+// dairəvi proses: elementlər çevrə üzrə, oxlar dövr edir
+function cycleHTML(v,c){const n=v.length,R=36,P=a=>[50+R*Math.cos(a*Math.PI/180),50+R*Math.sin(a*Math.PI/180)],A=i=>-90+i*360/n,g=n>4?20:24;
+ const arcs=v.map((_,i)=>{const a1=A(i)+g,a2=A(i+1)-g,[x1,y1]=P(a1),[x2,y2]=P(a2);return `<path d="M${x1.toFixed(2)} ${y1.toFixed(2)} A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}" marker-end="url(#cyar)" style="animation-delay:${(i+1)*.25}s"/>`}).join('');
+ const nodes=v.map((s,i)=>{const [x,y]=P(A(i)),m=String(s[0]).match(/^(\d+)\s+(.*)$/);return `<div class="cyn" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--d:${i*.25}s;--p:${(i*4/n).toFixed(2)}s">${m?`<i>${m[1]}</i>${m[2]}`:s[0]}${s[1]?`<small>${s[1]}</small>`:''}</div>`}).join('');
+ return `<div class="cyc"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><marker id="cyar" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs><circle cx="50" cy="50" r="${R}" class="cyring"/>${arcs}</svg>${c?`<div class="cyc0">${c}</div>`:''}${nodes}<button aria-label="Yenidən göstər" data-replay>↻</button></div>`}
 function chainHTML(v){return v.map((s,i)=>(i?`<em style="animation-delay:${i*.22-.1}s">➜</em>`:'')+`<span style="animation-delay:${i*.22}s">${s[0]}${s[1]?`<small>${s[1]}</small>`:''}</span>`).join('')+`<button aria-label="Yenidən göstər" data-replay>↻</button>`}
 
 function section(n){

@@ -556,3 +556,21 @@ table.tcard tr td:first-child{border-top:0}
 table.tcard td::before{content:attr(data-l);display:block;font-size:13px;font-weight:800;letter-spacing:.02em;color:var(--red);margin-bottom:4px}
 table.tcard td[data-l=""]::before{display:none}
 }
+/* Dairəvi proses (cycle) */
+.cyc{position:relative;width:min(100%,380px);aspect-ratio:1;margin:10px auto 18px}
+.cyc svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cyc .cyring{fill:none;stroke:var(--line);stroke-width:.6;stroke-dasharray:1.2 1.6}
+.cyc path{fill:none;stroke:var(--red);stroke-width:1.3;stroke-linecap:round;stroke-dasharray:2.4 1.8;opacity:0;animation:cyArc .5s forwards,cyFlow 1.4s linear infinite}
+@keyframes cyArc{to{opacity:1}}@keyframes cyFlow{to{stroke-dashoffset:-8.4}}
+.cyn{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;min-width:96px;max-width:44%;padding:8px 12px;border-radius:16px;background:var(--redb);color:#fff;text-align:center;font:800 clamp(12px,3.4vw,15px)/1.2 Inter,sans-serif;letter-spacing:.02em;box-shadow:0 6px 18px color-mix(in srgb,var(--red) 30%,transparent);animation:cyIn .45s var(--d) var(--ease,ease) forwards,cyPulse 4s calc(var(--p) + 1.4s) ease-in-out infinite}
+.cyn i{display:block;font-style:normal;font-size:.75em;opacity:.8;font-weight:700}
+.cyn small{display:block;font-weight:500;font-size:.8em;opacity:.9;letter-spacing:0}
+@keyframes cyIn{to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes cyPulse{0%,30%,100%{box-shadow:0 6px 18px color-mix(in srgb,var(--red) 30%,transparent)}12%{box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 25%,transparent),0 10px 24px color-mix(in srgb,var(--red) 45%,transparent);filter:brightness(1.12)}}
+.cyc0{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38%;text-align:center;font:800 clamp(13px,3.6vw,16px)/1.25 Inter,sans-serif;color:var(--red)}
+.cyc button{position:absolute;right:0;bottom:0;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;width:36px;height:36px}
+.cyc marker path{fill:var(--red);stroke:none;stroke-dasharray:none;animation:none;opacity:1}
+@media(max-width:640px){
+table.tcard.t1 tr td:first-child{background:color-mix(in srgb,var(--red) 9%,var(--bg));color:var(--red);font-weight:800;font-size:1.05em;padding:10px 14px}
+table.tcard.t1 tr td:first-child::before{display:none}
+}
