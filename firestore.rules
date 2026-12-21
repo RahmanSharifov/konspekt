@@ -35,12 +35,13 @@ service cloud.firestore {
     function attPath(s) { return /databases/$(db)/documents/sinaqAtt/$(s + '__' + myName()); }
     function attEnded(a) { return a.sub == true || request.time > a.start + duration.value(a.dur + 3, 'm'); }
     function attOpen(a) { return a.sub == false && request.time < a.start + duration.value(a.dur + 3, 'm'); }
+    function myEnded(s) { return exists(attPath(s)) && attEnded(get(attPath(s)).data); }
     match /sinaqlar/{s} { allow read: if isAdmin() || isStudent(); allow write: if isAdmin(); }
     match /sinaqQ/{s} { allow read: if isAdmin() || (isStudent() && (inList(s, 'groups') || inList(s, 'review') || exists(attPath(s)))); allow write: if isAdmin(); }
-    // açar: yalnız öz sınağını bitirəndən sonra (bal üçün) və ya müəllim cavabları açanda
-    match /sinaqKey/{s} { allow read: if isAdmin() || (isStudent() && (inList(s, 'review') || (exists(attPath(s)) && attEnded(get(attPath(s)).data)))); allow write: if isAdmin(); }
-    // həllər: şagird yalnız müəllim cavabları açandan sonra oxuyur
-    match /sinaqSol/{s} { allow read: if isAdmin() || (isStudent() && inList(s, 'review')); allow write: if isAdmin(); }
+    // açar: yalnız öz sınağını bitirəndən sonra (bal üçün)
+    match /sinaqKey/{s} { allow read: if isAdmin() || (isStudent() && myEnded(s)); allow write: if isAdmin(); }
+    // həllər: müəllim cavabları açıb VƏ şagird öz sınağını bitirib
+    match /sinaqSol/{s} { allow read: if isAdmin() || (isStudent() && inList(s, 'review') && myEnded(s)); allow write: if isAdmin(); }
     match /sinaqAtt/{a} {
       allow read: if isAdmin() || (isStudent() && a.split('__')[1] == myName());
       allow create: if isStudent() && a == request.resource.data.s + '__' + myName()
