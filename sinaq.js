@@ -55,9 +55,9 @@ export function initSinaq(C) {
   const canStart = m => (m.groups || []).includes(myG());
   const canReview = m => (m.review || []).includes(myG());
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-  // sıra: 1–22 öz aralarında, 23–27 öz aralarında qarışır; 28–30 yerində qalır
-  // 28-dən sonrakı suallar (yazılı və ya MSİ-də açıq) həmişə öz yerində qalır
-  const makeOrder = Q => [...shuffle(Q.filter(q => kind(q) === 'mc').map(q => q.n)), ...shuffle(Q.filter(q => kind(q) === 'k' && q.n <= 27).map(q => q.n)), ...Q.filter(q => kind(q) === 'w' || (kind(q) === 'k' && q.n > 27)).map(q => q.n)];
+  // sıra: 1–22, 23–27, 28–30 öz aralarında qarışır
+  // 1–22, 23–27, 28–30 hər biri yalnız öz qrupu daxilində qarışır
+  const makeOrder = Q => { const g = n => n <= 22 ? 0 : n <= 27 ? 1 : 2; return [0, 1, 2].flatMap(k => shuffle(Q.filter(q => g(q.n) === k).map(q => q.n))); };
   const mmss = ms => { ms = Math.max(0, ms); const m = Math.floor(ms / 60e3), s = Math.floor(ms % 60e3 / 1000); return `${m}:${String(s).padStart(2, '0')}`; };
   const ansText = (q, a) => {
     if (empty(q, a)) return '—';
