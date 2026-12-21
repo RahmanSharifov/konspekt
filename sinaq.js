@@ -106,27 +106,31 @@ export function initSinaq(C) {
   const clsOf = m => ['10', '11'].includes(String(m.cls)) ? String(m.cls) : '', typOf = m => ['msi', 'usi'].includes(m.typ) ? m.typ : '';
   const sortNo = a => a.sort((x, y) => (yearOf(y) - yearOf(x)) || (x.no ?? 99) - (y.no ?? 99) || (x.order ?? 0) - (y.order ?? 0));
   const CLSD = ['ozel', 'otk'];
-  const ozTabs = (S, key, attr, render, ser = 'ozel') => {
+  // il (tədris ili) sətri — OTK, Array, Özəl bölmələrində ən yuxarıda
+  const yTop = (S, key, attr, ser) => { const Y = [...new Set(S.map(yearOf))].sort((a, b) => b - a); let y = +(localStorage.getItem(key + '_y_' + ser) ?? NaN); if (!Y.includes(y)) y = Y[0]; return { y, html: Y.length ? `<div class="sxyt">${Y.map(v => `<button ${attr}="y:${ser}:${v}" class="${v === y ? 'on' : ''}">${v || 'İlsiz'}<small>${S.filter(m => yearOf(m) === v).length} sınaq</small></button>`).join('')}</div>` : '' }; };
+  const ozTabs = (S0, key, attr, render, ser = 'ozel') => {
+    const YT = yTop(S0, key, attr, ser), S = S0.filter(m => yearOf(m) === YT.y);
     const cl = [...OZC, ...(S.some(m => !clsOf(m)) ? [['', 'Sinifsiz']] : [])];
     let c = localStorage.getItem(key + '_ozc_' + ser) ?? '10'; if (!cl.some(([k]) => k === c)) c = '10';
     const SC = S.filter(m => clsOf(m) === c);
     const tl = [...OZT, ...(SC.some(m => !typOf(m)) ? [['', 'Digər']] : [])];
     let t = localStorage.getItem(key + '_ozt_' + ser + c) ?? 'msi'; if (!tl.some(([k]) => k === t)) t = 'msi';
     const ST = sortNo(SC.filter(m => typOf(m) === t));
-    return `<div class="sxyt">${cl.map(([k, l]) => `<button ${attr}="c:${ser}:${k}" class="${k === c ? 'on' : ''}">${l}<small>${S.filter(m => clsOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
+    return YT.html + `<div class="sxyt sxyt2">${cl.map(([k, l]) => `<button ${attr}="c:${ser}:${k}" class="${k === c ? 'on' : ''}">${l}<small>${S.filter(m => clsOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
       + `<div class="sxyt sxyt2">${tl.map(([k, l]) => `<button ${attr}="t:${ser}${c}:${k}" class="${k === t ? 'on' : ''}">${l}<small>${SC.filter(m => typOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
-      + (ST.length ? (new Set(ST.map(yearOf)).size > 1 ? yrTabs(ST, key, ser + c + t, attr, render).replace('class="sxyt"', 'class="sxyt sxyt2"') : ST.map(render).join('')) : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
+      + (ST.length ? ST.map(render).join('') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
   const TYPED = ['array'];
-  const tyTabs = (S, key, ser, attr, render) => {
+  const tyTabs = (S0, key, ser, attr, render) => {
+    const YT = yTop(S0, key, attr, ser), S = sortNo(S0.filter(m => yearOf(m) === YT.y));
     const tl = [...OZT, ...(S.some(m => !typOf(m)) ? [['', 'Növsüz']] : [])];
     let t = localStorage.getItem(key + '_ty_' + ser) ?? 'msi'; if (!tl.some(([k]) => k === t)) t = 'msi';
     const ST = S.filter(m => typOf(m) === t);
-    return `<div class="sxyt">${tl.map(([k, l]) => `<button ${attr}="n:${ser}:${k}" class="${k === t ? 'on' : ''}">${l}<small>${S.filter(m => typOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
-      + (ST.length ? yrTabs(ST, key, ser, attr, render).replace('class="sxyt"', 'class="sxyt sxyt2"') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
+    return YT.html + `<div class="sxyt sxyt2">${tl.map(([k, l]) => `<button ${attr}="n:${ser}:${k}" class="${k === t ? 'on' : ''}">${l}<small>${S.filter(m => typOf(m) === k).length} sınaq</small></button>`).join('')}</div>`
+      + (ST.length ? ST.map(render).join('') : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
   const grpTabs = (S, key, ser, attr, render) => CLSD.includes(ser) ? ozTabs(S, key, attr, render, ser) : TYPED.includes(ser) ? tyTabs(S, key, ser, attr, render) : (S.length ? yrTabs(S, key, ser, attr, render) : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
-  const tabSet = (key, ser, v) => { if (v.startsWith('c:')) { const [, sr, c] = v.split(':'); localStorage.setItem(key + '_ozc_' + sr, c); } else if (v.startsWith('n:')) { const [, sr, t] = v.split(':'); localStorage.setItem(key + '_ty_' + sr, t); } else if (v.startsWith('t:')) { const [, sc, t] = v.split(':'); localStorage.setItem(key + '_ozt_' + sc, t); } else localStorage.setItem(key + '_' + ser, v); };
+  const tabSet = (key, ser, v) => { if (v.startsWith('y:')) { const [, sr, y] = v.split(':'); localStorage.setItem(key + '_y_' + sr, y); } else if (v.startsWith('c:')) { const [, sr, c] = v.split(':'); localStorage.setItem(key + '_ozc_' + sr, c); } else if (v.startsWith('n:')) { const [, sr, t] = v.split(':'); localStorage.setItem(key + '_ty_' + sr, t); } else if (v.startsWith('t:')) { const [, sc, t] = v.split(':'); localStorage.setItem(key + '_ozt_' + sc, t); } else localStorage.setItem(key + '_' + ser, v); };
   const pickSer = (L, key) => { let c = localStorage.getItem(key); if (!L.some(m => serOf(m) === c)) c = (SER.find(([k]) => L.some(m => serOf(m) === k)) || ['ozel'])[0]; return c; };
 
   // ================= ŞAGİRD =================
