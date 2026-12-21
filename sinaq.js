@@ -439,5 +439,131 @@ export function initSinaq(C) {
     draw();
   }
   const leave = () => { clearInterval(SN?.tm); SN?.cleanup?.(); SN = null; };
-  return { studentList, mySinaqs, exam, adminView, score, leave };
+  // ================= ŞAGİRD KARTI (müəllim üçün) =================
+  // DİM-in 19 bölməsi
+  const TOPICS = { 1: 'İnformasiya və informasiya prosesləri. İnformasiya təhlükəsizliyi', 2: 'Say sistemləri. Hesab əməlləri', 3: 'İnformasiyanın kodlaşdırılması. Kompüter qrafikası', 4: 'İnformasiyanın ölçü vahidləri. İnformasiya miqdarının ölçülməsi', 5: 'Cədvəl informasiya modeli. Modelləşdirmə', 6: 'Ağac və qraf informasiya modeli', 7: 'Kompüterin aparat təminatı', 8: 'Proqram təminatı. Əməliyyat sistemi', 9: 'Mətnlərin emalı', 10: 'Elektron cədvəl: ünvanlar, düsturlar, funksiyalar', 11: 'Elektron cədvəldə diaqramlar', 12: 'Verilənlər bazası', 13: 'Alqoritm', 14: 'Python: dəyişənlər, daxiletmə/xaricetmə, şərt operatoru', 15: 'Python: dövr operatoru, ədədlər üzərində əməllər', 16: 'Python: sətirlər, siyahılar, funksiya', 17: 'Kompüter şəbəkələri. İnternet', 18: 'Veb-proqramlaşdırma. HTML. Siyahılar', 19: 'HTML: cədvəl, rəng, qrafika, istinadlar' };
+  function topicOf(q) {
+    if (q.tp && TOPICS[q.tp]) return String(q.tp);
+    const raw = [q.h, ...(q.o || []), ...(q.L || []), ...(q.R || [])].join(' ');
+    const t = raw.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').toLowerCase();
+    const has = (...a) => a.some(x => t.includes(x));
+    const w = (...a) => a.some(x => new RegExp('(^|[^a-zəöüğışç0-9])' + x + '($|[^a-zəöüğışç0-9])').test(t));
+    const pyKind = () => { const c = (t + ' ' + (q.py?.code || '')).toLowerCase(); if (/def |\[|\.(append|split|count|find|index|reverse|sort|join|upper|lower|replace|insert|pop|remove|isdigit|isalpha)\(|str\(|len\(|list\(/.test(c)) return '16'; if (/while |for /.test(c)) return '15'; return '14'; };
+    if (has('blok-sxem', 'alqoritm') || /başlanğıc/i.test(raw) && raw.includes('qsvg')) return '13';
+    if (q.t === 'photo') return has('python') ? pyKind() : '13';
+    if (has('axtarış server', 'tapılmış səhifə', 'səhifələrin sayı', 'axtarış sistem')) return '17';
+    if (has('<html', '<li', '<ol', '<ul', '<dl', '<table', '<td', '<th', '<tr', '<img', '<a ', '<b>', '<i>', '<u>', '<em', '<strong', 'veb-səhifə', 'veb-brauzer', 'html', 'veb-sayt')) return has('<table', '<td', '<th', '<tr', '<img', '<a ', 'href', 'bgcolor', 'istinad', 'cədvəl') ? '19' : '18';
+    if (has('python', 'print(', 'input(', 'range(', 'şərt operator')) return pyKind();
+    if (has('ip-ünvan', 'ip – ünvan', 'ip ünvan', 'internet', 'şəbəkə', 'url', 'domen', 'protokol')) return '17';
+    if (has('verilənlər baza', 'sorğu')) return '12';
+    if (has('diaqram')) return '11';
+    if (has('elektron cədvəl', 'xana', 'excel', 'düstur')) return '10';
+    if (/qraf(?!ik)/.test(t) || has('qonşuluq matris', 'çəki matris', 'şəhərlərini', 'məntəqə', 'nəsil ağac', 'ağac')) return '6';
+    if (has('say sistem', 'ikilik', 'onluq', '16-lıq', '8-lik', '2-lik') || /<sub>\s*(2|8|16)\s*<\/sub>/.test(raw)) return '2';
+    if (has('control panel', 'idarəetmə paneli')) return '8';
+    if (has('xidməti klaviş', 'funksional', 'kursorun idarə')) return '7';
+    if (has('mətn redaktor', 'mətn prosessor', 'ms word', 'abzas', 'ctrl', 'backspace', 'mətn faylına', 'kursor')) return '9';
+    if (has('sezar', 'şifr', 'piksel', 'palitra', 'rəng', 'rgb', 'cmyk', 'true color', 'high color', 'ascii', 'unicode', 'kodlaşdır', 'qrafik təsvir')) return '3';
+    if (has('qurğu', 'prosessor', 'monitor', 'printer', 'skaner', 'plotter', 'sistem lövhə') || w('ram', 'ssd')) return '7';
+    if (w('bit', 'bayt', 'kbayt', 'mbayt', 'gbayt', 'tbayt', 'klaster') || has('əlifba', 'ötürmə sürət', 'ötürülmə sürət', 'informasiya həcm', 'informasiya tutum')) return '4';
+    if (has('windows', 'fayl', 'qovluq', 'kontekst menyu', 'tapşırıqlar zolağ', 'əməliyyat sistem', 'proqram təminat', 'tətbiqi proqram')) return '8';
+    if (has('məlumdur', 'peşə', 'təsadüf', 'model', 'cildli')) return '5';
+    return '1';
+  }
+  const secName = m => { const s = serOf(m), b = (SER.find(x => x[0] === s) || [, 'Digər'])[1]; const c = clsOf(m), t = typOf(m); return b + (c ? ` · ${c}-${c === '10' ? 'cu' : 'ci'}` : '') + (t ? ` · ${t === 'msi' ? 'MSİ' : 'ÜSİ'}` : ''); };
+  const fdate = ms => ms ? new Date(ms).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+  const dur = (a, Mx) => { if (!a.start) return '—'; const end = a.subAt || Math.min(a.last || 0, deadline(a)) || deadline(a); const m = Math.max(0, Math.round((end - a.start) / 60e3)); return m + ' dəq'; };
+  async function studentCard(el, u) {
+    el.innerHTML = '<div class="skl"></div><div class="skl"></div><div class="skl"></div>';
+    const [studs, metas, myAtts] = await Promise.all([api.listStudents(), api.listSinaq(), api.listAttU(u)]);
+    const st = studs.find(s => s.id === u);
+    if (!st) { el.innerHTML = '<div class="err">Şagird tapılmadı.</div>'; return; }
+    const MM = Object.fromEntries(metas.map(m => [m.id, m]));
+    const mine = myAtts.filter(a => MM[a.s]);
+    const RA = (await Promise.all(mine.map(async a => {
+      const m = MM[a.s];
+      const [Q, key, all] = await Promise.all([getQ(a.s, m.updated), api.getSinaqKey(a.s).catch(() => null), api.listAtt(a.s).catch(() => [])]);
+      const S = score(Q, key, a), RK = buildRank(Q, key, all), done = isDone(a);
+      const g = RK.g[a.group] || RK.g[st.group] || { n: 0, avg: 0, max: 0 };
+      return { m, a, Q, key, S, done, ok: !!a.ok, t: a.ok ? S.total : null, part: S.part, rk: RK.u[a.u], gs: g, all: RK.all };
+    }))).sort((x, y) => (x.a.start || 0) - (y.a.start || 0));
+    const wrote = new Set(mine.map(a => a.s));
+    const MA = metas.filter(m => (m.groups || []).includes(st.group) && !wrote.has(m.id)).sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
+    const avg = arr => arr.length ? r1(arr.reduce((x, y) => x + y, 0) / arr.length) : null;
+    const SL = SER.filter(([k]) => RA.some(r => serOf(r.m) === k) || MA.some(m => serOf(m) === k));
+    let sec = sessionStorage.getItem('sc_sec'); if (!SL.some(([k]) => k === sec)) sec = SL[0]?.[0] || 'qebul';
+    let sub = 'all';
+    const draw = () => {
+    const inS = m => serOf(m) === sec && (sub === 'all' || secName(m) === sub);
+    const R = RA.filter(r => inS(r.m)), missed = MA.filter(inS);
+    const subs = [...new Set([...RA.map(r => r.m), ...MA].filter(m => serOf(m) === sec).map(secName))];
+    const secAvg = k => avg(RA.filter(r => r.ok && serOf(r.m) === k).map(r => r.t));
+    const G = R.filter(r => r.ok);
+    const tAvg = avg(G.map(r => r.t)), tMax = G.length ? Math.max(...G.map(r => r.t)) : null, tMin = G.length ? Math.min(...G.map(r => r.t)) : null;
+    const last = G[G.length - 1], prev = G[G.length - 2], diff = last && prev ? r1(last.t - prev.t) : null;
+    const gAvg = avg(G.map(r => r.gs.avg)), gMax = avg(G.map(r => r.gs.max));
+    const avail = metas.filter(m => inS(m) && ((m.groups || []).includes(st.group) || wrote.has(m.id))).length;
+    // mövzular
+    const TP = {};
+    R.filter(r => r.done).forEach(r => r.Q.forEach(q => {
+      const k = kind(q); let v;
+      if (k === 'w') { const g = gv(r.a.g?.[q.n]); if (g == null) return; v = g; } else v = r.S.per[q.n] === 1 ? 1 : 0;
+      const tp = topicOf(q); (TP[tp] ||= { s: 0, n: 0 }); TP[tp].s += v; TP[tp].n++;
+    }));
+    const TL = Object.entries(TP).map(([k, x]) => ({ k, n: x.n, p: Math.round(x.s / x.n * 100) })).sort((a, b) => a.p - b.p);
+    const weak = TL.filter(x => x.n >= 2 && x.p < 70).slice(0, 3);
+    const col = p => p >= 70 ? 'var(--ok)' : p >= 40 ? '#d9a400' : 'var(--bad)';
+    // qrafik
+    const chart = () => {
+      const P = R.filter(r => r.ok || r.done); if (P.length < 1) return '<div class="empty">Hələ qiymətləndirilmiş sınaq yoxdur.</div>';
+      const W = 640, H = 230, l = 38, rgt = 14, tp = 14, bt = 34, n = P.length, X = i => n === 1 ? (l + W - rgt) / 2 : l + i * (W - l - rgt) / (n - 1), Y = v => tp + (100 - v) * (H - tp - bt) / 100;
+      const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${l}" x2="${W - rgt}" y1="${Y(v)}" y2="${Y(v)}" class="scg"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" class="sct">${v}</text>`).join('');
+      const pts = P.map((r, i) => [X(i), Y(r.ok ? r.t : r.part), r]);
+      const line = pts.filter(p => p[2].ok).map(p => p[0] + ',' + p[1]).join(' ');
+      const gl = P.map((r, i) => r.gs.n ? X(i) + ',' + Y(r.gs.avg) : null).filter(Boolean).join(' ');
+      return `<svg viewBox="0 0 ${W} ${H}" class="scchart">${grid}<polyline points="${gl}" class="scga"/><polyline points="${line}" class="scl"/>${pts.map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="5.5" class="${r.ok ? 'scp' : 'scp0'}"><title>${E(r.m.title)}: ${r.ok ? f1(r.t) : 'yoxlanır'}</title></circle><text x="${x}" y="${y - 10}" text-anchor="middle" class="scv">${r.ok ? f1(r.t) : '…'}</text><text x="${x}" y="${H - 12}" text-anchor="middle" class="sct">${i + 1}</text>`).join('')}</svg><div class="sclg"><span><i class="a"></i>Şagirdin balı</span><span><i class="b"></i>Qrup ortası</span><span><i class="c"></i>Yazılı hissə yoxlanır</span></div>`;
+    };
+    const card = (ic, v, l, cls = '') => `<div class="scs ${cls}"><span>${ic}</span><b>${v ?? '—'}</b><small>${l}</small></div>`;
+    el.innerHTML = `<div class="ah"><h2>📈 Şagird kartı</h2><a class="btn g" href="#admin-s">◀ Şagirdlər</a></div>
+    <div id="scard" class="scard">
+      <div class="schead"><div class="scav">${E((st.name || '?')[0])}</div><div><h3>${E(st.name)}</h3><small>${E(C.gName(st.group))} · ${E(st.id)} · ${fdate(Date.now())}</small></div></div>
+      ${SL.length ? `<div class="scsecs">${SL.map(([k, t, ic]) => { const v = secAvg(k); return `<button data-sec="${k}" class="${k === sec ? 'on' : ''}"><span>${ic}</span>${t}<small>${v != null ? 'orta ' + f1(v) : 'bal yoxdur'}</small></button>`; }).join('')}</div>` : ''}
+      ${subs.length > 1 ? `<div class="scsubs"><button data-sub="all" class="${sub === 'all' ? 'on' : ''}">Hamısı</button>${subs.map(x => `<button data-sub="${E(x)}" class="${x === sub ? 'on' : ''}">${E(x.split(' · ').slice(1).join(' · ') || x)}</button>`).join('')}</div>` : ''}
+      <div class="scsel">${E(SL.find(x => x[0] === sec)?.[1] || '')}${sub !== 'all' ? ' · ' + E(sub.split(' · ').slice(1).join(' · ')) : ''} — göstəricilər yalnız bu bölmə üzrə</div>
+      <div class="scgrid">
+        ${card('📝', `${R.length}<small>/${avail}</small>`, 'yazdığı sınaq')}
+        ${card('⭐', tAvg != null ? f1(tAvg) : null, 'orta bal', 'c1')}
+        ${card('🏆', tMax != null ? f1(tMax) : null, 'ən yüksək', 'c2')}
+        ${card('📉', tMin != null ? f1(tMin) : null, 'ən aşağı', 'c3')}
+        ${card('🕒', last ? f1(last.t) : null, 'son sınaq' + (diff != null ? ` <em class="${diff >= 0 ? 'up' : 'dn'}">${diff >= 0 ? '▲ +' : '▼ '}${f1(diff)}</em>` : ''), 'c4')}
+      </div>
+      <h4 class="sch">Bal dinamikası</h4>${chart()}
+      <h4 class="sch">Qrup ilə müqayisə <small class="mt">(yazdığı sınaqlar üzrə orta)</small></h4>
+      <div class="sccmp">${[['Şagird', tAvg, 'var(--blue)'], ['Qrup ortası', gAvg, '#8a8f98'], ['Qrupun ən yaxşısı', gMax, 'var(--ok)']].map(([l, v, c]) => `<div><span>${l}</span><span class="sxdb"><i style="width:${v || 0}%;background:${c}"></i></span><b>${v != null ? f1(v) : '—'}</b></div>`).join('')}</div>
+      ${TL.length ? `<h4 class="sch">Mövzular üzrə doğru cavab faizi <small class="mt">(DİM bölmələri)</small></h4>${weak.length ? `<div class="scweak">⚠ Zəif mövzular: ${weak.map(x => `<b>${x.k}. ${E(TOPICS[x.k])}</b> (${x.p}%)`).join(', ')}</div>` : '<div class="scweak ok">👍 Zəif mövzu görünmür</div>'}<div class="sctp">${TL.slice().sort((a, b) => b.p - a.p).map(x => `<div><span title="${E(TOPICS[x.k])}"><b class="sctn">${x.k}</b> ${E(TOPICS[x.k])}</span><span class="sxdb"><i style="width:${Math.max(2, x.p)}%;background:${col(x.p)}"></i></span><b>${x.p}%</b><small>${x.n} sual</small></div>`).join('')}</div>` : ''}
+      <h4 class="sch">Sınaqlar</h4>
+      <div class="tw"><table class="t sct2"><tr><th>#</th><th>Sınaq</th><th>Tarix</th><th>Bal</th><th>Yer</th><th>Qrup ortası</th><th>Qapalı<br><small>d/s/b</small></th><th>Açıq</th><th>Yazılı</th><th>Vaxt</th><th>Çıxış</th></tr>
+      ${R.map((r, i) => `<tr data-go="${E(r.m.id)}"><td>${i + 1}</td><td><b>${E(r.m.title)}</b><br><small class="mt">${E(secName(r.m))}</small></td><td>${fdate(r.a.start)}</td><td><b>${r.ok ? f1(r.t) : r.done ? `<span class="mt">yoxlanır</span><br><small>1–27: ${f1(r.part)}</small>` : '<span class="mt">yazır…</span>'}</b></td><td>${r.ok && r.rk ? `${r.rk.rg}/${r.gs.n}` : '—'}</td><td>${r.gs.n ? f1(r.gs.avg) : '—'}</td><td>${r.S.D}/${r.S.Y}/${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td>${r.ok ? f1(r.S.W) + '/' + r.S.WN : '—'}</td><td>${dur(r.a)}</td><td>${r.a.lv ? `<b class="badc">🔀 ${r.a.lv}</b>` : '0'}</td></tr>`).join('')}
+      ${missed.map(m => `<tr class="scmiss"><td>✖</td><td><b>${E(m.title)}</b><br><small>${E(secName(m))}</small></td><td colspan="9"><b>Yazmayıb</b></td></tr>`).join('')}
+      ${!R.length && !missed.length ? '<tr><td colspan="11" class="mt">Bu bölmədə sınaq yoxdur.</td></tr>' : ''}</table></div>
+      <p class="mt scfoot">Konspekt PRO · Rəhman Şərifov</p>
+    </div>
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn" id="scpng">🖼 Şəkil kimi yüklə (PNG)</button></div>`;
+    el.querySelectorAll('tr[data-go]').forEach(tr => tr.onclick = () => location.hash = `admin-x-${tr.dataset.go}~${u}`);
+    el.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { sec = b.dataset.sec; sub = 'all'; sessionStorage.setItem('sc_sec', sec); draw(); });
+    el.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { sub = b.dataset.sub; draw(); });
+    el.querySelector('#scpng').onclick = async e => {
+      busy(e.target, true);
+      try {
+        if (!window.html2canvas) await new Promise((r, j) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload = r; s.onerror = () => j(new Error('Şəkil modulu yüklənmədi (internet?)')); document.head.append(s); });
+        const node = el.querySelector('#scard'), bg = getComputedStyle(document.body).backgroundColor;
+        const cv = await window.html2canvas(node, { backgroundColor: bg, scale: 2, useCORS: true });
+        const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `${st.name} - nəticələr.png`; a.click();
+      } catch (er) { toast(er.message); }
+      busy(e.target, false);
+    };
+    };
+    draw();
+  }
+  return { studentList, mySinaqs, exam, adminView, score, leave, studentCard };
 }

@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=37';
+import { initSinaq } from './sinaq.js?v=38';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -172,14 +172,14 @@ async function kpis(fresh) {
 }
 async function admin(tab) {
   setMode(false); document.body.classList.add('admw');
-  const cur = tab[0] === 'x' ? 'x' : tab;
+  const cur = tab[0] === 'x' ? 'x' : tab.split('~')[0];
   app.innerHTML = `<div class="adm"><aside class="asd"><div class="asdh"><span class="asdl">👨‍🏫</span><div><b>Müəllim paneli</b><small>${E(ME.name || '')}</small></div></div>
     ${TABS.map(([k, t]) => `<button class="${k === cur ? 'on' : ''}" data-tab="${k}"><span class="ai">${A_IC[k]}</span><span>${t}</span></button>`).join('')}</aside>
     <section class="amain"><div class="akpi" id="akpi">${'<div class="skk"></div>'.repeat(4)}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div></section></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => location.hash = 'admin-' + b.dataset.tab);
   try { GROUPS = sortG(await api.listGroups()); } catch (e) { }
   kpis(tab === 'k').then(K => { const el = $('#akpi'); if (!el) return; const draw = () => { el.innerHTML = [['s', '👥', K.st, 'aktiv şagird', 'c1'], ['g', '🧩', GROUPS.length, 'qrup', 'c2'], ['k', '📚', K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', '📝', K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hz = true, hid = hz && localStorage.getItem('kp_show_' + t) !== '1'; return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small>${hz ? `<i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${hid ? '👁' : '🙈'}</i>` : ''}</button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const kk = 'kp_show_' + b.dataset.tab; localStorage.setItem(kk, localStorage.getItem(kk) === '1' ? '0' : '1'); draw(); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }).catch(() => { });
-  try { tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
+  try { tab.startsWith('s~') ? await SX.studentCard($('#ap'), decodeURIComponent(tab.slice(2))) : tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
   catch (e) { $('#ap').innerHTML = `<div class="err">${E(e.message)}</div>`; }
 }
 const gChecks = (sel = [], name = 'g') => GROUPS.length ? `<div class="gchk">${GROUPS.map(g => `<label><input type="checkbox" name="${name}" value="${E(g.id)}" ${sel.includes(g.id) ? 'checked' : ''}>${E(g.name)}</label>`).join('')}</div>` : '<div class="mt">Əvvəlcə “Qruplar” bölməsində qrup yaradın.</div>';
@@ -230,12 +230,12 @@ async function aStud(el) {
   const alertOf = u => { const l = LG[u]; return l?.alert && l.alert > (l.seen || 0) ? l : null; };
   const nAlert = all.filter(s => alertOf(s.id)).length;
   const list = sFilter ? all.filter(s => s.group === sFilter) : all;
-  el.innerHTML = `<div class="ah"><h2>Şagirdlər <span class="mt" style="font-size:15px">(${all.length})</span></h2><button class="btn" id="addB">＋ Şagird</button><button class="btn g" id="bulkB">Siyahı ilə</button></div>
+  el.innerHTML = `<div class="ah"><h2>Şagirdlər${localStorage.getItem('kp_show_s') === '1' ? ` <span class="mt" style="font-size:15px">(${all.length})</span>` : ''}</h2><button class="btn" id="addB">＋ Şagird</button><button class="btn g" id="bulkB">Siyahı ilə</button></div>
   ${GROUPS.length ? '' : '<div class="err">Əvvəlcə “Qruplar” bölməsində qrup yaradın.</div>'}
   ${nAlert ? `<div class="err">⚠ ${nAlert} şagirdin hesabına başqa cihazdan giriş cəhdi olub. Aşağıda ⚠ işarəli şagirdə baxın.</div>` : ''}
   <div id="form"></div>
   <div class="row" style="margin:0 0 10px"><select class="sel" id="flt" style="max-width:280px"><option value="">Bütün qruplar</option>${GROUPS.map(g => `<option value="${E(g.id)}" ${g.id === sFilter ? 'selected' : ''}>${E(g.name)}</option>`).join('')}</select>${list.length ? '<button class="ib" id="cpAll">📋 Hamısının girişini kopyala</button>' : ''}</div>
-  ${list.length ? list.map(s => `<div class="it" data-u="${E(s.id)}"><div class="tt"><b>${E(s.name)}${s.active ? '' : ' <small style="color:var(--bad)">· dayandırılıb</small>'}<br><span class="mt mono" style="font-weight:500">${E(s.id)} · <span class="pw" data-pw="${E(s.pw)}">••••••</span></span> <button class="ib" data-eye style="height:28px;min-width:28px;padding:0 4px;display:inline-grid;place-items:center;vertical-align:middle" aria-label="Şifrəni göstər" title="Şifrəni göstər">${EYE}</button></b><label class="sw" title="Aktiv"><input type="checkbox" data-act ${s.active ? 'checked' : ''}></label></div>
+  ${list.length ? list.map(s => `<div class="it" data-u="${E(s.id)}"><div class="tt"><b><a class="sclink" href="#admin-s~${encodeURIComponent(s.id)}" title="Şagird kartı">${E(s.name)}</a>${s.active ? '' : ' <small style="color:var(--bad)">· dayandırılıb</small>'}<br><span class="mt mono" style="font-weight:500">${E(s.id)} · <span class="pw" data-pw="${E(s.pw)}">••••••</span></span> <a class="scmini" href="#admin-s~${encodeURIComponent(s.id)}">📈 Nəticələr</a> <button class="ib" data-eye style="height:28px;min-width:28px;padding:0 4px;display:inline-grid;place-items:center;vertical-align:middle" aria-label="Şifrəni göstər" title="Şifrəni göstər">${EYE}</button></b><label class="sw" title="Aktiv"><input type="checkbox" data-act ${s.active ? 'checked' : ''}></label></div>
   <div class="row" style="margin-top:10px;flex-wrap:nowrap">${gSelect(s.group)}<button class="ib ${alertOf(s.id) ? 'r' : ''}" data-dev title="Cihazlar və girişlər" style="white-space:nowrap">${alertOf(s.id) ? '⚠' : '📱'} ${Object.keys(DV[s.id] || {}).length}/${DEV_LIMIT}</button><button class="ib" data-cp title="Girişi kopyala">📋</button><button class="ib" data-rs title="Yeni şifrə">🔑</button><button class="ib r" data-del title="Sil">🗑</button></div><div data-dv hidden></div></div>`).join('') : '<div class="empty">Şagird yoxdur.</div>'}`;
   const form = el.querySelector('#form');
   el.querySelector('#flt').onchange = e => { sFilter = e.target.value; aStud(el); };
