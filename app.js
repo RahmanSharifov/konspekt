@@ -1,5 +1,5 @@
 import { api, DEMO, slugUser, randPw, DEV_LIMIT } from './db.js';
-import { initSinaq } from './sinaq.js?v=51';
+import { initSinaq } from './sinaq.js?v=52';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -176,8 +176,9 @@ async function admin(tab) {
   const cur = tab[0] === 'x' ? 'x' : tab.split('~')[0];
   app.innerHTML = `<div class="adm"><aside class="asd"><div class="asdh"><span class="asdl">👨‍🏫</span><div><b>Müəllim paneli</b><small>${E(ME.name || '')}</small></div></div>
     ${TABS.map(([k, t]) => `<button class="${k === cur ? 'on' : ''}" data-tab="${k}"><span class="ai">${A_IC[k]}</span><span>${t}</span></button>`).join('')}</aside>
-    <section class="amain"><div class="akpi" id="akpi">${'<div class="skk"></div>'.repeat(4)}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div></section></div>`;
+    <section class="amain"><div id="alive"></div><div class="akpi" id="akpi">${'<div class="skk"></div>'.repeat(4)}</div><div id="ap" class="fade"><p style="color:var(--mut)">Yüklənir…</p></div></section></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => location.hash = 'admin-' + b.dataset.tab);
+  liveStart();
   try { GROUPS = sortG(await api.listGroups()); } catch (e) { }
   kpis(tab === 'k').then(K => { const el = $('#akpi'); if (!el) return; const draw = () => { el.innerHTML = [['s', '👥', K.st, 'aktiv şagird', 'c1'], ['g', '🧩', GROUPS.length, 'qrup', 'c2'], ['k', '📚', K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', '📝', K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hz = true, hid = hz && localStorage.getItem('kp_show_' + t) !== '1'; return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small>${hz ? `<i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${hid ? '👁' : '🙈'}</i>` : ''}</button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const kk = 'kp_show_' + b.dataset.tab; localStorage.setItem(kk, localStorage.getItem(kk) === '1' ? '0' : '1'); draw(); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }).catch(() => { });
   try { tab.startsWith('s~') ? await SX.studentCard($('#ap'), decodeURIComponent(tab.slice(2))) : tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
@@ -340,3 +341,27 @@ function tidyTables(root) {
   });
 }
 new MutationObserver(() => tidyTables(document)).observe(document.body, { childList: true, subtree: true });
+
+// ---------- canlı: hazırda sınaq yazan şagirdlər ----------
+let LIVE = { t: null, seen: null, list: [], open: false, titles: {}, tt: 0 };
+function liveStart() { liveDraw(); if (LIVE.t) return; livePoll(); LIVE.t = setInterval(livePoll, 30e3); }
+async function livePoll() {
+  if (ME?.role !== 'admin') { clearInterval(LIVE.t); LIVE.t = null; return; }
+  try {
+    if (Date.now() - LIVE.tt > 5 * 60e3) { LIVE.titles = Object.fromEntries((await api.listSinaq()).map(m => [m.id, m])); LIVE.tt = Date.now(); }
+    const now = Date.now(), A = (await api.listLive()).filter(a => a.start && now < a.start + (a.dur || 60) * 60e3 + 60e3).sort((x, y) => x.start - y.start);
+    const keys = new Set(A.map(a => a.s + a.u));
+    if (LIVE.seen) A.filter(a => !LIVE.seen.has(a.s + a.u)).forEach(a => toast(`🟢 ${a.name || a.u} sınağa başladı`));
+    LIVE.seen = keys; LIVE.list = A;
+    document.title = (A.length ? `(${A.length}) ` : '') + 'Konspekt PRO';
+  } catch (e) { }
+  liveDraw();
+}
+function liveDraw() {
+  const el = $('#alive'); if (!el) return; const A = LIVE.list, now = Date.now();
+  if (!A.length) { el.innerHTML = ''; return; }
+  const left = a => Math.max(0, Math.ceil((a.start + (a.dur || 60) * 60e3 - now) / 60e3));
+  el.innerHTML = `<div class="live"><button class="livebtn" id="livet"><i class="ldot"></i><b>Hazırda ${A.length} şagird sınaq yazır</b><span>${LIVE.open ? '▲' : '▼'}</span></button>
+  ${LIVE.open ? `<div class="livel">${A.map(a => { const m = LIVE.titles[a.s], nq = m?.nq || 30, n = Object.values(a.a || {}).filter(v => v !== '' && v != null).length; return `<a class="liver" href="#admin-x-${E(a.s)}~${E(a.u)}"><span><b>${E(a.name || a.u)}</b><small>${E(gName(a.group))} · ${E(m?.title || a.s)}</small></span><span class="lmeta"><em>${n}/${nq}</em><small>cavab</small></span><span class="lmeta"><em>${left(a)}</em><small>dəq qalıb</small></span>${a.lv ? `<span class="lmeta bad"><em>${a.lv}</em><small>çıxış</small></span>` : ''}</a>`; }).join('')}</div>` : ''}</div>`;
+  el.querySelector('#livet').onclick = () => { LIVE.open = !LIVE.open; liveDraw(); };
+}

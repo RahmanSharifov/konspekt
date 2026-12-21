@@ -581,3 +581,12 @@ table.t th+th,table.t td+td{border-left:1px solid color-mix(in srgb,var(--line) 
 table.t tr th{text-align:center}
 table.t.tcen tr td{text-align:center}
 table.t.tnarrow tr>:first-child{width:1%;white-space:nowrap;text-align:center;padding-left:10px;padding-right:10px}
+/* canlı sınaq paneli */
+.live{margin:0 0 12px;border:1px solid color-mix(in srgb,var(--ok) 45%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--ok) 8%,var(--bg));overflow:hidden}
+.livebtn{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:left}.livebtn b{flex:1;color:var(--ok)}.livebtn span{color:var(--mut)}
+.ldot{width:11px;height:11px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent);animation:ldot 1.6s infinite}
+@keyframes ldot{70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.livel{display:grid;gap:6px;padding:0 10px 10px}
+.liver{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.liver>span:first-child{flex:1;display:grid;min-width:0}.liver small{color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lmeta{display:grid;text-align:center;min-width:48px}.lmeta em{font-style:normal;font-weight:800;font-size:16px}.lmeta.bad em{color:var(--bad)}
