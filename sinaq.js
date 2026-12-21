@@ -1,7 +1,16 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
 export function initSinaq(C) {
-  const { api, E, toast, ask, busy } = C, app = C.app, $ = s => document.querySelector(s);
+  const { E, toast, ask, busy } = C, app = C.app, $ = s => document.querySelector(s);
+  // yazılı (şəkilli) sualı olmayan sınaqlar (MSİ): təhvildən sonra bal avtomatik yekun sayılır
+  let AUTO = null; const A0 = C.api;
+  const fixA = a => a && AUTO && AUTO.has(a.s) && !a.ok && isDone(a) ? { ...a, ok: true, okAt: a.subAt || deadline(a), auto: true } : a;
+  const needAuto = async () => { if (!AUTO) await api.listSinaq().catch(() => { }); };
+  const api = { ...A0,
+    listSinaq: async () => { const l = await A0.listSinaq(); AUTO = new Set(l.filter(m => m.nw === 0).map(m => m.id)); return l; },
+    getAtt: async (id, u) => { await needAuto(); return fixA(await A0.getAtt(id, u)); },
+    listAtt: async id => { await needAuto(); return (await A0.listAtt(id)).map(fixA); },
+    listAttU: async u => { await needAuto(); return (await A0.listAttU(u)).map(fixA); } };
   const L5 = 'ABCDE', l5 = 'abcde', now = () => Date.now();
   const GR = [['0', '0'], ['1/3', '⅓'], ['1/2', '½'], ['2/3', '⅔'], ['1', '1']];
   const gv = g => g == null ? null : ({ '0': 0, '1/3': 1 / 3, '1/2': .5, '2/3': 2 / 3, '1': 1 })[g];
@@ -165,7 +174,7 @@ export function initSinaq(C) {
   function intro(meta) {
     app.innerHTML = `<div class="card sxin fade"><div class="sxhero"><div class="sxhic">📝</div><h2>${E(meta.title)}</h2><p>Ümumi sınaq imtahanı formatında</p></div>
     <div class="sxinfo"><div><b>${meta.nq || 30}</b><small>sual</small></div><div><b>${meta.dur}</b><small>dəqiqə</small></div><div><b>100</b><small>bal</small></div></div>
-    <ul class="sxrules"><li><b>1–22</b> — qapalı suallar (A–E). 4 səhv cavab 1 düz cavabı aparır, boş buraxmaq olar.</li><li><b>23–27</b> — açıq suallar: cavabı yaz və ya seç.</li><li><b>28–30</b> — həlli kağızda yaz, <b>şəklini çək</b> və yüklə.</li><li>«Başla»ya basan kimi vaxt gedir. Proqramı bağlasan da vaxt dayanmır.</li><li>Cavabların avtomatik yadda saxlanılır. Vaxt bitəndə sınaq özü təhvil verilir.</li></ul>
+    <ul class="sxrules"><li><b>1–22</b> — qapalı suallar (A–E). 4 səhv cavab 1 düz cavabı aparır, boş buraxmaq olar.</li>${meta.nw === 0 ? `<li><b>23–${meta.nq || 30}</b> — açıq suallar: cavabı yaz və ya seç.</li>` : `<li><b>23–27</b> — açıq suallar: cavabı yaz və ya seç.</li><li><b>28–30</b> — həlli kağızda yaz, <b>şəklini çək</b> və yüklə.</li>`}<li>«Başla»ya basan kimi vaxt gedir. Proqramı bağlasan da vaxt dayanmır.</li><li>Cavabların avtomatik yadda saxlanılır. Vaxt bitəndə sınaq özü təhvil verilir.</li></ul>
     <button class="go" id="sxgo">Başla</button><button class="btn g" data-lib style="margin-top:10px;width:100%">◀ Geri</button></div>`;
     $('#sxgo').onclick = async () => {
       if (!await ask(`<b>${E(meta.title)}</b> başlasın? Vaxt (${meta.dur} dəq) dərhal gedəcək.`, 'Başla', false)) return;
@@ -273,7 +282,7 @@ export function initSinaq(C) {
     const RK = att.ok ? await api.getRank(meta.id) : null, me = RK?.u?.[att.u], gs = RK?.g?.[att.group];
     app.innerHTML = `<div class="card sxres fade"><h2>${E(meta.title)}</h2>
     ${key ? `<div class="sxscore">${ring(sc / mx, 170, 14, att.ok ? 'var(--ok)' : 'var(--blue)')}<div><b id="sxsc">0</b><small>/ ${f1(mx)} bal</small><em>${att.ok ? 'Yekun bal' : '1–' + (S.MC + S.KN) + ' üzrə ilkin bal'}</em></div></div>${att.ok ? '' : `<div class="msg">✍ Yazılı hissə (${S.MC + S.KN + 1}–${Q.length}) müəllim tərəfindən yoxlanılır. Təsdiqdən sonra yekun bal burada görünəcək.</div>`}
-    <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>qapalı səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq düz</small></div>${att.ok ? `<div class="ok"><b>${String(r1(S.W)).replace('.', ',')}/${S.WN}</b><small>yazılı</small></div>` : ''}</div>`
+    <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>qapalı səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq düz</small></div>${att.ok && S.WN ? `<div class="ok"><b>${String(r1(S.W)).replace('.', ',')}/${S.WN}</b><small>yazılı</small></div>` : ''}</div>`
         : '<div class="msg">Sınaq təhvil verildi. Nəticə tezliklə görünəcək.</div>'}
     ${me ? `<div class="sxrank"><div><span>🏅</span><b>${me.rg}<small>/${gs?.n || '?'}</small></b><em>qrupda yerin</em></div><div><span>🌍</span><b>${me.ra}<small>/${RK.all.n}</small></b><em>bütün şagirdlər</em></div><div><span>📊</span><b>${f1(gs?.avg || 0)}</b><em>qrup ortalaması</em></div><div><span>🏆</span><b>${f1(gs?.max || 0)}</b><em>qrupda ən yüksək</em></div></div><p class="mt" style="font-size:12px;margin:6px 0 0">Sıralama balı təsdiqlənmiş şagirdlər arasındadır, digərləri yoxlandıqca yenilənir.</p>` : ''}
     ${rev ? '<button class="go" id="sxrv">💡 Suallara, cavablara və həllərə bax</button>' : '<p class="mt" style="margin-top:12px">Suallar və düzgün cavablar bütün qruplar yazıb qurtarandan sonra açılacaq.</p>'}
@@ -333,13 +342,15 @@ export function initSinaq(C) {
     el.innerHTML = `<div class="ah"><h2>Sınaqlar</h2><a class="btn g" href="#admin-x~an">📊 Qrup analizi</a><a class="btn g qbtn" href="#admin-x~nv">✍ Yoxlama<em id="qbadge"></em></a><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆ Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
     <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupları işarələyəndə həmin qrupun şagirdləri başlaya bilər.</p>
     ${L.length ? serChips(L, aser, 'data-aser', true) + grpTabs(L.filter(m => serOf(m) === aser), 'kp_ayr', aser, 'data-ayr', item) : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
+    // avtomatik yoxlanan sınaqların sıralamasını yenilə
+    L.filter(m => m.nw === 0).forEach(async m => { try { const A = await api.listAtt(m.id); if (!A.some(a => a.ok)) return; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); const RN = buildRank(Q, key, A), old = await api.getRank(m.id); if (JSON.stringify(RN) !== JSON.stringify({ all: old?.all, g: old?.g, u: old?.u })) await api.setRank(m.id, RN); } catch (e) { } });
     pendingAll().then(P => { const b = el.querySelector('#qbadge'); if (b && P.length) b.textContent = P.length; }).catch(() => { });
     el.querySelector('#sxf').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       let S; try { S = JSON.parse(await f.text()); if (S.kind !== 'sinaq' || !S.id || !Array.isArray(S.q) || !S.key) throw 0; } catch (er) { toast('Bu fayl sınaq faylı deyil.'); return; }
       const old = L.find(s => s.id === S.id);
       if (old && !await ask(`“${E(S.title)}” artıq var. Suallar və açar yeni faylla əvəz edilsin? (Şagird cavabları qalır.)`, 'Yenilə', false)) return;
-      try { await api.saveSinaq({ id: S.id, title: S.title, nq: S.q.length, updated: now(), ...(S.series ? { series: S.series } : {}), ...(S.year ? { year: +S.year } : {}), ...(S.no ? { no: +S.no } : {}), ...(S.cls ? { cls: String(S.cls) } : {}), ...(S.typ ? { typ: S.typ } : {}), ...(old ? {} : { dur: S.dur || 60, groups: [], review: [], order: now() }) }, S.q, S.key); if (S.series) localStorage.setItem('kp_aser', S.series); toast(old ? 'Sınaq yeniləndi ✓' : 'Sınaq əlavə olundu ✓ — qrupu seçib açın'); adminList(el); }
+      try { await api.saveSinaq({ id: S.id, title: S.title, nq: S.q.length, nw: S.q.filter(q => q.t === 'photo').length, updated: now(), ...(S.series ? { series: S.series } : {}), ...(S.year ? { year: +S.year } : {}), ...(S.no ? { no: +S.no } : {}), ...(S.cls ? { cls: String(S.cls) } : {}), ...(S.typ ? { typ: S.typ } : {}), ...(old ? {} : { dur: S.dur || 60, groups: [], review: [], order: now() }) }, S.q, S.key); if (S.series) localStorage.setItem('kp_aser', S.series); toast(old ? 'Sınaq yeniləndi ✓' : 'Sınaq əlavə olundu ✓ — qrupu seçib açın'); adminList(el); }
       catch (er) { toast(er.message); }
     };
     el.querySelectorAll('[data-aser]').forEach(b => b.onclick = () => { localStorage.setItem('kp_aser', b.dataset.aser); adminList(el); });
