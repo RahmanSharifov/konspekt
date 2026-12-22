@@ -385,7 +385,7 @@ export function initSinaq(C) {
     };
     draw();
   }
-  function RH(t) { return /^<(pre|svg) /.test(t) ? t : E(t); } // kod və ya fiqur olan bənd
+  function RH(t) { return /^<(pre|svg) /.test(t) ? t : E(t).replace(/&lt;(\/?)(sub|sup)&gt;/g, '<$1$2>').replace(/&lt;i&gt;([a-z])&lt;\/i&gt;/g, '<i>$1</i>'); } // kod və ya fiqur olan bənd
   function rvCard(q, a, key, p, imgs = [], g) {
     const k = kind(q), mark = k === 'w' ? (g != null ? `<span class="sxm ok">${gl(g)} bal</span>` : '<span class="sxm">yoxlanılır</span>') : p === 1 ? '<span class="sxm ok">✓ düz</span>' : p === -1 ? '<span class="sxm bad">✗ səhv</span>' : '<span class="sxm">boş</span>';
     let body = '';
