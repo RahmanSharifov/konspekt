@@ -323,3 +323,4 @@ html,body{overscroll-behavior-x:none}.scroll,.chips{overscroll-behavior-x:contai
 
 .osg svg,.osv svg,.osnm svg{margin:0!important;flex:none}.osdt th,.osdt td{padding:8px 6px!important;font-size:13px!important}.osdt td:last-child{white-space:nowrap}.osg b,.osg span{overflow-wrap:anywhere;font-size:14px;letter-spacing:-.01em}.osg>*{padding-inline:8px!important}
 .gant{margin:6px 0 4px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;line-height:1.45;color:var(--mut)}
+.mtc pre{margin:4px 0 0!important;font-size:13px}.mtc p:has(pre){margin-bottom:12px}
