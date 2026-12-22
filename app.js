@@ -1,2 +1,2 @@
 // köhnə keşlənmiş səhifələr üçün: həmişə eyni, tam yeni kodu yükləyir
-import './main.js?v=84';
+import './main.js?v=85';

@@ -409,6 +409,14 @@ function parseProgram(lines) {
         res.push({ line: i, s: { k: x } }); continue;
       }
       if (/^#/.test(x)) continue;
+      if (/^del\b/.test(x)) {
+        let ts = []; try {
+          const T = tokenize(x).slice(1); if (!T.length) throw new PyErr('SyntaxError', 'invalid syntax');
+          const q = new Parser(T); for (;;) { ts.push(q.expr()); if (!q.pk()) break; if (q.pk().v !== ',') throw new PyErr('SyntaxError', 'invalid syntax'); q.i++; }
+          if (ts.some(t => !['name', 'idx', 'slice'].includes(t.k))) throw new PyErr('SyntaxError', 'cannot delete expression');
+        } catch (e) { e.line = i; throw e; }
+        res.push({ line: i, s: { k: 'del', ts } }); continue;
+      }
       let st; try { st = parseLine(x); } catch (e) { e.line = i; throw e; }
       if (st) res.push({ line: i, s: st });
     }
@@ -522,6 +530,7 @@ R.get = function (id) {
 R.ev = function (n) {
   switch (n.k) {
     case 'lit': return n.v;
+    case 'lit_': return n.v;
     case 'name': return this.get(n.id);
     case 'slice': {
       const o = this.ev(n.o); if (!(isS(o) || isL(o))) throw TE(`'${tname(o)}' object is not subscriptable`);
@@ -584,7 +593,18 @@ R.exec = function (s) {
     case 'def': { const f = { user: true, fn: true, name: s.name, params: s.params, body: s.body }; this.setv(s.name, f); break; }
     case 'expr': this.ev(s.e); break;
     case 'pass': break;
+    case 'del': for (const t of s.ts) this.del(t); break;
   }
+};
+R.del = function (t) {
+  if (t.k === 'name') { this.get(t.id); if (this.Lc && this.Lc.has(t.id)) this.Lc.delete(t.id); else { this.G.delete(t.id); this.changed.add(t.id); } return; }
+  const o = this.ev(t.o), root = n => n.k === 'name' ? n.id : n.o ? root(n.o) : null, r = root(t.o);
+  if (!isL(o)) throw TE(`'${tname(o)}' object doesn't support item deletion`);
+  if (t.k === 'idx') {
+    const x = this.ev(t.x); if (!(isI(x) || isB(x))) throw TE(`list indices must be integers, not ${tname(x)}`);
+    let i = Number(num(x)); if (i < 0) i += o.length; if (i < 0 || i >= o.length) throw new PyErr('IndexError', 'list assignment index out of range'); o.splice(i, 1);
+  } else { const keep = o.slice(), ix = this.ev({ k: 'slice', o: { k: 'lit_', v: keep.map((_, j) => j) }, p: t.p }).map(Number), S = new Set(ix); o.splice(0, o.length, ...keep.filter((_, j) => !S.has(j))); }
+  if (r) this.changed.add(r);
 };
 // input gözləyəndə əmri təmiz təkrarlamaq üçün
 R.retry = function* (f, line) {
