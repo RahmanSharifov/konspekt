@@ -54,6 +54,8 @@ function heroSVG(){const h=K.hero||({'verilenler-bazasi':'db','komputerin-aparat
  return `<svg class="cyl hrw" viewBox="0 0 140 150" aria-hidden="true"><rect x="16" y="18" width="92" height="110" rx="8" fill="var(--red)"/><rect x="26" y="18" width="6" height="110" fill="#00000033"/><rect x="42" y="38" width="52" height="7" rx="3" fill="#fff" opacity=".9"/><rect x="42" y="52" width="40" height="7" rx="3" fill="#fff" opacity=".6"/><text x="68" y="100" text-anchor="middle" font-size="30" font-weight="800" fill="#fff" font-family="Inter,sans-serif">${esc((K.title||'?')[0])}</text><circle cx="112" cy="124" r="22" fill="var(--gold)"/><path d="M104 113v22l18-11z" fill="#a4373a"/></svg>`}
 let cur=0;
 // iki hissəli dərs: hissələr arasında keçid
+// Word və Excel: yuxarıda menyu yoxdur, dərs tək yolla irəliləyir
+const stepper=()=>K.step||['metnlerin-emali','elektron-cedveller'].includes(KID);
 function partBar(){const P=K.part;if(!P)return '';return `<div class="hs2"><p>Bu dərs <b>${P.of} hissədən</b> ibarətdir</p><div>${P.t.map((t,i)=>{const n=i+1,me=n===P.n,id=me?0:window.KP_SIB?.(n);return `<button class="${me?'on':''}" ${me?'aria-current="true"':id?`data-sib="${esc(id)}"`:'disabled'}><small>${n}-ci hissə${me?'':id?'':' · hələ açılmayıb'}</small><b>${esc(t)}</b></button>`}).join('<em>➜</em>')}</div></div>`}
 function home(){
  cur=0;const p=progress();
@@ -71,6 +73,7 @@ function home(){
 let PYB=[];
 function block(b){
  const [k,v,x]=b,i=k==='code'||k==='sol'?PYB.push(b)-1:0;
+ if(k==='sub'&&stepper())return `<div class="sub stp"><div class="stpl" aria-live="polite"><span></span><i>${v.map(()=>'<u></u>').join('')}</i></div>${v.map((p,j)=>`<div class="subp" data-subp="${j}" data-t="${esc(String(p.t).replace(/<[^>]+>/g,''))}" ${j?'hidden':''}><h3>${p.h||p.t}</h3>${p.b.map(q=>block(q)).join('')}</div>`).join('')}</div>`;
  if(k==='sub')return `<div class="sub"><div class="subt" role="tablist">${v.map((p,j)=>`<button role="tab" data-sub="${j}" class="${j?'':'on'}" aria-selected="${!j}">${p.t}</button>`).join('')}</div>${v.map((p,j)=>`<div class="subp" data-subp="${j}" ${j?'hidden':''}>${p.h?`<h3>${p.h}</h3>`:''}${p.b.map(q=>block(q)).join('')}</div>`).join('')}</div>`;
  if(k==='tree')return treeHTML(v,x,true);
  if(k==='code')return `<div class="w" data-py="${i}"></div>`;
@@ -118,13 +121,23 @@ function openGate(n,q,done){document.querySelector('.gate')?.remove();const g=do
  document.body.append(g);const close=()=>g.remove();g.querySelector('[data-x]').onclick=close;g.onclick=e=>{if(e.target===g)close()};addEventListener('hashchange',close,{once:true});
  bindGate(g,q,()=>{markDone(n);g.querySelector('.gr').innerHTML=`<button class="btn" data-k style="flex:1">${n<N?'Növbəti bölmə':'Bitir'}</button>`;const k=g.querySelector('[data-k]');k.onclick=()=>{close();done()};k.focus()},
   ()=>{if(!miss&&q.alt){miss=true;S.due=(S.due||[]).filter(d=>d.n!==n);S.due.push({n,at:Math.min(n+2,Math.max(quizSec(),n+1))});save()}})}
+let STEPEND=false;
+function bindDue(){const d=document.querySelector('.due');if(d){const k=+d.dataset.due,q=K.secs[k-1].gate.alt;bindGate(d,q,()=>{S.due=S.due.filter(x=>x.n!==k);save()},()=>{})}}
 function bindSec(n,s){
+ const PP=[...document.querySelectorAll('.stp [data-subp]')];
+ if(PP.length){const B=$('#doneBtn'),L=document.querySelector('.stpl'),R=L.parentNode,[bk,fw]=document.querySelectorAll('.nav .nb'),nx=()=>n<N?go(n+1):home();let at=0;fw.remove();bk.disabled=false;bk.removeAttribute('data-go');bk.setAttribute('aria-label','Geri');
+  const Pre=[...R.parentNode.children].filter(x=>x!==R&&!x.matches('.sh')&&(x.compareDocumentPosition(R)&4));{const h=PP[0].querySelector('h3');if(h&&h.textContent.trim()===s.t)h.remove()}
+  const show=(j,sc)=>{at=j;Pre.forEach(x=>x.hidden=j>0);PP.forEach((p,k)=>p.hidden=k!==j);L.querySelector('span').textContent=`${j+1} / ${PP.length}`;L.querySelectorAll('u').forEach((u,k)=>u.className=k<=j?'on':'');const e=j===PP.length-1;B.classList.toggle('done',e&&isDone(n));if(e)B.innerHTML=(isDone(n)?'✓ Oxunub':'Oxudum ✓')+(n<N?' · növbəti bölmə':'');else B.textContent='Davamı: '+PP[j+1].dataset.t;bk.style.visibility=n===1&&!j?'hidden':'';if(sc)scrollTo({top:0})};
+  bk.onclick=()=>{if(at)show(at-1,true);else if(n>1){STEPEND=true;go(n-1)}};
+  B.onclick=()=>{if(at<PP.length-1)return show(at+1,true);if(!isDone(n)&&s.gate)return openGate(n,s.gate,nx);markDone(n);nx()};
+  show(STEPEND?PP.length-1:0);STEPEND=false;bindDue();return}
+ STEPEND=false;
  const B=$('#doneBtn'),next=()=>n<N?go(n+1):home(),T=[...document.querySelectorAll('.subt [data-sub]')],seen=new Set([0]);let at=0;
  const lab=()=>{if(T.length&&!isDone(n)&&seen.size<T.length){const j=T.findIndex((_,k)=>!seen.has(k));B.textContent='Davamı: '+T[j].textContent;return j}B.innerHTML=(isDone(n)?'✓ Oxunub':'Oxudum ✓')+(n<N?' · növbəti':'');return -1};
  const show=(j,sc)=>{at=j;seen.add(j);T.forEach((b,k)=>{b.classList.toggle('on',k===j);b.classList.toggle('sn',seen.has(k)&&k!==j);b.setAttribute('aria-selected',k===j)});document.querySelectorAll('[data-subp]').forEach(p=>p.hidden=+p.dataset.subp!==j);const r=T[j].parentNode;r.scrollTo({left:T[j].offsetLeft-40,behavior:'smooth'});if(sc)scrollTo({top:r.parentNode.getBoundingClientRect().top+scrollY-76});lab()};
  T.forEach((b,j)=>b.onclick=()=>show(j,true));lab();
  B.onclick=()=>{const j=lab();if(j>=0)return show(j,true);if(!isDone(n)&&s.gate)return openGate(n,s.gate,next);markDone(n);next()};
- const d=document.querySelector('.due');if(d){const k=+d.dataset.due,q=K.secs[k-1].gate.alt;bindGate(d,q,()=>{S.due=S.due.filter(x=>x.n!==k);save()},()=>{})}
+ bindDue();
 }
 function section(n){
  cur=n;const s=K.secs[n-1];
