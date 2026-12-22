@@ -1,11 +1,11 @@
-import * as DB from './db.js?v=72';
+import * as DB from './db.js?v=73';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=72';
-import { initTeach } from './live.js?v=72';
-import { art, artOf, palOf, mosaic, IC } from './ui.js?v=72';
+import { initSinaq } from './sinaq.js?v=73';
+import { initTeach } from './live.js?v=73';
+import { art, artOf, palOf, mosaic, IC } from './ui.js?v=73';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=72'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=73'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
 const $ = s => document.querySelector(s);
@@ -258,12 +258,16 @@ async function aStud(el) {
   const all = all0.sort((a, b) => a.name.localeCompare(b.name, 'az'));
   const DV = Object.fromEntries(devs.map(x => [x.id, x.d || {}])), LG = Object.fromEntries(logs.map(x => [x.id, x]));
   const alertOf = u => { const l = LG[u]; return l?.alert && l.alert > (l.seen || 0) ? l : null; };
-  const nAlert = all.filter(s => alertOf(s.id)).length;
+  const AL = all.filter(s => alertOf(s.id)).sort((a, b) => LG[b.id].alert - LG[a.id].alert);
+  const alRow = s => {
+    const l = LG[s.id], F = (l.e || []).filter(x => !x.ok && x.t > (l.seen || 0)), f = F.at(-1), own = Object.values(DV[s.id] || {}), md = x => /^(.+ \(.+\)) · /.exec(x || '')?.[1], same = f && md(f.label) && own.some(o => md(o.label) === md(f.label));
+    return `<li data-al="${E(s.id)}"><button class="alnm" data-go title="Siyahıda göstər"><b>${E(s.name)}</b><small>${E(GROUPS.find(g => g.id === s.group)?.name || '')}</small></button><div class="alin"><span>⛔ Girmək istəyən: <b>${E(f?.label || 'naməlum cihaz')}</b> · ${fmtDate(l.alert)}${F.length > 1 ? ` · ${F.length} dəfə` : ''}</span><span>📱 Bağlı cihaz: ${own.length ? own.map(o => E(o.label)).join(', ') : 'yoxdur'}</span>${same ? '<em>Telefonun modeli eynidir: ola bilsin, başqa brauzerdən girib.</em>' : ''}</div><div class="alb"><button class="btn" data-rst>Cihazı sıfırla</button><button class="btn g" data-cls>Bağla</button></div></li>`;
+  };
   const list = sFilter ? all.filter(s => s.group === sFilter) : all;
   const weak = list.filter(s => weakPw(s.pw));
   el.innerHTML = `<div class="ah"><h2>Şagirdlər</h2><button class="btn" id="addB">＋ Şagird</button><button class="btn g" id="bulkB">Siyahı ilə</button></div>
   ${GROUPS.length ? '' : '<div class="err">Əvvəlcə “Qruplar” bölməsində qrup yaradın.</div>'}
-  ${nAlert ? `<div class="err">⚠ ${nAlert} şagirdin hesabına başqa cihazdan giriş cəhdi olub. Aşağıda ⚠ işarəli şagirdə baxın.</div>` : ''}
+  ${AL.length ? `<section class="alp"><h3>⚠ ${AL.length} şagirdin hesabına başqa cihazdan giriş cəhdi olub</h3><p>Şagird telefonunu və ya brauzerini dəyişibsə, cihazı sıfırlayın. Dəyişməyibsə, ola bilsin, girişini başqasına verib. O cihaz içəri buraxılmayıb, xəbərdarlığı bağlaya bilərsiniz.</p><ul>${AL.map(alRow).join('')}</ul></section>` : ''}
   <div id="form"></div>
   <div class="row" style="margin:0 0 10px"><select class="sel" id="flt" style="max-width:280px"><option value="">Bütün qruplar</option>${GROUPS.map(g => `<option value="${E(g.id)}" ${g.id === sFilter ? 'selected' : ''}>${E(g.name)}</option>`).join('')}</select>${list.length ? '<button class="ib" id="cpAll">📋 Hamısının girişini kopyala</button>' : ''}${weak.length ? `<button class="ib" id="pwAll">🔑 Zəif şifrələri yenilə (${weak.length})</button>` : ''}</div>
   ${list.length ? list.map(s => `<div class="it" data-u="${E(s.id)}"><div class="tt"><b><a class="sclink" href="#admin-s~${encodeURIComponent(s.id)}" title="Sınaq kartı">${E(s.name)}</a>${s.active ? '' : ' <small style="color:var(--bad)">· dayandırılıb</small>'}<br><span class="mt mono" style="font-weight:500">${E(s.id)} · <span class="pw" data-pw="${E(s.pw)}">••••••</span></span> <a class="scmini" href="#admin-s~${encodeURIComponent(s.id)}">📈 Sınaq kartı</a> <button class="ib" data-eye style="height:28px;min-width:28px;padding:0 4px;display:inline-grid;place-items:center;vertical-align:middle" aria-label="Şifrəni göstər" title="Şifrəni göstər">${EYE}</button></b><label class="sw" title="Aktiv"><input type="checkbox" data-act ${s.active ? 'checked' : ''}></label></div>
@@ -312,6 +316,13 @@ async function aStud(el) {
       form.querySelector('#bcp').onclick = () => copy(txt); form.querySelector('#bok').onclick = () => aStud(el);
     };
   };
+  const resetDev = async s => { if (!await ask(`${E(s.name)} hesabının cihaz bağlantısı silinsin? Növbəti dəfə hansı cihazdan girsə, o cihaz bağlanacaq.`, 'Sıfırla', false)) return; await api.resetDevices(s.id); toast('Cihaz sıfırlandı'); aStud(el); };
+  el.querySelectorAll('[data-al]').forEach(li => {
+    const s = all.find(x => x.id === li.dataset.al);
+    li.querySelector('[data-rst]').onclick = () => resetDev(s);
+    li.querySelector('[data-cls]').onclick = async () => { await api.clearAlert(s.id); aStud(el); };
+    li.querySelector('[data-go]').onclick = async () => { if (sFilter && s.group !== sFilter) { sFilter = ''; await aStud(el); } const it = el.querySelector(`.it[data-u="${CSS.escape(s.id)}"]`); if (!it) return; if (it.querySelector('[data-dv]').hidden) it.querySelector('[data-dev]').click(); it.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  });
   el.querySelectorAll('.it[data-u]').forEach(tr => {
     const u = tr.dataset.u, s = all.find(x => x.id === u);
     tr.querySelector('[data-eye]').onclick = e => { const p = tr.querySelector('.pw'), show = p.textContent.startsWith('•'); p.textContent = show ? p.dataset.pw : '••••••'; e.currentTarget.innerHTML = show ? EYE_OFF : EYE; e.currentTarget.title = show ? 'Şifrəni gizlət' : 'Şifrəni göstər'; };
@@ -327,7 +338,7 @@ async function aStud(el) {
         <b>Bağlı cihaz:</b> ${dv.length ? dv.map(([id, x]) => `<div style="margin:4px 0">📱 ${E(x.label)}<br><small style="color:var(--mut)">ilk giriş: ${fmtDate(x.first)} · son: ${fmtDate(x.last)}</small></div>`).join('') : '<span style="color:var(--mut)"> hələ yoxdur — ilk girdiyi cihaz bağlanacaq</span>'}
         <div style="margin-top:10px"><b>Son girişlər:</b>${lg.length ? lg.map(x => `<div style="display:flex;gap:6px;margin-top:4px">${x.ok ? '✅' : '⛔'}<span>${E(x.label)}<br><small style="color:var(--mut)">${fmtDate(x.t)}${x.ok ? '' : ' · bağlandı'}</small></span></div>`).join('') : ' <span style="color:var(--mut)">yoxdur</span>'}</div>
         <div class="row" style="margin-top:10px"><button class="btn" data-rd>Cihazı sıfırla</button>${al ? '<button class="btn g" data-ca>Xəbərdarlığı bağla</button>' : ''}</div></div>`;
-      box.querySelector('[data-rd]').onclick = async () => { if (!await ask(`${E(s.name)} hesabının cihaz bağlantısı silinsin? Növbəti dəfə hansı cihazdan girsə, o cihaz bağlanacaq.`, 'Sıfırla', false)) return; await api.resetDevices(u); toast('Cihaz sıfırlandı'); aStud(el); };
+      box.querySelector('[data-rd]').onclick = () => resetDev(s);
       box.querySelector('[data-ca]')?.addEventListener('click', async () => { await api.clearAlert(u); aStud(el); });
     };
     tr.querySelector('[data-rs]').onclick = async e => { if (!await ask(`${E(s.name)} üçün yeni şifrə yaradılsın? Köhnə şifrə işləməyəcək.`, 'Yarat', false)) return; const pw = randPw(); busy(e.target, true); try { await api.resetPassword(u, pw); s.pw = pw; copy(loginText(s)); aStud(el); } catch (er) { busy(e.target, false); toast(er.message); } };
