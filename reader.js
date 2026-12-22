@@ -16,9 +16,12 @@ const partOf=n=>K.parts.filter(p=>p.from<=n).pop();
 // xüsusi vurğulanan qruplar (giriş, sistem, çıxış, məhsuldarlıq): parts[].k
 const pic=d=>`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const PIC={in:pic('<rect x="16" y="5" width="12" height="22" rx="3"/><path d="M3 16h15M13 11l5 5-5 5"/>'),out:pic('<rect x="4" y="5" width="12" height="22" rx="3"/><path d="M13 16h15M23 11l5 5-5 5"/>'),core:pic('<rect x="9" y="9" width="14" height="14" rx="3"/><path d="M13 4v5M19 4v5M13 23v5M19 23v5M4 13h5M4 19h5M23 13h5M23 19h5"/>'),gear:pic('<circle cx="16" cy="16" r="8.500"/><circle cx="16" cy="16" r="3"/><path stroke-width="4.500" stroke-linecap="butt" d="M16 3v4.500M16 24.500V29M3 16h4.500M24.500 16H29M6.800 6.800L10 10M22 22l3.200 3.200M25.200 6.800L22 10M10 22l-3.200 3.200"/>'),table:pic('<rect x="4" y="5" width="24" height="22" rx="3"/><path d="M4 12h24M4 19.500h24M13 12v15"/>'),query:pic('<circle cx="14" cy="14" r="9"/><path d="M21 21l7 7"/>'),form:pic('<rect x="5" y="4" width="22" height="24" rx="3"/><path d="M10 11h12M10 17h12M10 23h5"/>'),print:pic('<path d="M9 12V4h14v8M9 23H4V12h24v11h-5"/><rect x="9" y="19" width="14" height="9"/>'),apps:pic('<rect x="4" y="4" width="10" height="10" rx="2.500"/><rect x="18" y="4" width="10" height="10" rx="2.500"/><rect x="4" y="18" width="10" height="10" rx="2.500"/><circle cx="23" cy="23" r="5"/>'),code:pic('<path d="M10 9l-7 7 7 7M22 9l7 7-7 7M18 5l-4 22"/>'),perf:pic('<path d="M5 23a12 12 0 1 1 22 0"/><path d="M16 20l6-8"/>')};
-function partTop(n){const p=partOf(n);if(!p.k)return '';const i=K.parts.indexOf(p),to=(K.parts[i+1]?.from||N+1)-1,F=K.parts.filter(q=>['in','core','out'].includes(q.k)),O=K.map==='objects'?K.parts.filter(q=>q.k):(K.map==='classes'?['core','in','out']:['in','core','out']).map(k=>F.find(q=>q.k===k)).filter(Boolean);
- const cls=!!K.map;const map=O.length>=3?`<div class="flw" aria-label="Dərsin hissələri">${O.map(q=>`<button data-go="${q.from}" class="k-${q.k} ${p===q||(!cls&&(p.k===q.k||p.k==='perf'))?'on':''}">${PIC[q.ic||q.k]}<span>${esc(q.s||q.t)}</span></button>`).join(cls?'':'<em>➜</em>')}</div>`:'';
- return n===p.from?`<div class="ptop k-${p.k}">${PIC[p.ic||p.k]}<div><small>${esc(p.n||'Yeni hissə başlayır')}</small><b>${esc(p.t)}</b><p>${esc(p.l||p.d||'')}</p>${to>n?`<ol>${K.secs.slice(n-1,to).map((s,j)=>`<li>${n+j}. ${esc(s.t)}</li>`).join('')}</ol>`:''}</div></div>${map}`:map}
+function partTop(n){const p=partOf(n);if(!p.k||n!==p.from)return '';const i=K.parts.indexOf(p),to=(K.parts[i+1]?.from||N+1)-1;
+ return `<div class="ptop k-${p.k}">${PIC[p.ic||p.k]}<div><small>${esc(p.n||'Yeni hissə başlayır')}</small><b>${esc(p.t)}</b><p>${esc(p.l||p.d||'')}</p>${to>n?`<ol>${K.secs.slice(n-1,to).map((s,j)=>`<li>${n+j}. ${esc(s.t)}</li>`).join('')}</ol>`:''}</div></div>`}
+// başlığın üstündəki yol: menyu deyil, yalnız "haradasan"
+function crumb(n){const p=partOf(n),F=['in','core','out'].map(k=>K.parts.find(q=>q.k===k)).filter(q=>q&&q.s);
+ const t=!K.map&&F.length>=2&&F.includes(p)?`<span class="crm">${F.slice().sort((a,b)=>a.from-b.from).map(q=>q===p?`<b>${esc(q.s)}</b>`:`<i>${esc(q.s)}</i>`).join('<em>›</em>')}</span>`:esc(p.t);
+ return `<span class="tag">${t} · Bölmə ${n} / ${N}</span>`}
 function secBtn(n,cls=''){const s=K.secs[n-1];return `<button class="sec ${isDone(n)?'done':''} ${cls}" data-go="${n}"><span class="num">${isDone(n)?'✓':n}</span><span class="t">${esc(s.t)}</span></button>`}
 function secList(cur){let h='';K.parts.forEach((p,i)=>{const to=(K.parts[i+1]?.from||N+1)-1;h+=p.k?`<div class="part partb k-${p.k}">${PIC[p.ic||p.k]||''}<div><b>${esc(p.t)}</b><small>${esc(p.d||'')}</small></div></div>`:`<div class="part">${esc(p.t)}</div>`;for(let n=p.from;n<=to;n++)h+=secBtn(n,n===cur?'cur':'')});return h}
 function progress(){const p=Math.round(S.done.length/N*100);$('#pbar').style.width=p+'%';$('#side').innerHTML=secList(cur);return p}
@@ -29,6 +32,8 @@ const PYHERO=`<svg class="cyl pyh" viewBox="0 0 140 150" aria-hidden="true"><rec
 const PYL={
  'python-2-sert-operatoru':[['k','if '],['w','x > 5:'],['_','  '],['b','print'],['w','("A")'],['_',''],['k','else'],['w',':'],['_','  '],['b','print'],['w','("B")']],
  'python-3-while-dovru':[['k','while '],['w','i <= 5:'],['_','  '],['b','print'],['w','(i)'],['_','  '],['w','i = i + '],['n','1']],
+ 'python-5a-setirler':[['w','x = '],['n','"Python"'],['_',''],['b','print'],['w','(x['],['n','0'],['w','])'],['_',''],['b','print'],['w','(x['],['n','1:4'],['w','])'],['_',''],['b','print'],['w','(x[::'],['n','-1'],['w','])']],
+ 'python-5b-setirler':[['w','x = '],['n','"salam"'],['_',''],['w','x.'],['b','upper'],['w','()'],['_',''],['w','x.'],['b','find'],['w','('],['n','"l"'],['w',')'],['_',''],['w','x.'],['b','count'],['w','('],['n','"a"'],['w',')']],
  'python-4-for-dovru':[['k','for '],['w','i '],['k','in '],['b','range'],['w','('],['n','5'],['w','):'],['_','  '],['b','print'],['w','(i)'],['_','  '],['w','s = s + i']]};
 function pyHero(L){const C={k:'#d494ff',w:'#e9e9ea',b:'#7fb0ff',n:'#ffb46b'};const lines=[[]];
  for(const [c,t] of L){if(c==='_'){lines.push(t?[['w',t]]:[]);continue}lines[lines.length-1].push([c,t])}
@@ -48,6 +53,8 @@ function heroSVG(){const h=K.hero||({'verilenler-bazasi':'db','komputerin-aparat
  if(h==='db')return CYL;
  return `<svg class="cyl hrw" viewBox="0 0 140 150" aria-hidden="true"><rect x="16" y="18" width="92" height="110" rx="8" fill="var(--red)"/><rect x="26" y="18" width="6" height="110" fill="#00000033"/><rect x="42" y="38" width="52" height="7" rx="3" fill="#fff" opacity=".9"/><rect x="42" y="52" width="40" height="7" rx="3" fill="#fff" opacity=".6"/><text x="68" y="100" text-anchor="middle" font-size="30" font-weight="800" fill="#fff" font-family="Inter,sans-serif">${esc((K.title||'?')[0])}</text><circle cx="112" cy="124" r="22" fill="var(--gold)"/><path d="M104 113v22l18-11z" fill="#a4373a"/></svg>`}
 let cur=0;
+// iki hissəli dərs: hissələr arasında keçid
+function partBar(){const P=K.part;if(!P)return '';return `<div class="hs2"><p>Bu dərs <b>${P.of} hissədən</b> ibarətdir</p><div>${P.t.map((t,i)=>{const n=i+1,me=n===P.n,id=me?0:window.KP_SIB?.(n);return `<button class="${me?'on':''}" ${me?'aria-current="true"':id?`data-sib="${esc(id)}"`:'disabled'}><small>${n}-ci hissə${me?'':id?'':' · hələ açılmayıb'}</small><b>${esc(t)}</b></button>`}).join('<em>➜</em>')}</div></div>`}
 function home(){
  cur=0;const p=progress();
  const next=[...Array(N)].map((_,i)=>i+1).find(n=>!isDone(n))||1;
@@ -56,7 +63,7 @@ function home(){
  <div class="stats"><div class="stat"><b>${S.done.length}/${N}</b><span>bölmə oxunub</span></div><div class="stat"><b>${p}%</b><span>irəliləyiş</span></div><div class="stat"><b>${S.best==null?'—':S.best+'/'+(K.quiz?.length||0)}</b><span>ən yaxşı test</span></div></div>
  <button class="go" data-go="${next}">${S.done.length?'Davam et':'Başla'} · ${next}. ${esc(K.secs[next-1].t)}</button>
  ${K.know0?`<div class="cb know"><div class="ct">💡 BİLİRSƏNMİ?</div>${K.know0}</div>`:''}
- ${secList(-1)}
+ ${partBar()}${secList(-1)}
  <p class="foot">© Rəhman Şərifov · ${K.cat==='py'?'Python':'İnformatika'}</p>`;
  scrollTo(0,0);
 }
@@ -122,8 +129,8 @@ function bindSec(n,s){
 function section(n){
  cur=n;const s=K.secs[n-1];
  PYB=[];
- $('#app').innerHTML=`<div class="fade"><div class="sh"><span class="tag">${esc(partOf(n).k?partOf(n).t:partOf(n).t.split(' ')[0].replace(/,$/,''))} · Bölmə ${n} / ${N}</span><h2>${esc(s.t)}</h2></div>${partTop(n)}${dueHTML(n)}${s.b.map(b=>block(b)).join('')}</div>
- <div class="nav"><div><button class="nb" data-go="${n-1||''}" ${n===1?'disabled':''} aria-label="Əvvəlki">◀</button><button class="go ${isDone(n)?'done':''}" id="doneBtn">${isDone(n)?'✓ Oxunub':'Oxudum ✓'}${n<N?' · növbəti':''}</button><button class="nb" data-go="${n<N?n+1:''}" ${n===N?'disabled':''} aria-label="Növbəti">▶</button></div></div>`;
+ $('#app').innerHTML=`<div class="fade"><div class="sh">${crumb(n)}<h2>${esc(s.t)}</h2></div>${partTop(n)}${dueHTML(n)}${s.b.map(b=>block(b)).join('')}</div>
+ <div class="nav"><div><button class="nb" data-go="${n-1||''}" ${n===1?'disabled':''} aria-label="Əvvəlki bölmə"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="go ${isDone(n)?'done':''}" id="doneBtn">${isDone(n)?'✓ Oxunub':'Oxudum ✓'}${n<N?' · növbəti':''}</button><button class="nb" data-go="${n<N?n+1:''}" ${n===N?'disabled':''} aria-label="Növbəti bölmə"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>`;
  progress();
  document.querySelectorAll('[data-py]').forEach(d=>{try{const b=PYB[+d.dataset.py];PY.mount(d,Object.assign({code:b[1]},b[2]||{}))}catch(e){d.innerHTML='<div class="msg bad">Kod hissəsi açılmadı.</div>';console.error(e)}});
  document.querySelectorAll('[data-w="testBank"],[data-w="pyBank"]').forEach(d=>{if(!window.KP_BANK_OK){d.removeAttribute('data-w');d.innerHTML=`<div class="msg" style="text-align:center;padding:22px 14px;background:var(--pan)"><div style="font-size:40px">🔒</div><b>Test bankı hələ bağlıdır.</b><br>Müəllim bu dərsi keçəndən sonra açacaq.</div>`}});
@@ -138,13 +145,10 @@ window.Reader={open(id,data,prog,n){if(KID!==id){K=data;KID=id;N=K.secs.length;S
  n>=1&&n<=N?section(n):home()},state:()=>S,close(){cur=0;KID=null}};
 
 document.addEventListener('click',e=>{
+ const sb=e.target.closest('[data-sib]');if(sb){location.hash='k-'+sb.dataset.sib;return}
  const g=document.body.classList.contains('rd')&&e.target.closest('[data-go]');if(g&&g.dataset.go!==''){go(+g.dataset.go);return}
  const r=e.target.closest('[data-replay]');if(r){const c=r.parentElement;c.innerHTML=c.innerHTML;}
 });
-// sürüşdürmə ilə keçid
-{let sx=0,sy=0,ok=false;
- addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;ok=cur>0&&!e.target.closest('.w,.scroll,input,select')},{passive:true});
- addEventListener('touchend',e=>{if(!ok)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>90&&Math.abs(dy)<50){if(dx<0&&cur<N)go(cur+1);if(dx>0&&cur>1)go(cur-1)}},{passive:true});}
 
 // ===== kiçik köməkçilər =====
 const head=(t,tag='İNTERAKTİV')=>`<div class="wh"><i>${tag}</i>${t}</div>`;

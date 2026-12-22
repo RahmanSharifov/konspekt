@@ -269,6 +269,9 @@ const toNum = (v, f) => { if (!isN(v)) throw TE(`must be real number, not ${tnam
 // ---------- sətir və siyahı metodları ----------
 const needS = (v, m) => { if (!isS(v)) throw TE(`must be str, not ${tname(v)}`); return v; };
 const A0 = (a, n, m) => { if (a.length > n) throw TE(`${m}() takes at most ${n} argument${n === 1 ? '' : 's'} (${a.length} given)`); };
+// find, index, count: başlanğıc və son indeks (mənfi də ola bilər)
+const SE = (o, a) => { const n = o.length, f = (v, d) => { if (v == null) return d; let i = Number(toInt(v)); return i < 0 ? Math.max(0, i + n) : i; }; return [f(a[1], 0), Math.min(n, f(a[2], n))]; };
+const FI = (o, a, last) => { const t = needS(a[0]), [b, e] = SE(o, a); if (b > o.length || b > e) return -1; const i = o.slice(b, e)[last ? 'lastIndexOf' : 'indexOf'](t); return i < 0 ? -1 : i + b; };
 const SM = {
   upper: (o, a) => (A0(a, 0, 'upper'), o.toUpperCase()), lower: (o, a) => (A0(a, 0, 'lower'), o.toLowerCase()),
   capitalize: o => o ? o[0].toUpperCase() + o.slice(1).toLowerCase() : o,
@@ -277,10 +280,10 @@ const SM = {
   lstrip: o => o.replace(/^\s+/, ''), rstrip: o => o.replace(/\s+$/, ''),
   split: (o, a) => { if (a[0] == null) return o.split(/\s+/).filter(x => x); const d = needS(a[0]); if (!d) throw VE('empty separator'); return o.split(d); },
   join: (o, a) => { const L = [...iter(a[0])]; L.forEach((x, i) => { if (!isS(x)) throw TE(`sequence item ${i}: expected str instance, ${tname(x)} found`); }); return L.join(o); },
-  count: (o, a) => { const t = needS(a[0]); if (!t) return BigInt(o.length + 1); return BigInt(o.split(t).length - 1); },
-  find: (o, a) => BigInt(o.indexOf(needS(a[0]))),
-  index: (o, a) => { const i = o.indexOf(needS(a[0])); if (i < 0) throw VE('substring not found'); return BigInt(i); },
-  replace: (o, a) => o.split(needS(a[0])).join(needS(a[1])),
+  count: (o, a) => { const t = needS(a[0]), [b, e] = SE(o, a); if (b > o.length || b > e) return 0n; const p = o.slice(b, e); return t ? BigInt(p.split(t).length - 1) : BigInt(p.length + 1); },
+  find: (o, a) => BigInt(FI(o, a)), rfind: (o, a) => BigInt(FI(o, a, 1)), rindex: (o, a) => { const i = FI(o, a, 1); if (i < 0) throw VE('substring not found'); return BigInt(i); },
+  index: (o, a) => { const i = FI(o, a); if (i < 0) throw VE('substring not found'); return BigInt(i); },
+  replace: (o, a) => { const x = needS(a[0]), y = needS(a[1]); let n = a[2] == null ? -1 : Number(toInt(a[2])); if (n < 0) return x ? o.split(x).join(y) : y + [...o].map(c => c + y).join(''); let r = '', p = 0; while (n-- > 0 && x) { const i = o.indexOf(x, p); if (i < 0) break; r += o.slice(p, i) + y; p = i + x.length; } return r + o.slice(p); },
   startswith: (o, a) => o.startsWith(needS(a[0])), endswith: (o, a) => o.endsWith(needS(a[0])),
   isdigit: o => /^[0-9]+$/.test(o), isalpha: o => /^\p{L}+$/u.test(o), isalnum: o => /^[\p{L}0-9]+$/u.test(o),
   isupper: o => /\p{L}/u.test(o) && o === o.toUpperCase(), islower: o => /\p{L}/u.test(o) && o === o.toLowerCase(), isspace: o => /^\s+$/.test(o),
