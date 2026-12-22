@@ -1,13 +1,14 @@
-import * as DB from './db.js?v=75';
+import * as DB from './db.js?v=76';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=75';
-import { initTeach } from './live.js?v=75';
-import { art, artOf, palOf, mosaic, IC } from './ui.js?v=75';
+import { initSinaq } from './sinaq.js?v=76';
+import { initTeach } from './live.js?v=76';
+import { art, artOf, palOf, mosaic, IC } from './ui.js?v=76';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=75'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=76'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
+const VER = '76';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,7 +53,7 @@ function setMode(rd) { document.body.classList.remove('admw', 'uh'); $('#unav')?
 if (DEMO) document.body.insertAdjacentHTML('afterbegin', '<div class="demo">DEMO rejimi — Firebase hələ qoşulmayıb, məlumatlar yalnız bu brauzerdə saxlanır</div>');
 
 $('#homeBtn').onclick = () => { location.hash = ME?.role === 'admin' ? 'admin' : BACK; if (location.hash === '' || location.hash === '#admin') route(); };
-$('#outBtn').onclick = async () => { if (await ask('Hesabdan çıxmaq istəyirsiniz?', 'Çıx', false)) { location.hash = ''; api.logout(); } };
+$('#outBtn').onclick = async () => { if (await ask('Hesabdan çıxmaq istəyirsiniz?', 'Çıx', false)) { location.hash = ''; HOME.clear(); api.logout(); } };
 document.addEventListener('click', e => { if (e.target.closest('[data-lib]')) location.hash = ME?.role === 'admin' ? 'admin-k' : BACK; });
 addEventListener('hashchange', route);
 
@@ -60,14 +61,31 @@ const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke=
 const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 // ---------- giriş ----------
 let loginMsg = '';
+// şagirdin ana səhifəsi: son nüsxə dərhal görünür, arxada yenilənir
+let FRESH = null;
+const HOME = {
+  get(u) { try { const h = JSON.parse(localStorage.getItem('kp_home')); return h && h.u === u.username && h.g === u.group && h.VER === VER ? h : null; } catch (e) { return null; } },
+  put(u, D) { try { localStorage.setItem('kp_home', JSON.stringify({ u: u.username, g: u.group, VER, G: GROUPS, P: PROG, K: D.K, sns: D.sns })); } catch (e) { } },
+  clear() { try { localStorage.removeItem('kp_home'); } catch (e) { } }
+};
+async function refreshHome(u, h) {
+  await FRESH; let D; try { D = await sData(true); } catch (e) { return; }
+  if (ME !== u) return;
+  const v = student.last, same = JSON.stringify([h.K, h.sns, h.G, h.P]) === JSON.stringify([D.K, D.sns, GROUPS, PROG]);
+  if (!same && document.body.classList.contains('uh') && v && v !== 'sinaqlar') student(v);
+}
 api.onUser(async (u, msg) => {
   if (u?.role !== 'admin') liveStop();
   ME = u; loginMsg = msg || '';
   $('#homeBtn').hidden = $('#outBtn').hidden = !u;
   $('#who').textContent = u ? u.name : 'Rəhman Şərifov';
   if (u) {
-    try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; }
-    if (u.role === 'student') { try { PROG = (await api.getProgress()).k || {}; } catch (e) { PROG = {}; } }
+    if (u.role === 'student') {
+      const h = HOME.get(u); SDATA = null; PROG = {}; GROUPS = [];
+      // irəliləyişin təzəsi gəlməmiş dərs açılmır (köhnə nüsxə yenisini əvəz etməsin)
+      FRESH = Promise.all([api.listGroups().then(g => { GROUPS = sortG(g); }).catch(() => { }), api.getProgress().then(p => { PROG = p.k || {}; }).catch(() => { })]);
+      if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns }; colorK(h.K); refreshHome(u, h); } else await FRESH;
+    } else { FRESH = null; HOME.clear(); api.listKonspekts().catch(() => { }); try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; } }
   }
   LT.user(u);
   route();
@@ -97,7 +115,7 @@ async function route() {
   if (ME === null) return loginView();
   const h = location.hash.slice(1);
   const sm = h.match(/^s-([a-z0-9-]+)$/);
-  if (sm) return SX.exam(sm[1]);
+  if (sm) { if (ME.role !== 'admin') { await api.ready?.(); if (location.hash.slice(1) !== h) return; } return SX.exam(sm[1]); }
   SX.leave();
   if (h === 'sehv' && ME.role !== 'admin') return SX.mistakes();
   if (ME.role !== 'admin' && ['dersler', 'sinaqlar', 'men'].includes(h)) return student(h);
@@ -109,15 +127,19 @@ async function route() {
 
 const META = {}, KCOL = {}; let BACK = '', DRAW = 0;
 async function openK(id, n) {
+  const at = location.hash.slice(1);
   try {
     if (!KCACHE[id]) { setMode(false); app.innerHTML = '<p style="padding:40px 0;color:var(--mut)">Konspekt yüklənir…</p>'; KCACHE[id] = await api.getKonspekt(id); }
-    setMode(true);
+    if (ME.role !== 'admin') await FRESH;
     if (ME.role === 'admin') window.KP_BANK_OK = true;
     else {
       if (!META.t || Date.now() - META.t > 30000) { try { META.list = await api.myKonspekts(); META.t = Date.now(); } catch (e) { } }
       const m = (META.list || []).find(k => k.id === id); window.KP_BANK_OK = !!m && (m.bankGroups || []).includes(ME.group);
       const K = KCACHE[id]; if (!window.KP_BANK_OK) delete K.bank; else if (!K.bank && m.hasBank) { const b = await api.getBank?.(id); if (b) K.bank = b; else window.KP_BANK_OK = false; }
     }
+    await window.kpNeed(KCACHE[id]);
+    if (location.hash.slice(1) !== at) return; // bu arada başqa yerə keçilib
+    setMode(true);
     document.documentElement.style.setProperty('--cv', palOf((KCOL[id] ??= 0))[0]);
     window.Reader.open(id, KCACHE[id], PROG[id], n);
   } catch (e) { setMode(false); app.innerHTML = `<div class="empty">${E(e.message)}<br><br><button class="btn" data-lib>◀ Geri</button></div>`; }
@@ -127,20 +149,21 @@ let pt = null;
 window.onKProgress = (kid, S) => {
   if (ME?.role !== 'student') return;
   PROG[kid] = { done: S.done, best: S.best, ...(S.v ? { v: S.v } : {}) };
-  clearTimeout(pt); pt = setTimeout(() => api.saveProgress(kid, PROG[kid]).catch(() => { }), 1500);
+  clearTimeout(pt); pt = setTimeout(async () => { try { await api.saveProgress(kid, PROG[kid]); } catch (e) { } pt = null; }, 1500);
 };
 
 // ---------- şagird ----------
 const secTotal = k => { let loc = {}; try { loc = JSON.parse(localStorage.getItem('kp_' + k.id) || '{}'); } catch (e) { } const m = window.kpMig || (x => x); return new Set([...(m(PROG[k.id], k)?.done || []), ...(m(loc, k).done || [])]).size; };
 const NAV = [['ana', 'Ana', 'home', ''], ['dersler', 'Dərslər', 'ders', 'dersler'], ['sinaqlar', 'Sınaqlar', 'sinaq', 'sinaqlar'], ['men', 'Mən', 'men', 'men']];
 let SDATA = null;
-async function sData() {
-  if (SDATA && SDATA.u === ME.username && Date.now() - SDATA.t < 30e3) return SDATA;
+async function sData(fresh) {
+  if (!fresh && SDATA && SDATA.u === ME.username && Date.now() - SDATA.t < 30e3) return SDATA;
   const [ks, sns] = await Promise.all([api.myKonspekts(), SX.mySinaqs().catch(() => [])]);
-  const K = sortK(ks.filter(k => (k.groups || []).includes(ME.group))), n = { info: 0, py: 0 };
-  K.forEach(k => { const c = catOf(k); KCOL[k.id] = c === 'py' ? 3 + n.py * 3 : n.info; n[c]++; });
-  return SDATA = { u: ME.username, t: Date.now(), K, sns };
+  const K = sortK(ks.filter(k => (k.groups || []).includes(ME.group))), u = ME;
+  colorK(K); SDATA = { u: u.username, t: Date.now(), K, sns }; HOME.put(u, SDATA);
+  return SDATA;
 }
+function colorK(K) { const n = { info: 0, py: 0 }; K.forEach(k => { const c = catOf(k); KCOL[k.id] = c === 'py' ? 3 + n.py * 3 : n.info; n[c]++; }); }
 async function student(view) {
   const my = ++DRAW, keep = document.body.classList.contains('uh') && $('#unav');
   if (!keep) { setMode(false); document.body.classList.add('uh'); app.innerHTML = '<div class="upg" style="padding-top:26px"><div class="skl" style="height:54px"></div><div class="skl" style="height:210px"></div><div class="skl"></div></div>'; const nv = document.createElement('nav'); nv.id = 'unav'; nv.className = 'unav'; nv.setAttribute('aria-label', 'Bölmələr'); nv.innerHTML = NAV.map(([v, t, ic]) => `<button data-v="${v}" aria-label="${t}">${IC[ic]}<span>${t}</span></button>`).join(''); document.body.append(nv); nv.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const h = NAV.find(x => x[0] === b.dataset.v)[3]; if (location.hash.slice(1) === h) scrollTo({ top: 0, behavior: 'smooth' }); else location.hash = h; }); }
@@ -399,7 +422,19 @@ async function aRes(el) {
 }
 
 // PWA
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // yeni versiya çıxıbsa: təzə açılıbsa dərhal, işləyirsə növbəti keçiddə yenilənir; sınaqda və dərsin içində heç vaxt
+  let nv = null, used = false; const t0 = Date.now(), SW = navigator.serviceWorker;
+  const busyNow = () => pt || /^#(s|k)-/.test(location.hash) || document.querySelector('.mask,.gate') || (document.activeElement?.matches?.('input,textarea') && document.activeElement.value);
+  const up = () => { if (!nv || busyNow()) return; try { if (sessionStorage.kp_up === nv) return; sessionStorage.kp_up = nv; } catch (e) { return; } location.reload(); };
+  ['pointerdown', 'keydown'].forEach(e => addEventListener(e, () => { used = true; }, { once: true, capture: true }));
+  SW.addEventListener('message', e => { const v = e.data?.kpv; if (!v || v === 'kp-v' + VER) return; nv = v; if (!used && Date.now() - t0 < 15e3) up(); });
+  SW.startMessages?.();
+  addEventListener('hashchange', () => setTimeout(up, 50));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) SW.getRegistration().then(r => r?.update()).catch(() => { }); });
+  SW.controller?.postMessage('kpv');
+  SW.register('sw.js').catch(() => { });
+}
 
 // cədvəl görünüşü: qısa (ədədli) cədvəllərdə hər şey mərkəzdə, nömrə sütunu dar
 function tidyTables(root) {

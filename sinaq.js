@@ -104,7 +104,7 @@ export function initSinaq(C) {
     } finally { URL.revokeObjectURL(url); }
   }
   function zoom(x) { const m = document.createElement('div'); m.className = 'mask sxz'; m.innerHTML = typeof x === 'string' ? `<img src="${x}" alt="">` : x.tagName === 'IMG' ? `<img src="${x.src}" alt="">` : `<div class="sxzs">${x.outerHTML}</div>`; m.onclick = () => m.remove(); document.body.append(m); }
-  function mountPy(root) { root.querySelectorAll('[data-sxpy]').forEach(d => { if (d.dataset.ok) return; d.dataset.ok = 1; try { window.PY.mount(d, JSON.parse(d.dataset.sxpy)); } catch (e) { d.innerHTML = '<div class="msg bad">Kod açılmadı.</div>'; } }); }
+  async function mountPy(root) { if (!root.querySelector('[data-sxpy]')) return; try { await window.kpLoad('py.js'); } catch (e) { toast(e.message); return; } root.querySelectorAll('[data-sxpy]').forEach(d => { if (d.dataset.ok) return; d.dataset.ok = 1; try { window.PY.mount(d, JSON.parse(d.dataset.sxpy)); } catch (e) { d.innerHTML = '<div class="msg bad">Kod açılmadı.</div>'; } }); }
   const solHTML = q => q.sol ? `<details class="sol sxsol"><summary>💡 Həllə bax</summary><div class="sxsolb"><div class="sxsl">${q.sol}</div>${q.py ? `<div class="w" data-sxpy='${E(JSON.stringify({ code: q.py.code, inp: q.py.inp || [], title: 'Addım-addım izlə' }))}'></div>` : ''}</div></details>` : '';
 
   // sual faylı keşi: eyni versiya yenidən yüklənmir

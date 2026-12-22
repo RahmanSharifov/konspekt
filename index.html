@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="logo-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" crossorigin>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#14151a);--pan:light-dark(#f4f1f0,#1e2027);--pan2:light-dark(#ebe6e4,#292c35);--ink:light-dark(#1b1d24,#ecebe8);--mut:light-dark(#5d6170,#a3a7b5);--line:light-dark(#ddd6d3,#353844);--red:light-dark(#a4373a,#e87275);--redt:light-dark(#f8e7e7,#3a2224);--teal:light-dark(#0b7a68,#45c8b0);--tealt:light-dark(#e2f4f0,#16302b);--blue:light-dark(#2d55c8,#86a5ff);--bluet:light-dark(#e7edfc,#1d2541);--amb:light-dark(#a95a04,#f0b04f);--ambt:light-dark(#fcf0dc,#352812);--ok:light-dark(#178a3e,#5fd88a);--okt:light-dark(#e3f5e8,#183322);--bad:light-dark(#c3262d,#ff7d82);--badt:light-dark(#fde4e4,#3d1d1f);--gold:#ffce54;--redb:#a4373a;--blueb:#2d55c8;--okb:#178a3e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -24,7 +24,16 @@ code,.mono{font-family:"JetBrains Mono",Consolas,monospace;font-size:.92em}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="app.css?v=75">
+<link rel="modulepreload" href="main.js?v=76">
+<link rel="modulepreload" href="db.js?v=76">
+<link rel="modulepreload" href="sinaq.js?v=76">
+<link rel="modulepreload" href="live.js?v=76">
+<link rel="modulepreload" href="ui.js?v=76">
+<link rel="modulepreload" href="config.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
+<link rel="stylesheet" href="app.css?v=76">
 </head>
 <body>
 <style>
@@ -212,25 +221,9 @@ svg text{font-family:Inter,system-ui,sans-serif}
 .qz .qo button.bad{border-color:var(--bad);background:var(--badt)}
 .ring{width:120px;height:120px}
 </style>
-<script src="reader.js?v=75"></script>
-<link rel="stylesheet" href="ui.css?v=75">
-<script src="widgets-hw.js?v=75"></script>
-<script src="widgets-sw.js?v=75"></script>
-<script src="widgets-inf.js?v=75"></script>
-<script src="widgets-l1.js?v=75"></script>
-<script src="widgets-l2.js?v=75"></script>
-<script src="widgets-l5.js?v=75"></script>
-<script src="widgets-l6.js?v=75"></script>
-<script src="widgets-l10.js?v=75"></script>
-<script src="py.js?v=75"></script>
-<script src="widgets-py.js?v=75"></script>
-<script src="widgets-p1.js?v=75"></script>
-<script src="widgets-p2.js?v=75"></script>
-<script src="widgets-p3.js?v=75"></script>
-<script src="widgets-p4.js?v=75"></script>
-<script src="xl.js?v=75"></script>
-<script src="widgets-x9.js?v=75"></script>
-<script src="widgets-x9b.js?v=75"></script>
-<script type="module" src="main.js?v=75"></script>
+<script src="need.js?v=76"></script>
+<script src="reader.js?v=76"></script>
+<link rel="stylesheet" href="ui.css?v=76">
+<script type="module" src="main.js?v=76"></script>
 </body>
 </html>

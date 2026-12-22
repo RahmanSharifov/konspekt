@@ -108,22 +108,24 @@ async function firebaseImpl() {
   let me = null;
   const ms = v => v?.toMillis ? v.toMillis() : v;
   const attOut = a => cleanAtt({ ...a, start: ms(a.start), last: ms(a.last), subAt: ms(a.subAt), okAt: ms(a.okAt), lateAt: ms(a.lateAt) });
-  let SKEW = 0; // server saatı − telefon saatı
+  let SKP = null, SKEW = 0; // server saatı − telefon saatı
   return {
     onUser(cb) {
       A.onAuthStateChanged(auth, async u => {
         if (!u) { me = null; return cb(null); }
         try {
-          if ((await F.getDoc(d('admins', u.uid))).exists()) { me = { role: 'admin', uid: u.uid, email: u.email, name: 'Rəhman Şərifov' }; return cb(me); }
-          const m = await F.getDoc(d('uids', u.uid));
+          const [ad, m] = await Promise.all([F.getDoc(d('admins', u.uid)), F.getDoc(d('uids', u.uid)).catch(e => ({ e }))]);
+          if (ad.exists()) { me = { role: 'admin', uid: u.uid, email: u.email, name: 'Rəhman Şərifov' }; return cb(me); }
+          if (m.e) throw m.e;
           if (!m.exists()) { await A.signOut(auth); return cb(null, 'Bu hesab aktiv deyil.'); }
-          const username = m.data().username, s = await F.getDoc(d('students', username));
+          const username = m.data().username, pd = F.getDoc(d('devices', username)), pl = F.getDoc(d('logs', username)); pd.catch(() => { }); pl.catch(() => { });
+          const s = await F.getDoc(d('students', username));
           if (!s.exists() || !s.data().active) { await A.signOut(auth); return cb(null, 'Hesabınız müəllim tərəfindən dayandırılıb.'); }
-          const ok = await deviceGate(async () => (await F.getDoc(d('devices', username))).data(), (id, v) => F.setDoc(d('devices', username), { d: { [id]: v } }, { merge: true }),
-            async () => (await F.getDoc(d('logs', username))).data(), v => F.setDoc(d('logs', username), v, { merge: true }));
+          const ok = await deviceGate(async () => (await pd).data(), (id, v) => F.setDoc(d('devices', username), { d: { [id]: v } }, { merge: true }),
+            async () => (await pl).data(), v => F.setDoc(d('logs', username), v, { merge: true }));
           if (!ok) { await A.signOut(auth); return cb(null, DEV_MSG); }
           // server saatı: telefonun saatı səhv olsa da sınaq vaxtı düzgün hesablansın
-          try { const t0 = now(); await within(F.setDoc(d('devices', username), { ts: F.serverTimestamp() }, { merge: true }), 8000); const t1 = now(), x = (await F.getDoc(d('devices', username))).data(); if (x?.ts) SKEW = ms(x.ts) - (t0 + t1) / 2; } catch (e) { }
+          SKP = (async () => { try { const t0 = now(); await within(F.setDoc(d('devices', username), { ts: F.serverTimestamp() }, { merge: true }), 8000); const t1 = now(), x = (await F.getDoc(d('devices', username))).data(); if (x?.ts) SKEW = ms(x.ts) - (t0 + t1) / 2; } catch (e) { } })();
           me = { role: 'student', uid: u.uid, username, ...s.data() }; delete me.pw; cb(me);
         } catch (e) { cb(null, azAuthError(e).message); }
       });
@@ -137,6 +139,7 @@ async function firebaseImpl() {
     },
     async loginAdmin(email, pw) { try { await A.signInWithEmailAndPassword(auth, email.trim(), pw); } catch (e) { throw azAuthError(e); } },
     logout: () => A.signOut(auth),
+    ready: () => SKP, // server saatı ölçülüb (sınaqdan əvvəl gözlənilir)
     // --- qruplar
     listGroups: () => list('groups'),
     saveGroup: (g) => within(F.setDoc(d('groups', g.id), { name: g.name, order: g.order ?? now() }, { merge: true })),
