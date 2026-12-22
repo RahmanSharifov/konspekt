@@ -1,14 +1,14 @@
-import * as DB from './db.js?v=82';
+import * as DB from './db.js?v=83';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=82';
-import { initTeach } from './live.js?v=82';
-import { art, artOf, palOf, mosaic, IC } from './ui.js?v=82';
+import { initSinaq } from './sinaq.js?v=83';
+import { initTeach } from './live.js?v=83';
+import { art, artOf, palOf, mosaic, IC } from './ui.js?v=83';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=82'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=83'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '82';
+const VER = '83';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ const catOf = k => k.cat === 'py' || k.cat === 'alq' ? k.cat : 'info';
 const sortK = a => a.sort((x, y) => ((x.lesson ?? 999) - (y.lesson ?? 999)) || ((x.part?.n ?? 0) - (y.part?.n ?? 0)) || (x.order ?? 0) - (y.order ?? 0));
 const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
-const SX = initSinaq({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, setMode: r => setMode(r), me: () => ME, groups: () => GROUPS, gName: id => gName(id), gChecks: (a, b) => gChecks(a, b) });
+const SX = initSinaq({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, setMode: r => setMode(r), me: () => ME, groups: () => GROUPS, gName: id => gName(id), accPanel: (a, b, c) => accPanel(a, b, c) });
 const LT = initTeach({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), me: () => ME, groups: () => GROUPS });
 function setMode(rd) { document.body.classList.remove('admw', 'uh'); $('#unav')?.remove(); document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }
 
@@ -237,30 +237,30 @@ async function admin(tab) {
   try { tab.startsWith('s~') ? await SX.studentCard($('#ap'), decodeURIComponent(tab.slice(2))) : tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
   catch (e) { $('#ap').innerHTML = `<div class="err">${E(e.message)}</div>`; }
 }
-const gChecks = (sel = [], name = 'g') => GROUPS.length ? `<div class="gchk">${GROUPS.map(g => `<label><input type="checkbox" name="${name}" value="${E(g.id)}" ${sel.includes(g.id) ? 'checked' : ''}>${E(g.name)}</label>`).join('')}</div>` : '<div class="mt">Əvvəlcə “Qruplar” bölməsində qrup yaradın.</div>';
 const gSelect = (v, id = '') => `<select class="sel" ${id ? `id="${id}"` : ''}>${GROUPS.map(g => `<option value="${E(g.id)}" ${g.id === v ? 'selected' : ''}>${E(g.name)}</option>`).join('')}</select>`;
 
 // Qrup girişi: hər qrup bir sətir, Dərs və Test açarı
 const accOpen = new Set();
-function accPanel(el, k) {
-  const N = GROUPS.map(g => [g.id, g.name]), bank = !!k.hasBank, kn = new Set(N.map(g => g[0]));
-  let L = new Set((k.groups || []).filter(g => kn.has(g))), T = new Set((k.bankGroups || []).filter(g => kn.has(g)));
+const ACK = { f: ['groups', 'bankGroups'], n: ['Dərs', 'Test'], link: true, save: (id, p) => api.updateKonspekt(id, p), say: (t, on, k) => t === 't' ? (on ? 'Test açıldı' : 'Test bağlandı') : on ? (k.published ? 'Dərs açıldı' : 'Seçildi. Görünməsi üçün “Şagirdlərə açıq”ı da yandırın') : 'Dərs bağlandı' };
+function accPanel(el, k, c = ACK) {
+  const N = GROUPS.map(g => [g.id, g.name]), bank = !c.link || !!k.hasBank, [fA, fB] = c.f, [nA, nB] = c.n, kn = new Set(N.map(g => g[0]));
+  let L = new Set((k[fA] || []).filter(g => kn.has(g))), T = new Set((k[fB] || []).filter(g => kn.has(g)));
   const say = S => { const off = N.filter(g => !S.has(g[0])); return !off.length ? 'hamı' : off.length === N.length ? 'bağlı' : S.size <= 2 ? N.filter(g => S.has(g[0])).map(g => E(g[1])).join(', ') : off.length <= 2 ? off.map(g => E(g[1])).join(', ') + ' istisna' : `${S.size} / ${N.length} qrup`; };
   const sw = (t, g, on, l) => `<button class="gsw ${t}" role="switch" aria-checked="${on}" aria-label="${E(l)}" data-t9="${t}" data-g9="${E(g)}"><i></i></button>`;
-  const row = (g, n, a, b, c = '') => `<div class="gac ${c}"><span>${E(n)}</span>${sw('d', g, a, n + ', dərs')}${bank ? sw('t', g, b, n + ', test') : ''}</div>`;
+  const row = (g, n, a, b, z = '') => `<div class="gac ${z}"><span>${E(n)}</span>${sw('d', g, a, n + ', ' + nA)}${bank ? sw('t', g, b, n + ', ' + nB) : ''}</div>`;
   const draw = () => {
     const o = accOpen.has(k.id);
-    el.innerHTML = !N.length ? '<div class="mt" style="margin-top:10px">Hələ qrup yoxdur. Qruplar bölməsində yaradın.</div>' : `<button class="gsm" aria-expanded="${o}"><span><b class="d">Dərs:</b> ${say(L)}</span>${bank ? `<span><b class="t">Test:</b> ${say(T)}</span>` : ''}<i class="${o ? 'up' : ''}"></i></button>${o ? `<div class="gacl ${bank ? '' : 'one'}"><div class="gac h"><span>Qrup</span><span>Dərs</span>${bank ? '<span>Test</span>' : ''}</div>${row('*', 'Hamısı', L.size === N.length, T.size === N.length, 'all')}${N.map(([g, n]) => row(g, n, L.has(g), T.has(g))).join('')}</div>` : ''}`;
+    el.innerHTML = !N.length ? '<div class="mt" style="margin-top:10px">Hələ qrup yoxdur. Qruplar bölməsində yaradın.</div>' : `<button class="gsm" aria-expanded="${o}"><span><b class="d">${nA}:</b> ${say(L)}</span>${bank ? `<span><b class="t">${nB}:</b> ${say(T)}</span>` : ''}<i class="${o ? 'up' : ''}"></i></button>${o ? `<div class="gacl ${bank ? '' : 'one'}"><div class="gac h"><span>Qrup</span><span>${nA}</span>${bank ? `<span>${nB}</span>` : ''}</div>${row('*', 'Hamısı', L.size === N.length, T.size === N.length, 'all')}${N.map(([g, n]) => row(g, n, L.has(g), T.has(g))).join('')}${c.note ? `<p class="gant">${c.note}</p>` : ''}</div>` : ''}`;
     const sm = el.querySelector('.gsm'); if (sm) sm.onclick = () => { o ? accOpen.delete(k.id) : accOpen.add(k.id); draw(); el.querySelector('.gsm').focus(); };
     el.querySelectorAll('[data-t9]').forEach(b => b.onclick = async () => {
       const t = b.dataset.t9, g = b.dataset.g9, on = b.getAttribute('aria-checked') !== 'true', l0 = new Set(L), t0 = new Set(T);
       for (const x of g === '*' ? N.map(z => z[0]) : [g]) {
-        if (t === 'd') { on ? L.add(x) : (L.delete(x), T.delete(x)); } else { on ? (T.add(x), L.add(x)) : T.delete(x); }
+        if (t === 'd') { on ? L.add(x) : (L.delete(x), c.link && T.delete(x)); } else { on ? (T.add(x), c.link && L.add(x)) : T.delete(x); }
       }
-      const same = (a, c) => a.size === c.size && [...a].every(x => c.has(x)), p = {};
-      if (!same(L, l0)) p.groups = [...L]; if (!same(T, t0)) p.bankGroups = [...T];
+      const same = (a, z) => a.size === z.size && [...a].every(x => z.has(x)), p = {};
+      if (!same(L, l0)) p[fA] = [...L]; if (!same(T, t0)) p[fB] = [...T];
       draw(); [...el.querySelectorAll('[data-t9]')].find(x => x.dataset.t9 === t && x.dataset.g9 === g)?.focus();
-      try { await api.updateKonspekt(k.id, p); Object.assign(k, p); toast(t === 't' ? (on ? 'Test açıldı' : 'Test bağlandı') : on ? (k.published ? 'Dərs açıldı' : 'Seçildi. Görünməsi üçün “Şagirdlərə açıq”ı da yandırın') : 'Dərs bağlandı'); }
+      try { await c.save(k.id, p); Object.assign(k, p); toast(c.say(t, on, k)); }
       catch (e) { L = l0; T = t0; draw(); toast('Saxlanılmadı: ' + e.message); }
     });
   };
