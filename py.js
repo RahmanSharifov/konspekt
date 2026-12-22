@@ -310,7 +310,7 @@ function mkBuiltins(rt) {
     }),
     input: fn('input', args => {
       const pr = args.length ? toStr(args[0]) : '';
-      if (rt.inq.length) { const v = String(rt.inq.shift()); rt.taken.push(v); rt.write(pr); rt.write(v + '\n', 'i'); return v; }
+      if (rt.inq.length) { const v = String(rt.inq.shift()); rt.taken.push(v); rt.write(pr, 'p'); rt.write(v + '\n', 'i'); return v; }
       throw new NeedInput(pr);
     }),
     int: fn('int', args => {
