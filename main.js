@@ -1,14 +1,14 @@
-import * as DB from './db.js?v=80';
+import * as DB from './db.js?v=81';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=80';
-import { initTeach } from './live.js?v=80';
-import { art, artOf, palOf, mosaic, IC } from './ui.js?v=80';
+import { initSinaq } from './sinaq.js?v=81';
+import { initTeach } from './live.js?v=81';
+import { art, artOf, palOf, mosaic, IC } from './ui.js?v=81';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=80'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=81'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '80';
+const VER = '81';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,10 +29,10 @@ function ask(text, ok = 'Bəli', danger = true) {
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Kopyalandı ✓'); } catch (e) { prompt('Kopyalayın:', t); } }
 const fmtDate = t => { if (!t) return '—'; const d = new Date(t), diff = (Date.now() - t) / 864e5; if (diff < 1 && d.getDate() === new Date().getDate()) return 'bu gün ' + d.toTimeString().slice(0, 5); if (diff < 2) return 'dünən'; return d.toLocaleDateString('az-AZ'); };
 const gName = id => GROUPS.find(g => g.id === id)?.name || '—';
-const CATS = [['info', 'İnformatika', '💻'], ['py', 'Python', '🐍']];
+const CATS = [['info', 'İnformatika', '💻'], ['alq', 'Alqoritm', '🔀'], ['py', 'Python', '🐍']];
 // iki hissəli dərs: kartda «1-ci hissə» nişanı
 const hisse = k => k.part ? `<span class="uhs" title="${k.part.of} hissəli dərs">${Array.from({ length: k.part.of }, (_, i) => `<i class="${i < k.part.n ? 'on' : ''}"></i>`).join('')}${k.part.n}-ci hissə</span>` : '';
-const catOf = k => k.cat === 'py' ? 'py' : 'info';
+const catOf = k => k.cat === 'py' || k.cat === 'alq' ? k.cat : 'info';
 const sortK = a => a.sort((x, y) => ((x.lesson ?? 999) - (y.lesson ?? 999)) || ((x.part?.n ?? 0) - (y.part?.n ?? 0)) || (x.order ?? 0) - (y.order ?? 0));
 const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
@@ -166,7 +166,7 @@ async function sData(fresh) {
   colorK(K); SDATA = { u: u.username, t: Date.now(), K, sns }; HOME.put(u, SDATA);
   return SDATA;
 }
-function colorK(K) { const n = { info: 0, py: 0 }; let pg = null; K.forEach(k => { const c = catOf(k); if (k.part && k.part.g === pg?.g) { KCOL[k.id] = pg.c; return; } KCOL[k.id] = c === 'py' ? 3 + n.py * 3 : n.info; n[c]++; pg = k.part ? { g: k.part.g, c: KCOL[k.id] } : null; }); }
+function colorK(K) { const n = { info: 0, alq: 0, py: 0 }; let pg = null; K.forEach(k => { const c = catOf(k); if (k.part && k.part.g === pg?.g) { KCOL[k.id] = pg.c; return; } KCOL[k.id] = c === 'py' ? 3 + n.py * 3 : c === 'alq' ? 1 + n.alq * 2 : n.info; n[c]++; pg = k.part ? { g: k.part.g, c: KCOL[k.id] } : null; }); }
 async function student(view) {
   const my = ++DRAW, keep = document.body.classList.contains('uh') && $('#unav');
   if (!keep) { setMode(false); document.body.classList.add('uh'); app.innerHTML = '<div class="upg" style="padding-top:26px"><div class="skl" style="height:54px"></div><div class="skl" style="height:210px"></div><div class="skl"></div></div>'; const nv = document.createElement('nav'); nv.id = 'unav'; nv.className = 'unav'; nv.setAttribute('aria-label', 'Bölmələr'); nv.innerHTML = NAV.map(([v, t, ic]) => `<button data-v="${v}" aria-label="${t}">${IC[ic]}<span>${t}</span></button>`).join(''); document.body.append(nv); nv.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const h = NAV.find(x => x[0] === b.dataset.v)[3]; if (location.hash.slice(1) === h) scrollTo({ top: 0, behavior: 'smooth' }); else location.hash = h; }); }
@@ -186,6 +186,7 @@ async function student(view) {
       ${nx ? `<button class="ucon" data-k="${E(nx.k.id)}" style="${col(nx.k)}">${art(artOf(nx.k), palOf(KCOL[nx.k.id]))}<small>${nx.v ? nx.v + '% oxunub' : (nx.k.secCount || 0) + ' bölmə'}${nx.k.part ? `, ${nx.k.part.n}-ci hissə` : ''}</small><b>${E(nx.k.title)}</b><span class="pl">${IC.play}${nx.v ? 'Davam et' : 'Başla'}</span><span class="pr"><i style="width:${nx.v}%"></i></span></button>` : ''}
       ${of('info').length ? shelf('İnformatika', 'info', of('info').map(cover).join('')) : ''}
       ${sns.length ? shelf('Sınaqlar', 'sn', sns.slice(0, 8).map(m => `<button class="uxc" data-s="${E(m.id)}"><em>${m.no ? '№' + E(m.no) : '★'}</em><b>${E(m.title)}</b><small>${m.nq || 30} sual, ${m.dur} dəqiqə</small></button>`).join('')) : ''}
+      ${of('alq').length ? shelf('Alqoritm', 'alq', of('alq').map(cover).join('')) : ''}
       ${of('py').length ? shelf('Python', 'py', of('py').map(cover).join('')) : ''}
       ${!K.length && !sns.length ? none('Hələ sənə dərs açılmayıb.<br>Müəllim açan kimi burada görünəcək.') : ''}</div>`;
   } else if (view === 'dersler') {
@@ -278,7 +279,7 @@ async function aKons(el) {
     <button class="btn g lvb ${k.live?.on ? 'on' : ''}" data-live>${k.live?.on ? 'Canlı dərsi bitir' : 'Canlı dərs'}</button><button class="ib" data-v title="Bax">👁</button><button class="ib r" data-del title="Sil">🗑</button></div>
     <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><label class="sw"><input type="checkbox" data-pub ${k.published ? 'checked' : ''}>Şagirdlərə açıq</label>
     <select class="sel" data-cat style="width:auto">${CATS.map(([c, t]) => `<option value="${c}" ${catOf(k) === c ? 'selected' : ''}>${t} bölməsi</option>`).join('')}</select>
-    <label class="mt" style="display:flex;align-items:center;gap:6px">${catOf(k) === 'py' ? 'Dərs №' : 'Sıra №'}<input class="sel" data-les type="number" min="1" value="${k.lesson ?? ''}" style="width:76px"></label></div>
+    <label class="mt" style="display:flex;align-items:center;gap:6px">${catOf(k) !== 'info' ? 'Dərs №' : 'Sıra №'}<input class="sel" data-les type="number" min="1" value="${k.lesson ?? ''}" style="width:76px"></label></div>
     <div data-acc></div></div>`).join('') : '<div class="empty">Bu bölmədə hələ konspekt yoxdur. Yuxarıdan faylı yükləyin.</div>'}`;
   el.querySelectorAll('[data-acat]').forEach(b => b.onclick = () => { localStorage.setItem('kp_acat', b.dataset.acat); aKons(el); });
   el.querySelector('#kf').onchange = async e => {
@@ -286,8 +287,8 @@ async function aKons(el) {
     let K; try { K = JSON.parse(await f.text()); if (!K.id || !K.title || !Array.isArray(K.secs)) throw 0; } catch (er) { toast('Bu fayl konspekt faylı deyil.'); return; }
     const old = all.find(k => k.id === K.id);
     if (old && !await ask(`“${E(K.title)}” artıq var. Məzmunu yeni faylla əvəz edilsin?`, 'Yenilə', false)) return;
-    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: K.cat === 'py' ? 'py' : 'info', hasBank: Array.isArray(K.bank) && K.bank.length > 0, ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(K.part ? { part: { n: K.part.n, of: K.part.of, g: K.part.g } } : {}), ...(K.mig ? { v: K.v, mig: K.mig } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
-    delete KCACHE[K.id]; localStorage.setItem('kp_acat', K.cat === 'py' ? 'py' : 'info'); toast(old ? 'Konspekt yeniləndi ✓' : 'Konspekt əlavə olundu ✓ — qrupları seçib açın'); aKons(el);
+    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: catOf(K), hasBank: Array.isArray(K.bank) && K.bank.length > 0, ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(K.part ? { part: { n: K.part.n, of: K.part.of, g: K.part.g } } : {}), ...(K.mig ? { v: K.v, mig: K.mig } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
+    delete KCACHE[K.id]; localStorage.setItem('kp_acat', catOf(K)); toast(old ? 'Konspekt yeniləndi ✓' : 'Konspekt əlavə olundu ✓ — qrupları seçib açın'); aKons(el);
   };
   el.querySelectorAll('.it').forEach(it => {
     const id = it.dataset.id;
