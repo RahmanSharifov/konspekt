@@ -123,7 +123,7 @@ export function initSinaq(C) {
   function countUp(el, to) { if (!el) return; const t0 = performance.now(), d = 900; const f = t => { const k = Math.min(1, (t - t0) / d), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = f1(v); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 
   // seriya → il → №
-  const SER = [['qebul', 'Qəbullar', '🎓'], ['dim', 'DİM sınaqları', '📝'], ['otk', 'OTK', '🏛'], ['array', 'Array', '🧮'], ['ozel', 'Özəl sınaqlar', '⭐']];
+  const SER = [['qebul', 'Qəbullar', '🎓'], ['dim', 'DİM sınaqları', '📝'], ['otk', 'OTK', '🏛'], ['array', 'Array', '🧮'], ['s20', '20 Sınaq', '📘'], ['ozel', 'Özəl sınaqlar', '⭐']];
   const serOf = m => SER.some(x => x[0] === m.series) ? m.series : 'ozel';
   const yearOf = m => +m.year || 0;
   const byYear = L => { const Y = {}; L.forEach(m => (Y[yearOf(m)] ||= []).push(m)); return Object.keys(Y).map(Number).sort((a, b) => b - a).map(y => [y, Y[y].sort((a, b) => (a.no ?? 99) - (b.no ?? 99) || (a.order ?? 0) - (b.order ?? 0))]); };
@@ -137,7 +137,7 @@ export function initSinaq(C) {
   // il (tədris ili) sətri — OTK, Array, Özəl bölmələrində ən yuxarıda
   const xseg = (lab, items) => `<div class="xseg"><small>${lab}</small><div class="xsegb">${items.join('')}</div></div>`;
   const xbtn = (attr, v, on, t, n) => `<button ${attr}="${v}" class="${on ? 'on' : ''}">${t}<i>${n}</i></button>`;
-  const yTop = (S, key, attr, ser) => { const Y = [...new Set(S.map(yearOf))].sort((a, b) => a - b); let y = +(localStorage.getItem(key + '_y_' + ser) ?? NaN); if (!Y.includes(y)) y = Y[Y.length - 1]; return { y, html: Y.length ? xseg('Tədris ili', Y.map(v => xbtn(attr, `y:${ser}:${v}`, v === y, v || 'İlsiz', S.filter(m => yearOf(m) === v).length))) : '' }; };
+  const yTop = (S, key, attr, ser) => { const Y = [...new Set(S.map(yearOf))].sort((a, b) => a - b); let y = +(localStorage.getItem(key + '_y_' + ser) ?? NaN); if (!Y.includes(y)) y = Y[Y.length - 1]; return { y, html: Y.length > 1 || Y[0] ? xseg('Tədris ili', Y.map(v => xbtn(attr, `y:${ser}:${v}`, v === y, v || 'İlsiz', S.filter(m => yearOf(m) === v).length))) : '' }; };
   const ozTabs = (S0, key, attr, render, ser = 'ozel') => {
     const YT = yTop(S0, key, attr, ser), S = S0.filter(m => yearOf(m) === YT.y);
     const cl = [...OZC, ...(S.some(m => !clsOf(m)) ? [['', 'Sinifsiz']] : [])];
@@ -150,7 +150,7 @@ export function initSinaq(C) {
       + xseg('Növ', tl.map(([k, l]) => xbtn(attr, `t:${ser}${c}:${k}`, k === t, l, SC.filter(m => typOf(m) === k).length))) + `</div>`
       + (ST.length ? `<div class="xgrid">${ST.map(render).join('')}</div>` : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   };
-  const TYPED = ['array'];
+  const TYPED = ['array', 's20'];
   const tyTabs = (S0, key, ser, attr, render) => {
     const YT = yTop(S0, key, attr, ser), S = sortNo(S0.filter(m => yearOf(m) === YT.y));
     const tl = [...OZT, ...(S.some(m => !typOf(m)) ? [['', 'Növsüz']] : [])];
@@ -469,7 +469,7 @@ export function initSinaq(C) {
     const L = LC || (await api.listSinaq()).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)), sy = scrollY;
     let aser = SER.some(([k]) => k === localStorage.getItem('kp_aser')) ? localStorage.getItem('kp_aser') : pickSer(L, 'kp_aser');
     const XK = { f: ['groups', 'review'], n: ['Sınaq', 'Cavablar'], save: (id, p) => api.updateSinaq(id, p), say: (t, on) => t === 't' ? (on ? 'Cavablar və həllər açıldı' : 'Cavablar bağlandı') : on ? 'Sınaq açıldı' : 'Sınaq bağlandı', note: 'Cavabları bütün qruplar yazıb qurtarandan sonra açın.' };
-    const item = s => `<div class="it xit" data-id="${E(s.id)}"><div class="xno"><small>№</small>${E(s.no || '–')}</div><div class="xti"><b>${E(s.no ? s.title.replace(new RegExp(`\s*[–-]?\s*№\s*${+s.no}$`), '') : s.title)}</b><small>${s.nq || 30} sual · ${s.dur} dəq${s.nw === 0 ? ' · avtomatik bal' : ''} · ${new Date(s.updated || 0).toLocaleDateString('az-AZ')}</small></div>
+    const item = s => `<div class="it xit" data-id="${E(s.id)}"><div class="xno"><small>№</small>${E(s.no || '–')}</div><div class="xti"><b>${E(s.no ? s.title.replace(new RegExp(`\\s*[–-]?\\s*№\\s*${+s.no}$`), '') : s.title)}</b><small>${s.nq || 30} sual · ${s.dur} dəq${s.nw === 0 ? ' · avtomatik bal' : ''} · ${new Date(s.updated || 0).toLocaleDateString('az-AZ')}</small></div>
       <div data-xacc></div>
       <div class="xac"><a class="btn g" href="#admin-x-${E(s.id)}">${C.ico('chart')}Nəticələr</a><button class="ib" data-v title="Bax" aria-label="Bax">${C.ico('eye')}</button><button class="ib" data-tog aria-expanded="${XOPEN.has(s.id)}" title="Ayarlar" aria-label="Ayarlar">${C.ico('gear')}</button><button class="ib r" data-del title="Sil" aria-label="Sil">${C.ico('bin')}</button></div>
       <div class="xset" ${XOPEN.has(s.id) ? '' : 'hidden'}>
