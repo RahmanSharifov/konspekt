@@ -734,6 +734,20 @@ export function initSinaq(C) {
     };
     draw();
   }
+  // bir qrupun sınaq xülasəsi: şagird ortaları, sınaq ortaları, ən zəif mövzular
+  async function groupInfo(gid, metas) {
+    const u = {}, ex = {}, T = {};
+    await Promise.all(metas.map(async m => {
+      const has = (m.groups || []).includes(gid) || (m.review || []).includes(gid) || (await api.getRank(m.id))?.g?.[gid]; if (!has) return;
+      const A = (await api.listAtt(m.id)).filter(a => a.group === gid && isDone(a)); if (!A.length) return;
+      const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]), L = [];
+      A.forEach(a => { const S = score(Q, key, a); if (a.ok) { L.push(S.total); (u[a.u] ||= []).push(S.total); }
+        Q.forEach(q => { const w = kind(q) === 'w'; if (w && !a.ok) return; const t = (T[topicOf(q)] ||= { c: 0, n: 0 }); t.n++; t.c += w ? gv(a.g?.[q.n]) || 0 : S.per[q.n] === 1 ? 1 : 0; }); });
+      ex[m.id] = { n: L.length, avg: L.length ? L.reduce((x, y) => x + y, 0) / L.length : 0 };
+    }));
+    return { ex, u: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { n: v.length, avg: v.reduce((x, y) => x + y, 0) / v.length }])),
+      weak: Object.entries(T).filter(([, t]) => t.n >= 4).map(([k, t]) => ({ t: TOPICS[k], p: Math.round(t.c / t.n * 100) })).filter(x => x.p < 60).sort((a, b) => a.p - b.p).slice(0, 3) };
+  }
   const leave = () => { clearInterval(SN?.tm); SN?.cleanup?.(); SN = null; };
   // ================= ŞAGİRD KARTI (müəllim üçün) =================
   // DİM-in 19 bölməsi
@@ -861,5 +875,5 @@ export function initSinaq(C) {
     };
     draw();
   }
-  return { mistakes, studentList, mySinaqs, exam, adminView, score, leave, studentCard };
+  return { mistakes, studentList, mySinaqs, exam, adminView, score, leave, studentCard, groupInfo };
 }
