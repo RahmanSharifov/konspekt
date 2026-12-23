@@ -394,3 +394,5 @@ body.admw .sxst{gap:0;border:1px solid var(--line);border-radius:16px;background
 body.admw table.t{border:1px solid var(--line);border-radius:14px;box-shadow:none}body.admw table.t th{background:var(--pan);color:var(--mut);font-weight:600}body.admw table.t tr:nth-child(even) td{background:none}
 body.admw .stbl{border:1px solid var(--line);border-radius:14px;border-collapse:separate;border-spacing:0;background:var(--bg);overflow:hidden}body.admw .stbl th{background:var(--pan);color:var(--mut);font-weight:600;padding:12px 14px}body.admw .stbl td{padding:12px 14px}body.admw .stbl tr:last-child td{border-bottom:0}
 body.admw .scs{border-radius:14px}.scs span{color:var(--mut)}body.admw .scav{border-radius:50%;background:#ffc531;color:#2a1d00}
+/* sayları gizlədən göz */
+.sxhs{position:relative}.sxhs>div:nth-last-child(2){padding-right:52px!important}body.admw .sxey{position:absolute;top:8px;right:8px;min-width:36px;height:36px;padding:0}

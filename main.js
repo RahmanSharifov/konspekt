@@ -1,14 +1,14 @@
-import * as DB from './db.js?v=88';
+import * as DB from './db.js?v=89';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=88';
-import { initTeach } from './live.js?v=88';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=88';
+import { initSinaq } from './sinaq.js?v=89';
+import { initTeach } from './live.js?v=89';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=89';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=88'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=89'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '88';
+const VER = '89';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -241,7 +241,7 @@ async function admin(tab) {
   app.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { setLook(b.dataset.look); app.querySelectorAll('[data-look]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   liveStart();
   try { GROUPS = sortG(await api.listGroups()); } catch (e) { }
-  kpis(tab === 'k').then(K => { const el = $('#akpi'); if (!el) return; const draw = () => { el.innerHTML = [['s', A_IC.s, K.st, 'aktiv şagird', 'c1'], ['g', A_IC.g, GROUPS.length, 'qrup', 'c2'], ['k', A_IC.k, K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', A_IC.x, K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hz = true, hid = hz && localStorage.getItem('kp_show_' + t) !== '1'; return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small>${hz ? `<i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${ico(hid ? 'eye' : 'eyeoff', 17)}</i>` : ''}</button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const kk = 'kp_show_' + b.dataset.tab; localStorage.setItem(kk, localStorage.getItem(kk) === '1' ? '0' : '1'); draw(); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }).catch(() => { });
+  kpis(tab === 'k').then(K => { const el = $('#akpi'), seen = new Set(); if (!el) return; const draw = () => { el.innerHTML = [['s', A_IC.s, K.st, 'aktiv şagird', 'c1'], ['g', A_IC.g, GROUPS.length, 'qrup', 'c2'], ['k', A_IC.k, K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', A_IC.x, K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hid = !seen.has(t); return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small><i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${ico(hid ? 'eye' : 'eyeoff', 17)}</i></button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const t = b.dataset.tab; seen.has(t) ? seen.delete(t) : seen.add(t); draw(); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }).catch(() => { });
   try { tab.startsWith('s~') ? await SX.studentCard($('#ap'), decodeURIComponent(tab.slice(2))) : tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
   catch (e) { $('#ap').innerHTML = `<div class="err">${E(e.message)}</div>`; }
 }
@@ -327,20 +327,20 @@ async function aStud(el) {
   const weak = list.filter(s => weakPw(s.pw));
   el.innerHTML = `<div class="ah"><h2>Şagirdlər</h2><button class="btn" id="addB">${ico('plus')}Şagird</button><button class="btn g" id="bulkB">${ico('list')}Siyahı ilə</button></div>
   ${GROUPS.length ? '' : '<div class="err">Əvvəlcə “Qruplar” bölməsində qrup yaradın.</div>'}
-  ${AL.length ? `<section class="alp"><h3>${AL.length} şagirdin hesabına başqa cihazdan giriş cəhdi olub</h3><p>Şagird telefonunu və ya brauzerini dəyişibsə, cihazı sıfırlayın. Dəyişməyibsə, ola bilsin, girişini başqasına verib. O cihaz içəri buraxılmayıb, xəbərdarlığı bağlaya bilərsiniz.</p><ul>${AL.map(alRow).join('')}</ul></section>` : ''}
+  ${AL.length ? `<section class="alp"><h3>Başqa cihazdan giriş cəhdi olub</h3><p>Şagird telefonunu və ya brauzerini dəyişibsə, cihazı sıfırlayın. Dəyişməyibsə, ola bilsin, girişini başqasına verib. O cihaz içəri buraxılmayıb, xəbərdarlığı bağlaya bilərsiniz.</p><ul>${AL.map(alRow).join('')}</ul></section>` : ''}
   <div id="form"></div>
-  <div class="row" style="margin:0 0 10px"><select class="sel" id="flt" style="max-width:280px"><option value="">Bütün qruplar</option>${GROUPS.map(g => `<option value="${E(g.id)}" ${g.id === sFilter ? 'selected' : ''}>${E(g.name)}</option>`).join('')}</select>${list.length ? `<button class="ib" id="cpAll">${ico('copy')}Hamısının girişini kopyala</button>` : ''}${weak.length ? `<button class="ib" id="pwAll">${ico('key')}Zəif şifrələri yenilə (${weak.length})</button>` : ''}</div>
+  <div class="row" style="margin:0 0 10px"><select class="sel" id="flt" style="max-width:280px"><option value="">Bütün qruplar</option>${GROUPS.map(g => `<option value="${E(g.id)}" ${g.id === sFilter ? 'selected' : ''}>${E(g.name)}</option>`).join('')}</select>${list.length ? `<button class="ib" id="cpAll">${ico('copy')}Hamısının girişini kopyala</button>` : ''}${weak.length ? `<button class="ib" id="pwAll">${ico('key')}Zəif şifrələri yenilə</button>` : ''}</div>
   ${list.length ? '<div class="plist">' + list.map(s => `<div class="it srow" data-u="${E(s.id)}"><div class="tt"><b><a class="sclink" href="#admin-s~${encodeURIComponent(s.id)}" title="Sınaq kartı">${E(s.name)}</a>${s.active ? '' : ' <small style="color:var(--bad)">· dayandırılıb</small>'}<br><span class="mt mono" style="font-weight:500">${E(s.id)} · <span class="pw" data-pw="${E(s.pw)}">••••••</span></span> <a class="scmini" href="#admin-s~${encodeURIComponent(s.id)}">${ico('chart', 14)}Sınaq kartı</a> <button class="ib" data-eye style="height:28px;min-width:28px;padding:0 4px;display:inline-grid;place-items:center;vertical-align:middle" aria-label="Şifrəni göstər" title="Şifrəni göstər">${EYE}</button></b><label class="sw" title="Aktiv"><input type="checkbox" data-act ${s.active ? 'checked' : ''}></label></div>
   <div class="row" style="margin-top:10px;flex-wrap:nowrap">${gSelect(s.group)}<button class="ib ${alertOf(s.id) ? 'r' : ''}" data-dev title="Cihazlar və girişlər" style="white-space:nowrap">${ico(alertOf(s.id) ? 'warn' : 'phone')}${Object.keys(DV[s.id] || {}).length}/${DEV_LIMIT}</button><button class="ib" data-cp title="Girişi kopyala" aria-label="Girişi kopyala">${ico('copy')}</button><button class="ib" data-rs title="Yeni şifrə" aria-label="Yeni şifrə">${ico('key')}</button><button class="ib r" data-del title="Sil" aria-label="Sil">${ico('bin')}</button></div><div data-dv hidden></div></div>`).join('') + '</div>' : '<div class="empty">Şagird yoxdur.</div>'}`;
   const form = el.querySelector('#form');
   el.querySelector('#flt').onchange = e => { sFilter = e.target.value; aStud(el); };
   el.querySelector('#cpAll')?.addEventListener('click', () => copy(list.map(s => `${s.name}\nİstifadəçi adı: ${s.id}\nŞifrə: ${s.pw}`).join('\n\n') + `\n\nKonspekt PRO: ${SITE}`));
   el.querySelector('#pwAll')?.addEventListener('click', async e => {
-    if (!await ask(`Siyahıdakı <b>${weak.length}</b> şagirdin 6 rəqəmli şifrəsi daha güclü şifrə ilə (məs. <b>${randPw()}</b>) əvəz olunsun?<br><br>Bu şagirdlər hesabdan çıxacaq və <b>yeni şifrəni onlara göndərməlisiniz</b>. Sınaq və oxu nəticələri qalır. Sınaq yazılan vaxt etməyin.`, 'Yenilə', false)) return;
+    if (!await ask(`Siyahıdakı şagirdlərin 6 rəqəmli şifrəsi daha güclü şifrə ilə (məs. <b>${randPw()}</b>) əvəz olunsun?<br><br>Bu şagirdlər hesabdan çıxacaq və <b>yeni şifrəni onlara göndərməlisiniz</b>. Sınaq və oxu nəticələri qalır. Sınaq yazılan vaxt etməyin.`, 'Yenilə', false)) return;
     busy(e.target, true); const out = []; let bad = 0;
-    for (const s of weak) { const pw = randPw(); try { await api.resetPassword(s.id, pw); out.push(`${s.name}\nİstifadəçi adı: ${s.id}\nŞifrə: ${pw}`); } catch (er) { bad++; out.push(`${s.name} — dəyişmədi: ${er.message}`); if (/Çox cəhd/.test(er.message)) break; } form.innerHTML = `<p class="mt">${out.length} / ${weak.length}…</p>`; }
+    for (const s of weak) { const pw = randPw(); try { await api.resetPassword(s.id, pw); out.push(`${s.name}\nİstifadəçi adı: ${s.id}\nŞifrə: ${pw}`); } catch (er) { bad++; out.push(`${s.name} — dəyişmədi: ${er.message}`); if (/Çox cəhd/.test(er.message)) break; } form.innerHTML = `<p class="mt">Şifrələr yenilənir: ${Math.round(out.length / weak.length * 100)}%</p>`; }
     const txt = out.join('\n\n') + `\n\nKonspekt PRO: ${SITE}`; await aStud(el);
-    const f2 = el.querySelector('#form'); f2.innerHTML = `<div class="card" style="margin-bottom:14px"><b>${out.length - bad} şifrə yeniləndi.</b> ${bad ? `${bad} şagirddə alınmadı, bir saat sonra təkrar edin.` : ''}<textarea class="sel" rows="8" readonly style="margin-top:8px">${E(txt)}</textarea><button class="btn" style="margin-top:8px">${ico('copy')}Kopyala</button></div>`; f2.querySelector('button').onclick = () => copy(txt); f2.scrollIntoView({ block: 'center' });
+    const f2 = el.querySelector('#form'); f2.innerHTML = `<div class="card" style="margin-bottom:14px"><b>${out.length > bad ? 'Şifrələr yeniləndi.' : 'Şifrələr yenilənmədi.'}</b> ${bad ? 'Bəzi şagirdlərdə alınmadı (siyahıda yazılıb), bir saat sonra təkrar edin.' : ''}<textarea class="sel" rows="8" readonly style="margin-top:8px">${E(txt)}</textarea><button class="btn" style="margin-top:8px">${ico('copy')}Kopyala</button></div>`; f2.querySelector('button').onclick = () => copy(txt); f2.scrollIntoView({ block: 'center' });
   });
   el.querySelector('#addB').onclick = () => {
     if (!GROUPS.length) return toast('Əvvəlcə qrup yaradın');
@@ -410,12 +410,12 @@ async function aStud(el) {
 async function aGroups(el) {
   const st = await api.listStudents();
   el.innerHTML = `<div class="ah"><h2>Qruplar</h2></div><form class="card row" id="gf" style="margin-bottom:14px;flex-wrap:nowrap"><input class="sel" id="gn" placeholder="Qrupun adı, məs. Qrup C (çərşənbə 16:00)" required><button class="btn">${ico('plus')}Əlavə et</button></form>
-  ${GROUPS.map(g => `<div class="it" data-g="${E(g.id)}"><div class="tt"><b><input class="sel" value="${E(g.name)}" style="font-weight:700"></b><button class="ib r" data-del aria-label="Sil">${ico('bin')}</button></div><div class="mt" style="margin-top:6px">${st.filter(s => s.group === g.id).length} şagird</div></div>`).join('') || '<div class="empty">Qrup yoxdur.</div>'}`;
+  ${GROUPS.map(g => `<div class="it" data-g="${E(g.id)}"><div class="tt"><b><input class="sel" value="${E(g.name)}" style="font-weight:700"></b><button class="ib r" data-del aria-label="Sil">${ico('bin')}</button></div></div>`).join('') || '<div class="empty">Qrup yoxdur.</div>'}`;
   el.querySelector('#gf').onsubmit = async e => { e.preventDefault(); const n = el.querySelector('#gn').value.trim(); if (!n) return; await api.saveGroup({ id: 'g' + Date.now().toString(36), name: n }); GROUPS = sortG(await api.listGroups()); aGroups(el); };
   el.querySelectorAll('[data-g]').forEach(it => {
     const id = it.dataset.g;
     it.querySelector('input').onchange = async e => { await api.saveGroup({ id, name: e.target.value.trim(), order: GROUPS.find(g => g.id === id)?.order }); GROUPS = sortG(await api.listGroups()); toast('Ad dəyişdi'); };
-    it.querySelector('[data-del]').onclick = async () => { const n = st.filter(s => s.group === id).length; if (n) return toast(`Bu qrupda ${n} şagird var — əvvəlcə onları başqa qrupa keçirin.`); if (await ask('Qrup silinsin?', 'Sil')) { await api.delGroup(id); GROUPS = GROUPS.filter(g => g.id !== id); aGroups(el); } };
+    it.querySelector('[data-del]').onclick = async () => { if (st.some(s => s.group === id)) return toast('Bu qrupda şagird var. Əvvəlcə onları başqa qrupa keçirin.'); if (await ask('Qrup silinsin?', 'Sil')) { await api.delGroup(id); GROUPS = GROUPS.filter(g => g.id !== id); aGroups(el); } };
   });
 }
 
@@ -485,7 +485,7 @@ function liveDraw() {
   const lt = (LIVE.late || []).map(a => `<a class="err" style="display:block;text-decoration:none" href="#admin-x-${E(a.s)}~${E(a.u)}">⏰ <b>${E(a.name || a.u)}</b> — ${E(LIVE.titles[a.s]?.title || a.s)}: internet kəsildiyi üçün gecikmiş cavabları var. Baxmaq üçün toxun.</a>`).join('');
   if (!A.length) { el.innerHTML = lt; return; }
   const left = a => Math.max(0, Math.ceil((a.start + (a.dur || 60) * 60e3 - now) / 60e3));
-  el.innerHTML = lt + `<div class="live"><button class="livebtn" id="livet"><i class="ldot"></i><b>Hazırda ${A.length} şagird sınaq yazır</b><span>${LIVE.open ? '▲' : '▼'}</span></button>
+  el.innerHTML = lt + `<div class="live"><button class="livebtn" id="livet"><i class="ldot"></i><b>Hazırda sınaq yazılır</b><span>${LIVE.open ? '▲' : '▼'}</span></button>
   ${LIVE.open ? `<div class="livel">${A.map(a => { const m = LIVE.titles[a.s], nq = m?.nq || 30, n = Object.values(a.a || {}).filter(v => v !== '' && v != null).length; return `<a class="liver" href="#admin-x-${E(a.s)}~${E(a.u)}"><span><b>${E(a.name || a.u)}</b><small>${E(gName(a.group))} · ${E(m?.title || a.s)}</small></span><span class="lmeta"><em>${n}/${nq}</em><small>cavab</small></span><span class="lmeta"><em>${left(a)}</em><small>dəq qalıb</small></span>${a.lv ? `<span class="lmeta bad"><em>${a.lv}</em><small>çıxış</small></span>` : ''}</a>`; }).join('')}</div>` : ''}</div>`;
   el.querySelector('#livet').onclick = () => { LIVE.open = !LIVE.open; liveDraw(); };
 }

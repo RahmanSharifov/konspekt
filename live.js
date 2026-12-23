@@ -40,13 +40,13 @@ export function initTeach({ api, E, toast, ask, me, groups }) {
     const keep = () => { const C = cur(); R[n] = { q: Q[pick[n]].q, all: C.length, ok: C.filter(a => a.a === Q[pick[n]].a).length }; };
     function tick() {
       const c = o.querySelector('.lvc'); if (!c || n < 0) return; const C = cur(), T = total(), q = Q[pick[n]];
-      c.textContent = `${C.length} / ${Math.max(T, C.length)} cavab verib`;
-      if (rev) o.querySelectorAll('.lvo > div').forEach((d, i) => { const k = C.filter(a => a.a === i).length; d.className = i === q.a ? 'ok' : 'no'; d.querySelector('em').textContent = k; requestAnimationFrame(() => d.querySelector('i').style.width = (C.length ? k / C.length * 100 : 0) + '%'); });
+      c.textContent = `Cavab verib: ${Math.round(C.length / Math.max(T, C.length, 1) * 100)}%`;
+      if (rev) o.querySelectorAll('.lvo > div').forEach((d, i) => { const k = C.filter(a => a.a === i).length; d.className = i === q.a ? 'ok' : 'no'; d.querySelector('em').textContent = (C.length ? Math.round(k / C.length * 100) : 0) + '%'; requestAnimationFrame(() => d.querySelector('i').style.width = (C.length ? k / C.length * 100 : 0) + '%'); });
     }
     async function end() {
       if (rev) keep(); un?.(); un = null; try { await api.updateKonspekt(meta.id, { live: null }); } catch (e) { toast('Bağlanmadı: ' + e.message); }
       n = -1; const X = R.filter(Boolean);
-      o.innerHTML = `<div class="lvh"><b>Yekun</b><span>${E(meta.title)}</span></div><div class="lvset">${X.length ? `<h2>Hansı sual çətin oldu?</h2><div class="lvr">${X.map((r, i) => { const p = r.all ? Math.round(r.ok / r.all * 100) : 0; return `<div><span>${i + 1}. ${r.q}</span><div><i style="width:${p}%;background:${p >= 70 ? 'var(--ok)' : p >= 40 ? '#d9a400' : 'var(--bad)'}"></i></div><b>${r.all ? `${r.ok} / ${r.all} düz` : 'cavab yoxdur'}</b></div>`; }).join('')}</div>` : '<h2>Nəticəsi göstərilən sual olmadı.</h2>'}</div><div class="lvf"><button class="btn" data-x>Bağla</button></div>`;
+      o.innerHTML = `<div class="lvh"><b>Yekun</b><span>${E(meta.title)}</span></div><div class="lvset">${X.length ? `<h2>Hansı sual çətin oldu?</h2><div class="lvr">${X.map((r, i) => { const p = r.all ? Math.round(r.ok / r.all * 100) : 0; return `<div><span>${i + 1}. ${r.q}</span><div><i style="width:${p}%;background:${p >= 70 ? 'var(--ok)' : p >= 40 ? '#d9a400' : 'var(--bad)'}"></i></div><b>${r.all ? `${p}% düz` : 'cavab yoxdur'}</b></div>`; }).join('')}</div>` : '<h2>Nəticəsi göstərilən sual olmadı.</h2>'}</div><div class="lvf"><button class="btn" data-x>Bağla</button></div>`;
       o.querySelector('[data-x]').onclick = close;
     }
     setup();
