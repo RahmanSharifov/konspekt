@@ -1,14 +1,14 @@
-import * as DB from './db.js?v=90';
+import * as DB from './db.js?v=92';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=90';
-import { initTeach } from './live.js?v=90';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=90';
+import { initSinaq } from './sinaq.js?v=92';
+import { initTeach } from './live.js?v=92';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=92';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=90'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=92'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '90';
+const VER = '92';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -426,7 +426,14 @@ function gStat(g, st, ks, sn, P) {
   return { S, K, X, T, read, seen, week: S.length ? wk.length / S.length * 100 : null, off };
 }
 const gCls = n => /^\s*1[01](?=\D|$)/.exec(n)?.[0].trim() || '';
-async function gLoad() { const [st, ks, sn, pr] = await Promise.all([api.listStudents(), api.listKonspekts(), api.listSinaq(), api.listProgress()]); return { st, ks: sortK(ks), sn, P: Object.fromEntries(pr.map(p => [p.id, p])) }; }
+// son giriş: tətbiqin açılması (cihaz və giriş jurnalı), ya da son oxu — hansı daha yenidirsə
+async function withLogin(pr) {
+  const P = Object.fromEntries(pr.map(p => [p.id, { ...p }])), up = (u, t) => { if (t > ((P[u] ||= {}).seen || 0)) P[u].seen = t; };
+  const [dv, lg] = await Promise.all([api.listDevices().catch(() => []), api.listLogs().catch(() => [])]);
+  dv.forEach(x => Object.values(x.d || {}).forEach(o => up(x.id, +o?.last || 0))); lg.forEach(x => (x.e || []).forEach(e => { if (e.ok) up(x.id, +e.t || 0); }));
+  return P;
+}
+async function gLoad() { const [st, ks, sn, pr] = await Promise.all([api.listStudents(), api.listKonspekts(), api.listSinaq(), api.listProgress()]); return { st, ks: sortK(ks), sn, P: await withLogin(pr) }; }
 const delGrp = async (id, st) => { if (st.some(s => s.group === id)) { toast('Bu qrupda şagird var. Əvvəlcə onları başqa qrupa keçirin.'); return false; } if (!await ask('Qrup silinsin?', 'Sil')) return false; await api.delGroup(id); GROUPS = GROUPS.filter(g => g.id !== id); return true; };
 async function aGroups(el) {
   const D = await gLoad(), R = await grpRanks(D.sn), f1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
@@ -460,8 +467,9 @@ async function aGroup(el, id) {
     <h4 class="ght">Şagirdlər</h4>
     ${rows.length ? `<div class="gtb"><div class="gtr h"><span>Ad</span><span>Dərslər</span><span>Sınaq ortası</span><span>Son giriş</span></div>${rows.map(({ x, r, a }) => `<a class="gtr" href="#admin-s~${encodeURIComponent(x.id)}"><b>${E(x.name)}${x.active === false ? ' <small class="badc">dayandırılıb</small>' : ''}</b><span class="gpb"><i><u style="width:${r || 0}%"></u></i>${r == null ? '—' : Math.round(r) + '%'}</span><span class="gav">${a ? f1(a.avg) : '—'}</span><span class="gls">${D.P[x.id]?.seen ? fmtDate(D.P[x.id].seen) : 'girməyib'}</span></a>`).join('')}</div>` : '<div class="empty">Bu qrupda hələ şagird yoxdur.</div>'}
     <div class="g2"><section><h4 class="ght">Dərslər</h4><div class="gacl"><div class="gac h"><span>Dərs</span><span>Dərs</span><span>Test</span></div>${D.ks.map(k => `<div class="gac"><span>${E(k.title)}${k.part ? ` <small class="mt">${k.part.n}-ci hissə</small>` : ''}</span>${sw('d', k.id, (k.groups || []).includes(id), k.title + ', dərs')}${k.hasBank ? sw('t', k.id, (k.bankGroups || []).includes(id), k.title + ', test') : '<span class="mt">—</span>'}</div>`).join('')}</div></section>
-    <section><h4 class="ght">Sınaqlar</h4>${EX.length ? `<div class="gacl"><div class="gac h"><span>Sınaq</span><span>Orta bal</span><span>Açıq</span></div>${EX.map(m => `<div class="gac"><span><a href="#admin-x-${E(m.id)}">${E(m.title)}</a></span><b>${I?.ex[m.id]?.n ? f1(I.ex[m.id].avg) : '—'}</b>${sw('x', m.id, (m.groups || []).includes(id), m.title)}</div>`).join('')}</div>` : '<div class="empty">Bu qrupa sınaq açılmayıb.</div>'}<p class="mt" style="margin-top:8px">Yeni sınağı “Sınaqlar” bölməsindən açın.</p></section></div>`;
+    <section><h4 class="ght">Sınaqlar</h4>${EX.length ? `<div class="gacl"><div class="gac h"><span>Sınaq</span><span>Orta bal</span><span>Açıq</span></div>${EX.map(m => `<div class="gac"><span><a href="#admin-x-${E(m.id)}" data-xg="${E(m.id)}">${E(m.title)}</a></span><b>${I?.ex[m.id]?.n ? f1(I.ex[m.id].avg) : '—'}</b>${sw('x', m.id, (m.groups || []).includes(id), m.title)}</div>`).join('')}</div>` : '<div class="empty">Bu qrupa sınaq açılmayıb.</div>'}<p class="mt" style="margin-top:8px">Yeni sınağı “Sınaqlar” bölməsindən açın.</p></section></div>`;
     el.querySelector('[data-sx]').onclick = () => { see = !see; draw(); };
+    el.querySelectorAll('[data-xg]').forEach(x => x.addEventListener('click', () => { try { sessionStorage.setItem('sx_fg_' + x.dataset.xg, id); } catch (e) { } }));
     el.querySelector('#gan').onclick = () => { sessionStorage.setItem('ga_g', id); location.hash = 'admin-x~an'; };
     el.querySelector('#gren').onclick = () => { const f = el.querySelector('#grf'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').select(); };
     el.querySelector('#grf').onsubmit = async e => { e.preventDefault(); const n = e.target.querySelector('input').value.trim(); if (!n) return; try { await api.saveGroup({ id, name: n, order: g.order }); GROUPS = sortG(await api.listGroups()); g.name = n; toast('Ad dəyişdi'); draw(); } catch (x) { toast(x.message); } };
@@ -480,7 +488,7 @@ async function aRes(el) {
   rFilter ||= GROUPS[0]?.id || '';
   const students = st.filter(s => s.group === rFilter).sort((a, b) => a.name.localeCompare(b.name, 'az'));
   const kons = ks.filter(k => (k.groups || []).includes(rFilter)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const P = Object.fromEntries(pr.map(p => [p.id, p]));
+  const P = await withLogin(pr);
   el.innerHTML = `<div class="ah"><h2>Konspekt oxu nəticələri</h2></div><div class="row" style="margin-bottom:12px">${gSelect(rFilter, 'rf')}</div>
   ${!students.length ? '<div class="empty">Bu qrupda şagird yoxdur.</div>' : !kons.length ? '<div class="empty">Bu qrupa hələ konspekt açılmayıb.</div>' :
       `<div class="scroll"><table class="stbl"><tr><th>Şagird</th>${kons.map(k => `<th>${E(k.title)}${k.part ? ` (${k.part.n}-ci hissə)` : ''}</th>`).join('')}<th>Son giriş</th></tr>${students.map(s => { const p = P[s.id] || {}; return `<tr><td><b>${E(s.name)}</b>${s.active ? '' : '<br><small style="color:var(--bad)">dayandırılıb</small>'}</td>${kons.map(k => { const x = (window.kpMig || (y => y))(p.k?.[k.id], k); if (!x) return '<td class="cell" style="color:var(--mut)">açmayıb</td>'; const d = (x.done || []).length, pc = Math.round(d / k.secCount * 100); return `<td class="cell"><b>${d}/${k.secCount}</b> · ${pc}%<div class="pb" style="margin-top:4px"><i style="width:${pc}%"></i></div><small>${x.best != null ? 'test: ' + x.best : 'test yoxdur'}</small></td>`; }).join('')}<td style="white-space:nowrap">${fmtDate(p.seen)}</td></tr>`; }).join('')}</table></div>`}`;
