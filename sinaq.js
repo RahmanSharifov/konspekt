@@ -123,7 +123,7 @@ export function initSinaq(C) {
   function countUp(el, to) { if (!el) return; const t0 = performance.now(), d = 900; const f = t => { const k = Math.min(1, (t - t0) / d), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = f1(v); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 
   // seriya → il → №
-  const SER = [['qebul', 'Qəbullar', '🎓'], ['dim', 'DİM sınaqları', '📝'], ['otk', 'OTK', '🏛'], ['array', 'Array', '🧮'], ['s20', '20 Sınaq', '📘'], ['ozel', 'Özəl sınaqlar', '⭐']];
+  const SER = [['qebul', 'Qəbullar', '🎓'], ['dim', 'DİM sınaqları', '📝'], ['otk', 'OTK', '🏛'], ['array', 'A+', '🧮'], ['s20', '20 Sınaq', '📘'], ['ozel', 'Özəl sınaqlar', '⭐']];
   const serOf = m => SER.some(x => x[0] === m.series) ? m.series : 'ozel';
   const yearOf = m => +m.year || 0;
   const byYear = L => { const Y = {}; L.forEach(m => (Y[yearOf(m)] ||= []).push(m)); return Object.keys(Y).map(Number).sort((a, b) => b - a).map(y => [y, Y[y].sort((a, b) => (a.no ?? 99) - (b.no ?? 99) || (a.order ?? 0) - (b.order ?? 0))]); };
