@@ -467,3 +467,10 @@ body.admw .asf>button{flex:1}.mvm body.admw .asd,.mvm body.admw .amain{transitio
 .w8i.xl{border:0;border-radius:0;background:none;padding:0;box-shadow:none}
 .wsv.wn .wh:hover{fill:rgb(43 87 154/.06)}
 @media(max-width:480px){.wdc{margin:0 7px 8px;padding:14px 9px 10px}.wdc label{grid-template-columns:90px 1fr}.wdr{gap:5px}.wdr button{font-size:14px;padding:0 9px}.wpr{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);border-left-width:8px}.wpr .w8v{padding:10px 7px;gap:7px}.wpl{padding:12px 9px}.wps .w8i{width:20px;height:20px}.wps b{font-size:12.5px}[data-w=wdHome] .w8l{flex-wrap:nowrap;gap:5px}[data-w=wdHome] .w8l button{padding:4px 0;flex:1 1 auto;font-size:13.5px}}
+/* qraf matrisi: kvadrat xanalar */
+table.t.mtx.mtx.mtx{--c:min(42px,calc((100vw - 84px)/var(--k)));display:table;width:auto!important;min-width:0;margin:12px auto;table-layout:fixed;border-collapse:collapse;border:0;border-radius:0;overflow:visible;box-shadow:none;background:var(--bg)}
+table.t.mtx.mtx.mtx tr :is(th,td){box-sizing:border-box;width:var(--c)!important;min-width:var(--c);max-width:var(--c);height:var(--c)!important;padding:0!important;text-align:center!important;vertical-align:middle;line-height:1;border:1.4px solid color-mix(in srgb,var(--ink) 62%,var(--bg))!important;font-size:clamp(11px,calc(var(--c)*.4),17px)!important;letter-spacing:0}
+table.t.mtx.mtx.mtx tr td{background-color:transparent}
+table.t.mtx.mtx.mtx tr :is(th,td:first-child){background-color:var(--pan2,var(--pan));font-weight:800}
+.sxo table.t.mtx.mtx.mtx{--c:min(32px,calc((100vw - 150px)/var(--k)));margin:4px 0}
+.tw:has(> table.mtx){border-radius:0!important;box-shadow:none;background:none}

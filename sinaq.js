@@ -17,7 +17,20 @@ export function initSinaq(C) {
   const isAdm = () => C.me()?.role === 'admin';
   const bare = Q => Q.map(({ sol, py, ...r }) => r);
   const withSol = async (id, Q) => { let S = {}; try { S = await A0.getSinaqSol(id); } catch (e) { } return Q.map(q => S[q.n] ? { ...q, ...S[q.n] } : q); };
-  api.getSinaqQ = async id => { const Q = await A0.getSinaqQ(id); return isAdm() ? withSol(id, Q) : bare(Q); };
+  // qraf matrisləri (sətir və sütun adları eyni olan cədvəl) kağızdakı kimi kvadrat xanalarla göstərilir
+  const mxH = h => {
+    if (typeof h !== 'string' || !h.includes('<table')) return h;
+    const t = document.createElement('template'); t.innerHTML = h; let hit = 0;
+    t.content.querySelectorAll('table').forEach(b => {
+      const R = [...b.rows], tx = c => (c?.textContent || '').trim(), n = R.length - 1;
+      if (n < 3 || R.some(r => r.cells.length !== n + 1) || tx(R[0].cells[0])) return;
+      if (!R.slice(1).every((r, i) => tx(r.cells[0]) && tx(r.cells[0]) === tx(R[0].cells[i + 1]))) return;
+      b.classList.add('t', 'mtx'); b.style.width = ''; b.style.setProperty('--k', n + 1); hit = 1;
+    });
+    return hit ? t.innerHTML : h;
+  };
+  const mxQ = Q => Q.map(q => ({ ...q, h: mxH(q.h), ...(q.o ? { o: q.o.map(mxH) } : {}), ...(q.sol ? { sol: mxH(q.sol) } : {}) }));
+  api.getSinaqQ = async id => { const Q = await A0.getSinaqQ(id); return mxQ(isAdm() ? await withSol(id, Q) : bare(Q)); };
   try { Object.keys(localStorage).filter(k => k.startsWith('kpsq_')).forEach(k => localStorage.removeItem(k)); } catch (e) { } // köhnə keşdə həllər vardı
   const L5 = 'ABCDE', l5 = 'abcde', now = () => Date.now() + (A0.skew?.() || 0); // server saatı
   const GR = [['0', '0'], ['1/3', '⅓'], ['1/2', '½'], ['2/3', '⅔'], ['1', '1']];
