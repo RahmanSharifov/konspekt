@@ -1,14 +1,14 @@
-import * as DB from './db.js?v=96';
+import * as DB from './db.js?v=97';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=96';
-import { initTeach } from './live.js?v=96';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=96';
+import { initSinaq } from './sinaq.js?v=97';
+import { initTeach } from './live.js?v=97';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=97';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=96'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=97'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '96';
+const VER = '97';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,7 +61,7 @@ let look, setLook; const LOOKS = [['sun', 'sun', 'İşıqlı menyu'], ['moon', '
 if (DEMO) document.body.insertAdjacentHTML('afterbegin', '<div class="demo">DEMO rejimi — Firebase hələ qoşulmayıb, məlumatlar yalnız bu brauzerdə saxlanır</div>');
 
 $('#homeBtn').onclick = () => { location.hash = ME?.role === 'admin' ? 'admin' : BACK; if (location.hash === '' || location.hash === '#admin') route(); };
-$('#outBtn').onclick = async () => { if (await ask('Hesabdan çıxmaq istəyirsiniz?', 'Çıx', false)) { location.hash = ''; HOME.clear(); api.logout(); } };
+$('#outBtn').onclick = async () => { if (await ask('Hesabdan çıxmaq istəyirsiniz?', 'Çıx', false)) { await Promise.race([window.KPB?.flush(), new Promise(r => setTimeout(r, 3000))]); location.hash = ''; HOME.clear(); api.logout(); } };
 document.addEventListener('click', e => { if (e.target.closest('[data-lib]')) location.hash = ME?.role === 'admin' ? 'admin-k' : BACK; });
 addEventListener('hashchange', route);
 
@@ -84,14 +84,14 @@ async function refreshHome(u, h) {
 }
 api.onUser(async (u, msg) => {
   if (u?.role !== 'admin') liveStop();
-  ME = u; loginMsg = msg || '';
+  ME = u; loginMsg = msg || ''; window.KPB?.init(u?.role === 'student' ? u.username : null, { load: () => api.getProgress(), save: (k, m) => api.saveBank(k, m) });
   $('#homeBtn').hidden = $('#outBtn').hidden = !u;
   $('#who').textContent = u ? u.name : 'Rəhman Şərifov';
   if (u) {
     if (u.role === 'student') {
       const h = HOME.get(u); SDATA = null; PROG = {}; GROUPS = [];
       // irəliləyişin təzəsi gəlməmiş dərs açılmır (köhnə nüsxə yenisini əvəz etməsin)
-      FRESH = Promise.all([api.listGroups().then(g => { GROUPS = sortG(g); }).catch(() => { }), api.getProgress().then(p => { PROG = p.k || {}; }).catch(() => { })]);
+      FRESH = Promise.all([api.listGroups().then(g => { GROUPS = sortG(g); }).catch(() => { }), api.getProgress().then(p => { if (ME !== u) return; PROG = p.k || {}; window.KPB?.cloud(p.bk); }).catch(() => { })]);
       if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns }; colorK(h.K); refreshHome(u, h); } else await FRESH;
     } else { FRESH = null; HOME.clear(); api.listKonspekts().catch(() => { }); try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; } }
   }
@@ -205,7 +205,7 @@ async function student(view) {
   } else {
     const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
     app.innerHTML = `<div class="fade">${head(E(ME.name), E(gName(ME.group)))}<div class="ume"><div><b>${K.filter(k => pc(k) >= 100).length}</b><small>bitən dərs</small></div><div><b>${K.reduce((a, k) => a + secTotal(k), 0)}</b><small>oxunan bölmə</small></div><div><b>${sns.length}</b><small>açıq sınaq</small></div></div>
-      <div class="uls">${sns.length ? `<button data-a="sehv">${IC.sehv}<span>Səhvlərim<br><small>Səhv etdiyin sualları yenidən həll et</small></span>${IC.go}</button>` : ''}<button data-a="th">${dark ? IC.sun : IC.moon}<span>${dark ? 'Açıq rejimə keç' : 'Tünd rejimə keç'}</span></button><button data-a="out" class="q">${IC.out}<span>Hesabdan çıx</span></button></div></div>`;
+      <div class="uls">${sns.length || K.some(k => k.hasBank && (k.bankGroups || []).includes(ME.group)) ? `<button data-a="sehv">${IC.sehv}<span>Səhvlərim<br><small>Toplunun çətin sualları və sınaq səhvləri</small></span>${IC.go}</button>` : ''}<button data-a="th">${dark ? IC.sun : IC.moon}<span>${dark ? 'Açıq rejimə keç' : 'Tünd rejimə keç'}</span></button><button data-a="out" class="q">${IC.out}<span>Hesabdan çıx</span></button></div></div>`;
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; if (a === 'sehv') location.hash = 'sehv'; else if (a === 'th') { $('#thBtn').click(); student('men'); } else $('#outBtn').click(); });
   }
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
@@ -499,7 +499,7 @@ async function aRes(el) {
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // yeni versiya çıxıbsa: təzə açılıbsa dərhal, işləyirsə növbəti keçiddə yenilənir; sınaqda və dərsin içində heç vaxt
   let nv = null, used = false; const t0 = Date.now(), SW = navigator.serviceWorker;
-  const busyNow = () => pt || /^#(s|k)-/.test(location.hash) || document.querySelector('.mask,.gate') || (document.activeElement?.matches?.('input,textarea') && document.activeElement.value);
+  const busyNow = () => pt || window.KPB?.pending() || /^#(s|k)-/.test(location.hash) || document.querySelector('.mask,.gate') || (document.activeElement?.matches?.('input,textarea') && document.activeElement.value);
   const up = () => { if (!nv || busyNow()) return; try { if (sessionStorage.kp_up === nv) return; sessionStorage.kp_up = nv; } catch (e) { return; } location.reload(); };
   ['pointerdown', 'keydown'].forEach(e => addEventListener(e, () => { used = true; }, { once: true, capture: true }));
   SW.addEventListener('message', e => { const v = e.data?.kpv; if (!v || v === 'kp-v' + VER) return; nv = v; if (!used && Date.now() - t0 < 15e3) up(); });

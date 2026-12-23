@@ -654,24 +654,42 @@ export function initSinaq(C) {
     }));
     return out.sort((a, b) => (b.m.order ?? 0) - (a.m.order ?? 0) || a.q.n - b.q.n);
   }
+  // toplu (test bankı): şagirdin öz səhvləri, dərs-dərs. Yalnız bankı hazırda açıq olan dərslər
+  const BC = {};
+  async function loadBankM() {
+    const KB = window.KPB, me = C.me(); if (!KB) return [];
+    const L = (await api.myKonspekts()).filter(k => k.hasBank && (k.groups || []).includes(me.group) && (k.bankGroups || []).includes(me.group) && KB.has(k.id)), out = [];
+    await Promise.all(L.map(async k => {
+      const ck = k.id + '@' + (k.updated || 0), B = BC[ck] ||= await api.getBank(k.id).catch(() => null); if (!B) { delete BC[ck]; return; }
+      const A = KB.get(k.id, B), ks = KB.keys(B), t = k.title + (k.part ? ` (${k.part.n}-ci hissə)` : '');
+      B.forEach((q, i) => { if (A[i] != null && !KB.okA(q, A[i])) out.push({ b: 1, q, n: i + 1, k: 'b:' + k.id + ':' + ks[i], tp: k.id, t, o: (k.lesson ?? 999) * 1000 + (k.part?.n || 0) }); });
+    }));
+    await KB.need(out.map(x => x.q));
+    return out.sort((a, b) => a.o - b.o || a.tp.localeCompare(b.tp) || a.n - b.n);
+  }
   async function mistakesBadge(el) {
-    try { const all = await loadMistakes(), M = mastered(), n = all.filter(x => !M.has(x.k)).length; if (!all.length) return; el.innerHTML = `<button class="mkban" onclick="location.hash='sehv'"><span>📕</span><span><b>Səhvlərim</b><small>${n ? `${n} sual təkrar gözləyir — yenidən həll et` : 'Hamısını düzəltmisən 🎉'}</small></span><em>${n}</em></button>`; } catch (e) { }
+    try { const all = await loadMistakes(), M = mastered(), n = all.filter(x => !M.has(x.k)).length; if (!all.length) return; el.innerHTML = `<button class="mkban" onclick="try{sessionStorage.mk_src='s'}catch(e){}location.hash='sehv'"><span>📕</span><span><b>Sınaq səhvlərim</b><small>${n ? `${n} sual təkrar gözləyir — yenidən həll et` : 'Hamısını düzəltmisən 🎉'}</small></span><em>${n}</em></button>`; } catch (e) { }
   }
   async function mistakes() {
     C.setMode(false);
     app.innerHTML = '<div class="skl"></div><div class="skl"></div>';
-    let all; try { all = await loadMistakes(); } catch (e) { app.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
-    let M = mastered(), tp = sessionStorage.getItem('mk_tp') || 'all', cur = null, ans = null, checked = false, showDone = false;
+    const [rs, rb] = await Promise.allSettled([loadMistakes(), loadBankM()]), at = () => location.hash === '#sehv'; if (!at()) return;
+    if (rs.reason && rb.reason) { app.innerHTML = `<div class="err">${E(rs.reason.message)}</div>`; return; }
+    const ALL = { b: rb.value || [], s: rs.value || [] }, TK = () => src === 'b' ? 'mk_tpb' : 'mk_tp';
+    let M = mastered(), src = sessionStorage.getItem('mk_src'); if (src !== 'b' && src !== 's') src = !ALL.b.length && ALL.s.length ? 's' : 'b';
+    let all = ALL[src], tp = sessionStorage.getItem(TK()) || 'all', cur = null, ans = null, checked = false, showDone = false;
     const left = () => all.filter(x => showDone ? M.has(x.k) : !M.has(x.k));
     const list = () => left().filter(x => tp === 'all' || x.tp === tp);
     const head = () => {
       const L = left(), T = {}; L.forEach(x => T[x.tp] = (T[x.tp] || 0) + 1);
       if (tp !== 'all' && !T[tp]) tp = 'all';
-      const nd = all.filter(x => M.has(x.k)).length, nl = all.length - nd;
-      return `<div class="ah"><h2>📕 Səhvlərim</h2><button class="btn g" data-lib>◀</button></div>
+      const nd = all.filter(x => M.has(x.k)).length, nl = all.length - nd, w = k => ALL[k].filter(x => !M.has(x.k)).length;
+      const tn = k => src === 'b' ? L.find(x => x.tp === k)?.t : TOPICS[k];
+      return `<div class="ah"><h2>📕 Səhvlərim</h2><button class="btn g" data-lib aria-label="Geri">◀</button></div>
+      <div class="mksrc" role="tablist">${[['b', 'Toplunun çətin sualları'], ['s', 'Sınaq səhvləri']].map(([k, t]) => `<button role="tab" data-src="${k}" aria-selected="${src === k}" class="${src === k ? 'on' : ''}"><b>${w(k)}</b><span>${t}</span></button>`).join('')}</div>
       <div class="mkst"><div><b>${nl}</b><small>təkrar gözləyir</small></div><div class="ok"><b>${nd}</b><small>düzəldilib</small></div><div><b>${all.length ? Math.round(nd / all.length * 100) : 0}%</b><small>irəliləyiş</small></div></div>
       <div class="seg" style="margin:10px 0"><button data-sd="0" class="${showDone ? '' : 'on'}">Təkrar ediləcək</button><button data-sd="1" class="${showDone ? 'on' : ''}">Düzəltdiklərim</button></div>
-      <div class="mktp"><button data-tp="all" class="${tp === 'all' ? 'on' : ''}">Hamısı <small>${L.length}</small></button>${Object.keys(T).sort((a, b) => T[b] - T[a]).map(k => `<button data-tp="${k}" class="${tp === k ? 'on' : ''}">${E(TOPICS[k])} <small>${T[k]}</small></button>`).join('')}</div>`;
+      <div class="mktp"><button data-tp="all" class="${tp === 'all' ? 'on' : ''}">Hamısı <small>${L.length}</small></button>${Object.keys(T).sort((a, b) => T[b] - T[a]).map(k => `<button data-tp="${k}" class="${tp === k ? 'on' : ''}">${E(tn(k))} <small>${T[k]}</small></button>`).join('')}</div>`;
     };
     const inp = (q, a) => {
       if (q.t === 'mc') return `<div class="sxo">${q.o.map((o, i) => { const v = L5[i], ok = checked && cur.key.mc[q.n] === v, bad = checked && a === v && !ok; return `<button data-v="${v}" class="${ok ? 'okv' : bad ? 'badv' : a === v ? 'on' : ''}" ${checked ? 'disabled' : ''}><b>${v}</b><span>${o}</span></button>`; }).join('')}</div>`;
@@ -685,7 +703,14 @@ export function initSinaq(C) {
       if (cur && !Ls.includes(cur) && !checked) cur = null;
       if (!cur) { cur = Ls[0] || null; ans = null; checked = false; }
       let body;
-      if (!cur) body = `<div class="empty">${showDone ? 'Hələ düzəltdiyin sual yoxdur.' : all.length ? 'Bu bölmədə təkrar ediləcək sual qalmayıb 🎉' : 'Səhv sualın yoxdur və ya cavablar hələ açılmayıb.'}</div>`;
+      if (!cur) body = `<div class="empty">${showDone ? 'Hələ düzəltdiyin sual yoxdur.' : all.length ? 'Bu bölmədə təkrar ediləcək sual qalmayıb 🎉' : (src === 'b' ? rb : rs).reason ? 'Yüklənmədi. İnterneti yoxlayıb yenidən aç.' : src === 'b' ? 'Hələ səhvin yoxdur.<br>Dərsin sonundakı test bankında səhv etdiyin suallar burada toplanacaq.' : 'Hələ səhv yoxdur.<br>Sınaq səhvlərin müəllim cavabları açandan sonra burada görünür.'}</div>`;
+      else if (cur.b) {
+        const i = Ls.indexOf(cur); if (i >= 0) cur._i = i;
+        body = `<div class="card sxcard mkcard"><div class="sxhd"><span class="sxn">${cur.n}</span><span class="mt mkfrom">${E(cur.t)}</span><span class="sxm bad">topluda səhv</span></div>
+        ${i < 0 ? '' : `<div class="mt" style="font-size:12px;margin:-4px 0 8px">${i + 1} / ${Ls.length}</div>`}
+        <div id="bkc">${KPB.view(cur.q, showDone ? KPB.right(cur.q) : checked ? ans : null, { shown: showDone, good: '✓ Afərin, düz! Sual “Düzəltdiklərim”ə keçdi.', bad: '✗ Yenə səhvdir, sual siyahıda qalır.' })}</div>
+        <div class="row" style="gap:8px;margin-top:12px">${showDone ? `<button class="btn g" id="mkback">↩ Yenidən təkrara qaytar</button>` : ''}<button class="btn g" id="mknx" ${Ls.length < 2 && !checked ? 'disabled' : ''}>Növbəti ▶</button></div></div>`;
+      }
       else {
         const q = cur.q, i = Ls.indexOf(cur); if (i >= 0) cur._i = i; const ok = checked && (q.t === 'mc' ? ans === cur.key.mc[q.n] : openOk(cur.key.open[q.n], ans));
         body = `<div class="card sxcard mkcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="mt mkfrom">${E(cur.m.title)}</span><span class="sxm ${cur.was === -1 ? 'bad' : ''}">${cur.was === -1 ? 'əvvəl səhv' : 'əvvəl boş'}</span></div>
@@ -695,13 +720,15 @@ export function initSinaq(C) {
         <div class="row" style="gap:8px;margin-top:12px">${showDone ? `<button class="btn g" id="mkback">↩ Yenidən təkrara qaytar</button>` : checked ? '' : '<button class="btn" id="mkchk">Yoxla</button>'}<button class="btn g" id="mknx" ${Ls.length < 2 && !checked ? 'disabled' : ''}>Növbəti ▶</button></div></div>`;
       }
       app.innerHTML = head() + body;
-      app.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { tp = b.dataset.tp; sessionStorage.setItem('mk_tp', tp); cur = null; draw(); });
+      app.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { tp = b.dataset.tp; sessionStorage.setItem(TK(), tp); cur = null; draw(); });
+      app.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { if (src === b.dataset.src) return; src = b.dataset.src; sessionStorage.setItem('mk_src', src); all = ALL[src]; tp = sessionStorage.getItem(TK()) || 'all'; showDone = false; cur = null; checked = false; draw(); });
       app.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { showDone = b.dataset.sd === '1'; cur = null; draw(); });
       app.querySelectorAll('.sxqt .qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       app.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
       if (!cur) return;
       const q = cur.q;
-      if (!checked && !showDone) {
+      if (cur.b) KPB.bind($('#bkc'), q, checked || showDone ? 1 : null, v => { ans = v; checked = true; if (KPB.okA(q, v)) { M.add(cur.k); saveM(M); } draw(); });
+      else if (!checked && !showDone) {
         if (q.t === 'mc') app.querySelectorAll('.sxo button').forEach(b => b.onclick = () => { ans = b.dataset.v; draw(); });
         if (q.t === 'num') { const i = $('#mkin'); i.oninput = () => ans = i.value.trim(); }
         if (q.t === 'set') app.querySelectorAll('.sxset button').forEach(b => b.onclick = () => { const s = new Set(String(ans || '')); s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); ans = [...s].sort().join(''); b.classList.toggle('on'); });

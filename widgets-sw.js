@@ -180,41 +180,4 @@ W.langQuiz = el => mcGame(el, 'İnterpretator, yoxsa kompilyator?', [
   { q: 'Hər icrada yenidən tərcüməyə ehtiyac yoxdur.', o: ['İnterpretator', 'Kompilyator'], a: 1 },
   { q: 'Python', o: ['İnterpretator', 'Kompilyator'], a: 0 }, { q: 'Basic', o: ['İnterpretator', 'Kompilyator'], a: 0 }, { q: 'Logo', o: ['İnterpretator', 'Kompilyator'], a: 0 },
   { q: 'Pascal', o: ['İnterpretator', 'Kompilyator'], a: 1 }, { q: 'C++', o: ['İnterpretator', 'Kompilyator'], a: 1 }]);
-
-W.testBank = el => {
-  const B = K.bank || [], KEY = 'kpbank_' + K.id; let A = Array(B.length).fill(null), i = 0;
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.length === B.length) A = s; } catch (e) { }
-  const sv = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); } catch (e) { } };
-  const L = 'ABCDE', l = 'abcde', X = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const norm = t => String(t).toLowerCase().replace(/\s+/g, '').replace(/,/g, '.').replace(/[−–]/g, '-');
-  const mStr = m => m.map((r, k) => `${k + 1} – ${r.length ? r.slice().sort().join(', ') : '?'}`).join('; ');
-  const okA = k => { const q = B[k], a = A[k]; if (a == null) return false; if (q.mt) return Array.isArray(a) && q.a.every((r, j) => r.slice().sort().join() === (a[j] || []).slice().sort().join()); if (q.ans != null) return norm(a) === norm(q.ans); return a === q.a; };
-  let draft = null;
-  function grid() { return `<div class="tbg ${B.length > 60 ? 'tbl9' : ''}">${B.map((q, k) => `<button data-j="${k}" class="${A[k] == null ? '' : okA(k) ? 'ok' : 'bad'} ${k === i ? 'tcur' : ''}">${k + 1}</button>`).join('')}</div>`; }
-  function body(q, a) {
-    if (q.mt) {
-      const m = a || draft || q.mt.L.map(() => []); if (!a) draft = m;
-      return `<div class="mtq"><div class="mtc">${q.mt.L.map((t, k) => `<p><b>${k + 1}.</b> ${t}</p>`).join('')}</div><div class="mtc">${q.mt.R.map((t, k) => `<p><b>${l[k]}.</b> ${t}</p>`).join('')}</div></div>
-      <div class="mtg">${q.mt.L.map((t, r) => `<div class="mtr"><b>${r + 1} –</b>${q.mt.R.map((_, c) => { const on = m[r].includes(l[c]), ok = a && q.a[r].includes(l[c]); return `<button data-r="${r}" data-c="${l[c]}" class="${a ? (ok ? 'ok' : on ? 'bad' : '') : on ? 'on' : ''}" ${a ? 'disabled' : ''}>${l[c]}</button>`; }).join('')}</div>`).join('')}</div>${a ? '' : '<button class="btn" id="mok" style="width:100%;margin-top:8px">Yoxla</button>'}`;
-    }
-    if (q.ans != null) return a == null ? `<div class="row" style="gap:8px"><input class="sel" id="oin" inputmode="text" placeholder="Cavabı yaz" style="flex:1;min-width:0"><button class="btn" id="ook">Yoxla</button></div>` : `<div class="msg" style="margin-top:0">Sənin cavabın: <b>${X(a)}</b></div>`;
-    return `<div class="qz" style="border:0;padding:0;margin:0"><div class="qo">${q.o.map((o, k) => `<button data-k="${k}" class="${a == null ? '' : k === q.a ? 'ok' : k === a ? 'bad' : ''}"><b>${L[k]})</b>${o.ch ? XL.spec(o.ch) : o}</button>`).join('')}</div></div>`;
-  }
-  function show() {
-    const done = A.filter(x => x != null).length, ok = A.filter((x, k) => okA(k)).length;
-    const q = B[i], a = A[i], right = q.mt ? mStr(q.a) : q.ans != null ? q.ans : L[q.a] + ')';
-    el.innerHTML = head(`Test bankı · ${done}/${B.length} həll olunub · ${ok} düz`, 'TEST') + grid() + `<p class="q">${i + 1}. ${q.q}</p>${q.t || ''}${q.fl ? `<div id="flq">${FL.view(q.fl)}</div>` : ''}${q.x ? `<div class="xlb n${q.x.c}">${XL.table(q.x)}</div>` : ''}${q.ch ? XL.spec(q.ch) : ''}${body(q, a)}${a == null ? '' : `<div class="msg ${okA(i) ? 'ok' : 'bad'}">${okA(i) ? 'Düzdür!' : 'Səhv. Düzgün cavab: <b>' + right + '</b>'}${q.s ? `<br>${q.s}` : ''}</div>`}${a != null && q.tr ? '<button class="btn g" id="ftr" style="width:100%;margin-top:10px">👣 Addım-addım izlə</button><div id="flw"></div>' : ''}<div class="row" style="margin-top:12px;justify-content:space-between"><button class="btn g" id="pv" ${i ? '' : 'disabled'}>◀</button><button class="btn g" id="rs">↺ Sıfırla</button><button class="btn" id="nx" ${i < B.length - 1 ? '' : 'disabled'}>▶</button></div>`;
-    el.querySelectorAll('.qo button').forEach(b => b.onclick = () => { if (A[i] != null) return; A[i] = +b.dataset.k; sv(); show(); });
-    el.querySelectorAll('.mtr button').forEach(b => b.onclick = () => { const r = +b.dataset.r, c = b.dataset.c, row = draft[r]; const k = row.indexOf(c); k < 0 ? row.push(c) : row.splice(k, 1); b.classList.toggle('on', k < 0); });
-    const mok = el.querySelector('#mok'); if (mok) mok.onclick = () => { if (draft.some(r => !r.length)) { mok.textContent = 'Hər sıra üçün hərf seç'; return; } A[i] = draft; draft = null; sv(); show(); };
-    const ook = el.querySelector('#ook'); if (ook) { const inp = el.querySelector('#oin'); const go = () => { if (!inp.value.trim()) return; A[i] = inp.value.trim(); sv(); show(); }; ook.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); }; }
-    const ft = el.querySelector('#ftr'); if (ft) ft.onclick = () => { const z = el.querySelector('#flq') || el.querySelector('#flw'); ft.remove(); FL.trace(z, q.tr === 1 ? q.fl : q.tr, q.inp || [], { env: q.env }); z.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-    const mv = j => { draft = null; i = j; show(); };
-    const tg = el.querySelector('.tbl9'), tc = tg?.querySelector('.tcur'); if (tc) tg.scrollTop = tc.offsetTop - 48;
-    el.querySelectorAll('.tbg button').forEach(b => b.onclick = () => mv(+b.dataset.j));
-    el.querySelector('#pv').onclick = () => mv(i - 1); el.querySelector('#nx').onclick = () => mv(i + 1);
-    el.querySelector('#rs').onclick = () => { A = Array(B.length).fill(null); draft = null; i = 0; sv(); show(); };
-  }
-  show();
-};
 }
