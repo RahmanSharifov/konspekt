@@ -483,3 +483,6 @@ table.t.mtx.mtx.mtx tr :is(th,td:first-child){background-color:var(--pan2,var(--
 .mksrc button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .bkn{margin:-4px 0 10px;font-size:13px;color:var(--mut)}
 .bkm{width:100%;margin-top:10px}
+/* uzun variantlar (çox uzun olanda sətirlərə bölünür) */
+.sxo.wr>*>span,.sxo.wr>*>span *{white-space:pre-wrap!important;overflow-wrap:anywhere}.sxo.wr>*>span>span{max-width:100%}
+.sxcard,.sxq,#sxq,.sxsol{overflow-wrap:break-word}

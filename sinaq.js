@@ -1,6 +1,25 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
+// uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
+const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
+function fitOne(g) {
+  const w = g.clientWidth; if (!w || g._fw === w) return; g._fw = w;
+  const L = [...g.querySelectorAll(':scope>*>span')]; g.classList.remove('wr'); L.forEach(e => e.style.zoom = '');
+  if (!L.some(ovf)) return;
+  let k = Math.min(...L.map(e => ovf(e) ? e.clientWidth / e.scrollWidth : 1));
+  if (k >= .78) for (let j = 0; j < 4; j++) { L.forEach(e => e.style.zoom = (k - j * .02).toFixed(3)); if (!L.some(ovf)) return; }
+  L.forEach(e => e.style.zoom = ''); g.classList.add('wr');
+  if (!g._wb) { g._wb = 1; L.forEach(e => { const W = document.createTreeWalker(e, 4), T = []; let t; while (t = W.nextNode()) if (!t.parentElement.closest('svg,table')) T.push(t);
+    T.forEach(t => { const P = t.data.split(/(?<=[\\/>;,=])(?![\\/>])/); if (P.length > 1) t.replaceWith(...P.flatMap((x, i) => i ? [document.createElement('wbr'), x] : [x])); }); }); }
+}
+let fitQ = 0; const fitAll = () => { fitQ ||= requestAnimationFrame(() => { fitQ = 0; document.querySelectorAll('.sxo').forEach(fitOne); }); };
+function fitInit() {
+  new MutationObserver(M => { if (M.some(m => m.addedNodes.length)) fitAll(); }).observe(document.body, { childList: true, subtree: true });
+  addEventListener('resize', fitAll); document.addEventListener('toggle', fitAll, true);
+  document.fonts?.addEventListener?.('loadingdone', () => { document.querySelectorAll('.sxo').forEach(g => g._fw = 0); fitAll(); }); fitAll();
+}
 export function initSinaq(C) {
+  fitInit();
   const { E, toast, ask, busy } = C, app = C.app, $ = s => document.querySelector(s);
   // yazılı (şəkilli) sualı olmayan sınaqlar (MSİ): təhvildən sonra bal avtomatik yekun sayılır
   let AUTO = null; const A0 = C.api;
