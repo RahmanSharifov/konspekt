@@ -22,14 +22,24 @@ export function initSinaq(C) {
   fitInit();
   const { E, toast, ask, busy } = C, app = C.app, $ = s => document.querySelector(s);
   // yazılı (şəkilli) sualı olmayan sınaqlar (MSİ): təhvildən sonra bal avtomatik yekun sayılır
-  let AUTO = null; const A0 = C.api;
-  const fixA = a => a && AUTO && AUTO.has(a.s) && !a.ok && isDone(a) ? { ...a, ok: true, okAt: a.subAt || deadline(a), auto: true } : a;
-  const needAuto = async () => { if (!AUTO) await api.listSinaq().catch(() => { }); };
+  const NW = new Map(), A0 = C.api; // sınaq → avtomatik yekunlaşırmı
+  const fixA = a => a && NW.get(a.s) && !a.ok && isDone(a) ? { ...a, ok: true, okAt: a.subAt || deadline(a), auto: true } : a;
+  // yalnız hələ bilinməyən sınaqların növünü öyrən (bütün siyahını oxumadan); növ dəyişmir, ona görə cihazda qalır
+  const needAuto = async ids => {
+    let U = [...new Set(ids)].filter(i => i && !NW.has(i)); if (!U.length) return;
+    let S = {}; try { S = JSON.parse(localStorage.getItem('kp_nw') || '{}'); } catch (e) { }
+    U = U.filter(i => { if (S[i] == null) return true; NW.set(i, !!S[i]); return false; }); if (!U.length) return;
+    if (isAdm() && U.length > 3) { await api.listSinaq().catch(() => { }); return; }
+    await Promise.all(U.map(async i => { try { const m = await A0.sinaqMeta(i); if (!m) return; NW.set(i, m.nw === 0); S[i] = m.nw === 0 ? 1 : 0; } catch (e) { } }));
+    try { localStorage.setItem('kp_nw', JSON.stringify(S)); } catch (e) { }
+  };
   const api = { ...A0,
-    listSinaq: async () => { const l = await A0.listSinaq(); AUTO = new Set(l.filter(m => m.nw === 0).map(m => m.id)); return l; },
-    getAtt: async (id, u) => { await needAuto(); return fixA(await A0.getAtt(id, u)); },
-    listAtt: async (id, fresh) => { await needAuto(); return (await A0.listAtt(id, fresh)).map(fixA); },
-    listAttU: async (u, fresh) => { await needAuto(); return (await A0.listAttU(u, fresh)).map(fixA); } };
+    listSinaq: async () => { const l = await A0.listSinaq(); l.forEach(m => NW.set(m.id, m.nw === 0)); return l; },
+    getAtt: async (id, u) => { const a = await A0.getAtt(id, u); if (a) await needAuto([id]); return fixA(a); },
+    listAtt: async (id, fresh) => { const A = await A0.listAtt(id, fresh); if (A.length) await needAuto([id]); return A.map(fixA); },
+    gradeAtt: (id, ...x) => { unquiet(id); return A0.gradeAtt(id, ...x); },
+    delAtt: (id, ...x) => { unquiet(id); return A0.delAtt(id, ...x); },
+    listAttU: async (u, fresh) => { const A = await A0.listAttU(u, fresh); await needAuto(A.filter(a => !a.ok && isDone(a)).map(a => a.s)); return A.map(fixA); } };
   // şagirdin bütün cəhdləri bir sorğu ilə (hər sınaq üçün ayrıca yox)
   const myAtts = async L => { try { return Object.fromEntries((await api.listAttU(C.me().username)).map(a => [a.s, a])); } catch (e) { return Object.fromEntries(await Promise.all(L.map(async m => [m.id, await api.getAtt(m.id).catch(() => null)]))); } };
   // həllər ayrıca saxlanır: müəllimə həmişə, şagirdə yalnız cavablar açılanda qoşulur
@@ -243,7 +253,7 @@ export function initSinaq(C) {
     try {
       if (C.me().role === 'admin') return preview(id);
       let [L, att] = await Promise.all([metaList(), api.getAtt(id)]);
-      const meta = L.find(m => m.id === id); if (!meta) throw new Error('Sınaq tapılmadı.');
+      const meta = L.find(m => m.id === id) || await A0.sinaqMeta(id); if (!meta) throw new Error('Sınaq tapılmadı.');
       if (!att) { if (!canStart(meta)) throw new Error('Bu sınaq sizə açıq deyil.'); getQ(id, meta.updated).catch(() => { }); return intro(meta); }
       const Q = await getQ(id, meta.updated);
       if (att.sub) { lclear(id); return result(meta, Q, att); }
@@ -481,7 +491,7 @@ export function initSinaq(C) {
   // ================= MÜƏLLİM =================
   async function preview(id) {
     const [Q, key] = await Promise.all([api.getSinaqQ(id), api.getSinaqKey(id)]);
-    const meta = (await api.listSinaq()).find(m => m.id === id) || { title: id };
+    const meta = await A0.sinaqMeta(id).catch(() => null) || { title: id };
     app.innerHTML = `<div class="ah"><h2>${E(meta.title)}</h2><button class="btn g" onclick="location.hash='admin-x'"><i class="bk"></i>Geri</button></div><p class="mt">Müəllim baxışı: düzgün cavablar yaşıl, həllər açıla bilir.</p>${Q.map(q => rvCard(q, null, key, 0, [], null).replace(/<span class="sxm">(boş|yoxlanılır)<\/span>/, '')).join('')}`;
     app.querySelectorAll('.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
     app.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
@@ -518,7 +528,7 @@ export function initSinaq(C) {
       catch (e) { const h = el.querySelector('.ah'); if (h && !el.querySelector('#spw')) h.insertAdjacentHTML('afterend', `<div class="err" id="spw">${T.length - n} sınağın cavabları hələ tam qorunmur: ${/permission/.test(e?.code || '') ? 'Firebase qaydaları yenilənməyib.' : E(e.message)}</div>`); }
     })();
     // avtomatik yoxlanan sınaqların sıralamasını yenilə
-    if (!LC) L.filter(m => m.nw === 0).forEach(async m => { try { const cn = await A0.attCount(m.id); if (!cn.n) return; const sig = cn.n + '/' + cn.s + '/' + (m.updated || 0) + (cn.n > cn.s ? '/' + Math.floor(Date.now() / 36e5) : ''), RK0 = await api.getRank(m.id); if (RK0?.sig === sig) return; const A = await api.listAtt(m.id); if (!A.some(a => a.ok)) return; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); await api.setRank(m.id, { ...buildRank(Q, key, A), sig }); } catch (e) { } });
+    if (!LC) L.filter(m => m.nw === 0 && !quiet(m)).forEach(async m => { try { const cn = await A0.attCount(m.id); if (!cn.n) return setQuiet(m, true, 0); const sig = cn.n + '/' + cn.s + '/' + (m.updated || 0) + (cn.n > cn.s ? '/' + Math.floor(Date.now() / 36e5) : ''), RK0 = await api.getRank(m.id); if (RK0?.sig === sig) return setQuiet(m, true, cn.n); const A = await api.listAtt(m.id); if (!A.some(a => a.ok)) return; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); await api.setRank(m.id, { ...buildRank(Q, key, A), sig }); setQuiet(m, A.every(isDone), A.length); } catch (e) { } });
     if (!LC) pendingAll().then(P => { const b = el.querySelector('#qbadge'); QB = P.length || ''; if (b) b.textContent = QB; }).catch(() => { });
     el.querySelector('#sxf').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
@@ -770,14 +780,21 @@ export function initSinaq(C) {
   }
 
   // ================= YOXLAMA NÖVBƏSİ (müəllim) =================
-  async function pendingAll() {
+  // sakit sınaq: hamıya bağlıdır, yazan yoxdur və bütün işləri yekunlaşıb. Yenidən açılana qədər cəhdləri bir də oxunmur
+  let QT = {}; try { QT = JSON.parse(localStorage.getItem('kp_quiet') || '{}'); } catch (e) { }
+  const saveQ = () => { try { localStorage.setItem('kp_quiet', JSON.stringify(QT)); } catch (e) { } };
+  const settled = m => !(m.groups || []).length && Date.now() > (m.gt || 0) + ((m.dur || 60) + 10) * 60e3;
+  const quiet = m => { const q = QT[m.id]; return !!q && settled(m) && q.u === (m.updated || 0) && q.t > (m.gt || 0); };
+  const setQuiet = (m, on, n) => { if (on && settled(m)) { QT[m.id] = { t: Date.now(), u: m.updated || 0, n }; saveQ(); } else unquiet(m.id); };
+  function unquiet(id) { if (QT[id]) { delete QT[id]; saveQ(); } }
+  async function pendingAll(full) {
     const metas = await api.listSinaq(), out = [];
-    await Promise.all(metas.filter(m => m.nw !== 0).map(async m => { const A = await api.listAtt(m.id).catch(() => []); A.filter(a => isDone(a) && !a.ok).forEach(a => out.push({ m, a })); }));
+    await Promise.all(metas.filter(m => m.nw !== 0 && (full || !quiet(m))).map(async m => { let A; try { A = await api.listAtt(m.id); } catch (e) { return; } A.filter(a => isDone(a) && !a.ok).forEach(a => out.push({ m, a })); setQuiet(m, A.every(a => a.ok), A.length); }));
     return out.sort((x, y) => (x.a.subAt || deadline(x.a)) - (y.a.subAt || deadline(y.a)));
   }
   async function queue(el) {
     el.innerHTML = '<div class="skl"></div><div class="skl"></div>';
-    let P = await pendingAll(), skip = new Set(), done = 0;
+    let P = await pendingAll(true), skip = new Set(), done = 0;
     const next = async () => {
       const it = P.find(x => !skip.has(x.m.id + x.a.u));
       if (!it) { el.innerHTML = `<div class="ah"><h2>Yoxlama növbəsi</h2><a class="btn g" href="#admin-x" aria-label="Geri"><i class="bk"></i>Geri</a></div><div class="empty">${P.length ? `Növbədə yalnız keçdiyin ${P.length} iş qaldı.<br><br><button class="btn" id="qrs">Yenidən başla</button>` : `Yoxlanmalı iş qalmadı.${done ? `<br>Bu dəfə ${done} iş təsdiqlədin.` : ''}`}</div>`; const r = el.querySelector('#qrs'); if (r) r.onclick = () => { skip.clear(); next(); }; return; }
@@ -813,7 +830,7 @@ export function initSinaq(C) {
   // ================= QRUP ANALİZİ (müəllim) =================
   async function groupAn(el) {
     el.innerHTML = '<div class="skl"></div><div class="skl"></div>';
-    const metas = await api.listSinaq();
+    const metas = (await api.listSinaq()).filter(m => !(quiet(m) && QT[m.id].n === 0)); // heç kim yazmayıbsa oxunmur
     const D = (await Promise.all(metas.map(async m => { const A = (await api.listAtt(m.id).catch(() => [])).filter(isDone); if (!A.length) return null; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); return { m, Q, key, A }; }))).filter(Boolean);
     if (!D.length) { el.innerHTML = '<div class="ah"><h2>Qrup analizi</h2><a class="btn g" href="#admin-x" aria-label="Geri"><i class="bk"></i>Geri</a></div><div class="empty">Hələ yazılmış sınaq yoxdur.</div>'; return; }
     const gs = [...new Set(D.flatMap(d => d.A.map(a => a.group)))].filter(Boolean);
@@ -853,9 +870,9 @@ export function initSinaq(C) {
   }
   // bir qrupun sınaq xülasəsi: şagird ortaları, sınaq ortaları, ən zəif mövzular
   async function groupInfo(gid, metas) {
-    const u = {}, ex = {}, T = {};
+    const u = {}, ex = {}, T = {}, RK = Object.fromEntries((await api.listRanks().catch(() => [])).map(r => [r.id, r]));
     await Promise.all(metas.map(async m => {
-      const has = (m.groups || []).includes(gid) || (m.review || []).includes(gid) || (await api.getRank(m.id))?.g?.[gid]; if (!has) return;
+      const has = (m.groups || []).includes(gid) || (m.review || []).includes(gid) || RK[m.id]?.g?.[gid]; if (!has) return;
       const A = (await api.listAtt(m.id)).filter(a => a.group === gid && isDone(a)); if (!A.length) return;
       const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]), L = [];
       A.forEach(a => { const S = score(Q, key, a); if (a.ok) { L.push(S.total); (u[a.u] ||= []).push(S.total); }

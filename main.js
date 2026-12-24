@@ -1,14 +1,14 @@
-import * as DB from './db.js?v=100';
+import * as DB from './db.js?v=101';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=100';
-import { initTeach } from './live.js?v=100';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=100';
+import { initSinaq } from './sinaq.js?v=101';
+import { initTeach } from './live.js?v=101';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=101';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=100'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=101'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '100';
+const VER = '101';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -93,7 +93,7 @@ api.onUser(async (u, msg) => {
       // irəliləyişin təzəsi gəlməmiş dərs açılmır (köhnə nüsxə yenisini əvəz etməsin)
       FRESH = Promise.all([api.listGroups().then(g => { GROUPS = sortG(g); }).catch(() => { }), api.getProgress().then(p => { if (ME !== u) return; PROG = p.k || {}; window.KPB?.cloud(p.bk); }).catch(() => { })]);
       if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns }; colorK(h.K); refreshHome(u, h); } else await FRESH;
-    } else { FRESH = null; HOME.clear(); api.listKonspekts().catch(() => { }); try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; } }
+    } else { FRESH = null; HOME.clear(); if (/^#?(admin-k)?$/.test(location.hash)) api.listKonspekts().catch(() => { }); try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; } }
   }
   LT.user(u);
   route();
@@ -225,8 +225,8 @@ const A_IC = {
   r: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'
 };
 let KPI = null;
-async function kpis(fresh) {
-  if (!fresh && KPI && Date.now() - KPI.t < 60e3) return KPI;
+async function kpis() {
+  if (KPI && Date.now() - KPI.t < 60e3) return KPI;
   const [st, ks, sn] = await Promise.all([api.listStudents().catch(() => []), api.listKonspekts().catch(() => []), api.listSinaq().catch(() => [])]);
   return KPI = { t: Date.now(), st: st.filter(x => x.active !== false).length, ks: ks.length, kp: ks.filter(k => k.published).length, sn: sn.length, so: sn.filter(x => (x.groups || []).length).length };
 }
@@ -242,7 +242,8 @@ async function admin(tab) {
   { const mb = app.querySelector('#asm'), rt = document.documentElement, pm = () => { const m = rt.classList.contains('mini'), t = m ? 'Menyunu aç' : 'Menyunu yığ'; mb.title = t; mb.setAttribute('aria-label', t); mb.setAttribute('aria-expanded', !m); }; pm(); mb.onclick = () => { rt.classList.add('mvm'); setTimeout(() => rt.classList.remove('mvm'), 260); const m = rt.classList.toggle('mini'); try { localStorage.setItem('kp_mini', m ? '1' : '0'); } catch (e) { } pm(); }; }
   liveStart();
   try { GROUPS = sortG(await api.listGroups()); } catch (e) { }
-  kpis(tab === 'k').then(K => { const el = $('#akpi'), seen = new Set(); if (!el) return; const draw = () => { el.innerHTML = [['s', A_IC.s, K.st, 'aktiv şagird', 'c1'], ['g', A_IC.g, GROUPS.length, 'qrup', 'c2'], ['k', A_IC.k, K.kp + '<small>/' + K.ks + '</small>', 'dərc olunmuş konspekt', 'c3'], ['x', A_IC.x, K.so + '<small>/' + K.sn + '</small>', 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hid = !seen.has(t); return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small><i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${ico(hid ? 'eye' : 'eyeoff', 17)}</i></button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const t = b.dataset.tab; seen.has(t) ? seen.delete(t) : seen.add(t); draw(); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }).catch(() => { });
+  // saylar gizlidir: yalnız gözə basılanda serverdən oxunur
+  { let K = null; const el = $('#akpi'), seen = new Set(), w = f => K ? f(K) : '…'; const draw = () => { el.innerHTML = [['s', A_IC.s, w(k => k.st), 'aktiv şagird', 'c1'], ['g', A_IC.g, GROUPS.length, 'qrup', 'c2'], ['k', A_IC.k, w(k => k.kp + '<small>/' + k.ks + '</small>'), 'dərc olunmuş konspekt', 'c3'], ['x', A_IC.x, w(k => k.so + '<small>/' + k.sn + '</small>'), 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hid = !seen.has(t); return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small><i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${ico(hid ? 'eye' : 'eyeoff', 17)}</i></button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const t = b.dataset.tab; seen.has(t) ? seen.delete(t) : seen.add(t); draw(); if (!K && [...seen].some(x => x !== 'g')) kpis().then(k => { K = k; if (el.isConnected) draw(); }).catch(() => { }); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }
   try { tab.startsWith('s~') ? await SX.studentCard($('#ap'), decodeURIComponent(tab.slice(2))) : tab.startsWith('g~') ? await aGroup($('#ap'), decodeURIComponent(tab.slice(2))) : tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
   catch (e) { $('#ap').innerHTML = `<div class="err">${E(e.message)}</div>`; }
 }
@@ -411,7 +412,7 @@ async function aStud(el) {
 let GRK = null; // sınaq ortaları (5 dəqiqə yadda)
 async function grpRanks(sn) {
   if (GRK && Date.now() - GRK.t < 3e5) return GRK.r;
-  const r = (await Promise.all(sn.map(async m => ({ m, r: await api.getRank(m.id) })))).filter(x => x.r?.all?.n);
+  const R = Object.fromEntries((await api.listRanks()).map(x => [x.id, x])), r = sn.map(m => ({ m, r: R[m.id] })).filter(x => x.r?.all?.n);
   GRK = { t: Date.now(), r }; return r;
 }
 const avgOf = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;

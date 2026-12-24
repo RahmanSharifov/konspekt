@@ -37,6 +37,8 @@ export function chkOf(key) {
   for (const [n, k] of Object.entries(key.open || {})) { if (!k) continue; if (k.t === 'match') t[n] = Object.fromEntries(Object.entries(k.v).map(([a, b]) => [a, so(b)])); else o[n] = k.t === 'set' ? [so(k.v)] : [...new Set(String(k.v).split('|').flatMap(numForms))]; }
   return { m, o, t };
 }
+// qrup açılanda və ya bağlananda vaxtı da yazılır: bağlı sınaqları təkrar-təkrar yoxlamamaq üçün
+const gts = p => p.groups ? { ...p, gt: now() } : p;
 const splitK = K => { const { bank, ...r } = K; return { k: r, bank: Array.isArray(bank) && bank.length ? bank : null }; };
 const OLD = 'Bu istifadəçi adı ilə silinmiş köhnə şagirdin sınaq cavabları qalıb. Başqa ad seçin və ya Sınaqlar → 🧹 Yaddaş və təmizlik bölməsində köhnələri silin.';
 
@@ -141,7 +143,8 @@ async function firebaseImpl() {
     logout: () => A.signOut(auth),
     ready: () => SKP, // server saatı ölçülüb (sınaqdan əvvəl gözlənilir)
     // --- qruplar
-    listGroups: () => list('groups'),
+    // şagird yalnız öz qrupunu oxuyur (9 sənəd yox, 1)
+    listGroups: async () => { if (me?.role !== 'student') return list('groups'); if (!me.group) return []; const x = await F.getDoc(d('groups', me.group)); return x.exists() ? [{ id: x.id, ...x.data() }] : []; },
     saveGroup: (g) => within(F.setDoc(d('groups', g.id), { name: g.name, order: g.order ?? now() }, { merge: true })),
     delGroup: (id) => F.deleteDoc(d('groups', id)),
     // --- şagirdlər
@@ -217,7 +220,9 @@ async function firebaseImpl() {
     saveBank: (kid, m) => within(F.setDoc(d('progress', me.username), { bk: { [kid]: m }, seen: now(), name: me.name }, { merge: true })),
     listProgress: () => list('progress').then(a => a.map(cleanProg)),
     // --- sınaqlar
-    listSinaq: () => list('sinaqlar'),
+    // şagird yalnız öz qrupuna açılan sınaqları oxuyur, bütün siyahını yox
+    listSinaq: async () => { if (me?.role !== 'student') return list('sinaqlar'); if (!me.group) return []; let a, b; try { [a, b] = await Promise.all(['groups', 'review'].map(f => list('sinaqlar', F.where(f, 'array-contains', me.group)))); } catch (e) { return list('sinaqlar'); } return [...new Map([...a, ...b].map(x => [x.id, x])).values()]; },
+    async sinaqMeta(id) { const x = await within(F.getDoc(d('sinaqlar', id))); return x.exists() ? { id: x.id, ...x.data() } : null; },
     async getSinaqQ(id) { const x = await within(F.getDoc(d('sinaqQ', id))); if (!x.exists()) throw err('Sınaq tapılmadı.'); return JSON.parse(x.data().json); },
     async getSinaqKey(id) { try { const x = await within(F.getDoc(d('sinaqKey', id))); return x.exists() ? JSON.parse(x.data().json) : null; } catch (e) { return null; } },
     skew: () => SKEW,
@@ -228,7 +233,7 @@ async function firebaseImpl() {
     async chkSinaq(m) { const x = await within(F.getDoc(d('sinaqKey', m.id))); if (!x.exists()) return; const b = F.writeBatch(db); b.set(d('sinaqChk', m.id), chkOf(JSON.parse(x.data().json))); b.update(d('sinaqlar', m.id), { chk: m.updated ?? 0 }); await within(b.commit(), 30000); },
     // "düz cavabların sayı ən azı x-dirmi?" — cavabı server qaydası verir (açar telefona gəlmir)
     async chkGe(id, t, x) { try { await within(F.getDocFromServer(d('sinaqChk', id, t, String(x)))); return true; } catch (e) { if (/permission/.test(e?.code || '')) return false; throw e; } },
-    updateSinaq: (id, p) => within(F.updateDoc(d('sinaqlar', id), p)),
+    updateSinaq: (id, p) => within(F.updateDoc(d('sinaqlar', id), gts(p))),
     async delSinaq(id) { await wipe([...await refsOf('sinaqImg', F.where('s', '==', id)), ...await refsOf('sinaqAtt', F.where('s', '==', id))]); const b = F.writeBatch(db); ['sinaqlar', 'sinaqQ', 'sinaqKey', 'sinaqSol', 'sinaqChk', 'sinaqRank'].forEach(c => b.delete(d(c, id))); await b.commit(); },
     async getAtt(id, u) { const x = await within(F.getDoc(d('sinaqAtt', id + '__' + (u || me.username)))); return x.exists() ? attOut(x.data()) : null; },
     async startAtt(id, dur, o) { await within(F.setDoc(d('sinaqAtt', id + '__' + me.username), { s: id, u: me.username, name: me.name, group: me.group, dur, o, a: {}, sub: false, start: F.serverTimestamp(), last: F.serverTimestamp() })); return this.getAtt(id); },
@@ -259,6 +264,7 @@ async function firebaseImpl() {
     delImg: (iid) => within(F.deleteDoc(d('sinaqImg', iid))),
     async getRank(id) { try { const x = await within(F.getDoc(d('sinaqRank', id))); return x.exists() ? x.data() : null; } catch (e) { return null; } },
     setRank: (id, r) => within(F.setDoc(d('sinaqRank', id), r)),
+    listRanks: () => list('sinaqRank'),
     async purgeImgs(days) { const lim = now() - days * 864e5, A = await list('sinaqAtt', F.where('okAt', '<', lim), F.where('okAt', '>', lim - 120 * 864e5)); let n = 0; for (const x of A.map(attOut).filter(x => x.ok && !x.purged)) { const im = await list('sinaqImg', F.where('s', '==', x.s), F.where('u', '==', x.u)); const b = F.writeBatch(db); im.forEach(i => b.delete(d('sinaqImg', i.id))); b.update(d('sinaqAtt', x.s + '__' + x.u), { purged: true }); await b.commit(); n += im.length; } return n; },
     listImg: (id, u) => list('sinaqImg', F.where('s', '==', id), F.where('u', '==', u || me.username)).then(a => a.map(cleanImg)),
     // --- cihazlar və giriş jurnalı
@@ -299,7 +305,7 @@ function demoImpl() {
     async loginStudent(u, pw) { await wait(); u = slugUser(u); const s = T('students')[u]; if (!s) throw err('Belə istifadəçi adı yoxdur.'); if (s.pw !== pw) throw err('İstifadəçi adı və ya şifrə səhvdir.'); if (!await gate(u)) throw err(DEV_MSG); L('session', { role: 'student', username: u }); emit(); },
     async loginAdmin(e, pw) { await wait(); if (e.trim() !== 'muellim@demo' || pw !== '123456') throw err('E-poçt və ya şifrə səhvdir.'); L('session', { role: 'admin' }); emit(); },
     async logout() { L('session', null); emit(); },
-    listGroups: async () => all('groups'),
+    listGroups: async () => all('groups').filter(g => me?.role !== 'student' || g.id === me.group),
     saveGroup: async (g) => put('groups', g.id, { ...T('groups')[g.id], name: g.name, order: g.order ?? now() }),
     delGroup: async (id) => del('groups', id),
     listStudents: async () => (await wait(), all('students')),
@@ -320,7 +326,9 @@ function demoImpl() {
     saveBank: async (kid, m) => { const o = T('progress')[me.username] || { k: {} }; o.bk = { ...o.bk, [kid]: { ...o.bk?.[kid], ...m } }; o.seen = now(); o.name = me.name; put('progress', me.username, o); },
     listProgress: async () => all('progress').map(cleanProg),
     // --- sınaqlar
-    listSinaq: async () => all('sinaqlar'),
+    listSinaq: async () => all('sinaqlar').filter(m => me?.role !== 'student' || (m.groups || []).includes(me.group) || (m.review || []).includes(me.group)),
+    sinaqMeta: async (id) => { const m = T('sinaqlar')[id]; return m ? { id, ...m } : null; },
+    listRanks: async () => all('sinaqRank'),
     getSinaqQ: async (id) => { await wait(); const x = T('sinaqQ')[id]; if (!x) throw err('Sınaq tapılmadı.'); return x; },
     getSinaqKey: async (id) => T('sinaqKey')[id] || null,
     skew: () => +(L('skew') || 0),
@@ -330,7 +338,7 @@ function demoImpl() {
     chkSinaq: async (m) => { const k = T('sinaqKey')[m.id]; if (!k) return; put('sinaqChk', m.id, chkOf(k)); put('sinaqlar', m.id, { ...T('sinaqlar')[m.id], chk: m.updated ?? 0 }); },
     // demo: firestore.rules-dakı sayğacın eynisi
     chkGe: async (id, t, x) => { const a = T('sinaqAtt')[id + '__' + me.username], C = T('sinaqChk')[id]; if (!a || !C || !(a.sub || now() > a.start + (a.dur + 3) * 60e3)) return false; let n = 0; if (t === 'd') { for (let i = 1; i <= 22; i++) if (a.a[i] !== undefined && a.a[i] === C.m[i]) n++; } else for (let i = 23; i <= 30; i++) { const v = a.a[i]; if (C.t[i] ? v && typeof v === 'object' && [1, 2, 3, 4, 5, 6].every(r => (v[r] || '') === (C.t[i][r] || '')) : typeof v === 'string' && (C.o[i] || []).includes(v.toLowerCase().replace(/,/g, '.').replace(/\s+/g, ''))) n++; } return n >= x; },
-    updateSinaq: async (id, p) => put('sinaqlar', id, { ...T('sinaqlar')[id], ...p }),
+    updateSinaq: async (id, p) => put('sinaqlar', id, { ...T('sinaqlar')[id], ...gts(p) }),
     delSinaq: async (id) => { ['sinaqImg', 'sinaqAtt'].forEach(t => all(t).filter(x => x.s === id).forEach(x => del(t, x.id))); del('sinaqChk', id); del('sinaqRank', id); del('sinaqlar', id); del('sinaqQ', id); del('sinaqKey', id); del('sinaqSol', id); },
     getAtt: async (id, u) => { const a = T('sinaqAtt')[id + '__' + (u || me.username)]; return a ? cleanAtt(a) : null; },
     startAtt: async (id, dur, o) => { const a = { s: id, u: me.username, name: me.name, group: me.group, dur, o, a: {}, sub: false, start: now(), last: now() }; put('sinaqAtt', id + '__' + me.username, a); return a; },
@@ -364,16 +372,28 @@ function demoImpl() {
 }
 
 async function loadDemo() { if (window.DEMO_K) return; await new Promise(r => { const t = document.createElement('script'); t.src = 'demo.js'; t.onload = t.onerror = r; document.head.append(t); }); }
-// ---------- oxunuş qənaəti: eyni siyahı 1 dəqiqə ərzində təkrar serverdən istənmir; yazı olanda keş silinir ----------
+// ---------- oxunuş qənaəti: eyni siyahı qısa müddət təkrar serverdən istənmir; yazı olanda yalnız aid siyahı silinir ----------
 function cached(a) {
-  const M = new Map(), TTL = 60e3, clr = () => M.clear();
-  for (const k of ['listStudents', 'listGroups', 'listKonspekts', 'myKonspekts', 'listSinaq', 'listDevices', 'listLogs', 'listProgress', 'listAtt', 'listAttU']) {
-    const f = a[k].bind(a);
-    a[k] = async (id, fresh) => { const key = k + '|' + (id ?? ''), h = M.get(key); if (h && !fresh && now() - h.t < TTL) return structuredClone(await h.p); const p = f(id); M.set(key, { t: now(), p }); try { return structuredClone(await p); } catch (e) { M.delete(key); throw e; } };
+  const M = new Map(), MIN = 60e3;
+  // [siyahı, neçə dəqiqə yadda qalır] — yalnız müəllimin dəyişdiyi siyahılar bir az uzun
+  const TTL = { listStudents: 3, listGroups: 5, listKonspekts: 2, myKonspekts: 2, listSinaq: 2, listRanks: 2, listDevices: 1, listLogs: 1, listProgress: 1, listAtt: 1, listAttU: 1 };
+  const clr = (...ks) => { if (!ks.length) return M.clear(); for (const k of [...M.keys()]) if (ks.includes(k.split('|')[0])) M.delete(k); };
+  for (const k of Object.keys(TTL)) {
+    const f = a[k].bind(a), ttl = TTL[k] * MIN;
+    a[k] = async (id, fresh) => { const key = k + '|' + (id ?? ''), h = M.get(key); if (h && !fresh && now() - h.t < ttl) return structuredClone(await h.p); const p = f(id); M.set(key, { t: now(), p }); try { return structuredClone(await p); } catch (e) { M.delete(key); throw e; } };
   }
-  for (const k of ['loginStudent', 'loginAdmin', 'logout', 'saveGroup', 'delGroup', 'createStudent', 'updateStudent', 'resetPassword', 'deleteStudent', 'saveKonspekt', 'splitBank', 'updateKonspekt', 'delKonspekt', 'saveSinaq', 'splitSinaq', 'chkSinaq', 'updateSinaq', 'delSinaq', 'startAtt', 'submitAtt', 'lateAtt', 'gradeAtt', 'delAtt', 'purgeImgs', 'resetDevices', 'clearAlert']) {
-    const f = a[k]; a[k] = async function (...x) { clr(); try { return await f.apply(a, x); } finally { clr(); } };
+  // tək sınağın məlumatı: siyahı yaddadırsa ordan, yoxdursa yalnız bir sənəd
+  { const f = a.sinaqMeta.bind(a); a.sinaqMeta = async id => { const h = M.get('listSinaq|'); if (h && now() - h.t < TTL.listSinaq * MIN) { const m = (await h.p.catch(() => [])).find(x => x.id === id); if (m) return structuredClone(m); } return f(id); }; }
+  const ATT = ['listAtt', 'listAttU'], ST = ['listStudents'], KN = ['listKonspekts', 'myKonspekts'], SN = ['listSinaq'], DV = ['listDevices', 'listLogs'];
+  const W = { loginStudent: [], loginAdmin: [], logout: [], saveGroup: ['listGroups'], delGroup: ['listGroups'], createStudent: ST, updateStudent: ST, resetPassword: ST, deleteStudent: [], saveKonspekt: KN, splitBank: KN, updateKonspekt: ['myKonspekts'], delKonspekt: KN, saveSinaq: [null], splitSinaq: SN, chkSinaq: SN, updateSinaq: [null], delSinaq: [], startAtt: ATT, submitAtt: ATT, lateAtt: ATT, gradeAtt: ATT, delAtt: ATT, purgeImgs: ATT, resetDevices: DV, clearAlert: DV, setRank: ['listRanks'] };
+  for (const [k, c] of Object.entries(W)) {
+    const f = a[k]; a[k] = async function (...x) { clr(...c); try { return await f.apply(a, x); } finally { clr(...c); } };
   }
+  // ayar dəyişəndə bütün siyahını yenidən oxumaq əvəzinə yaddakı nüsxə düzəldilir
+  const fix = (k, L, id, p) => { const f = a[k]; a[k] = async function (...x) { let ok = false; try { const r = await f.apply(a, x); ok = true; return r; } finally { const h = M.get(L + '|'); if (h) { if (!ok) M.delete(L + '|'); else { const i = id(x), v = p(x); h.p = h.p.then(l => l.some(m => m.id === i) ? l.map(m => m.id === i ? { ...m, ...v } : m) : [...l, { id: i, ...v }]); h.p.catch(() => M.delete(L + '|')); } } } }; };
+  fix('updateSinaq', 'listSinaq', x => x[0], x => gts(x[1]));
+  fix('updateKonspekt', 'listKonspekts', x => x[0], x => x[1]);
+  fix('saveSinaq', 'listSinaq', x => x[0].id, x => ({ ...x[0], split: x[0].updated, chk: x[0].updated }));
   return a;
 }
 export const api = cached(DEMO ? (await loadDemo(), demoImpl()) : await firebaseImpl());
