@@ -63,11 +63,13 @@ let cur=0;
 function partBar(){const P=K.part;if(!P)return '';return `<div class="hs2"><p>Bu dərs <b>${P.of} hissədən</b> ibarətdir</p><div>${P.t.map((t,i)=>{const n=i+1,me=n===P.n,id=me?0:window.KP_SIB?.(n);return `<button class="${me?'on':''}" ${me?'aria-current="true"':id?`data-sib="${esc(id)}"`:'disabled'}><small>${n}-ci hissə${me?'':id?'':' · hələ açılmayıb'}</small><b>${esc(t)}</b></button>`}).join('<em>➜</em>')}</div></div>`}
 function home(){
  cur=0;const p=progress();
- const next=[...Array(N)].map((_,i)=>i+1).find(n=>!isDone(n))||1;
+ const bs=window.KP_BANK_OK?K.secs.findIndex(s=>s.b.some(b=>b[0]==='w'&&(b[1]==='testBank'||b[1]==='pyBank')))+1:0,bk=bs&&window.KPB?.stat?.(KID,K.bank),run=bk&&bk.n&&bk.n<bk.of; // yarımçıq qalan toplu
+ const next=[...Array(N)].map((_,i)=>i+1).find(n=>!isDone(n))||(run?bs:1);
  $('#app').innerHTML=`<section class="hero fade"><div><button class="back" data-lib>◀ Konspektlərim</button><span class="tag">${esc(K.tag||'Konspekt')}</span><h1>${esc(K.title)}</h1><p>${esc(K.sub||'')} · ${N} bölmə</p></div>
  ${heroSVG()}</section>
  <div class="stats"><div class="stat"><b>${S.done.length}/${N}</b><span>bölmə oxunub</span></div><div class="stat"><b>${p}%</b><span>irəliləyiş</span></div><div class="stat"><b>${S.best==null?'—':S.best+'/'+(K.quiz?.length||0)}</b><span>ən yaxşı test</span></div></div>
  <button class="go" data-go="${next}">${S.done.length?'Davam et':'Başla'} · ${next}. ${esc(K.secs[next-1].t)}</button>
+ ${run&&next!==bs?`<button class="nb" data-go="${bs}" style="width:100%;margin-top:10px;min-height:52px;padding:8px 14px;line-height:1.3;font-weight:700">Test bankına davam et · ${bk.n} / ${bk.of}</button>`:''}
  ${K.know0?`<div class="cb know"><div class="ct">💡 BİLİRSƏNMİ?</div>${K.know0}</div>`:''}
  ${partBar()}${secList(-1)}
  <p class="foot">© Rəhman Şərifov · ${K.cat==='py'?'Python':K.cat==='alq'?'Alqoritm':'İnformatika'}</p>`;
