@@ -1,14 +1,14 @@
-import * as DB from './db.js?v=109';
+import * as DB from './db.js?v=110';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=109';
-import { initTeach } from './live.js?v=109';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=109';
+import { initSinaq } from './sinaq.js?v=110';
+import { initTeach } from './live.js?v=110';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=110';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=109'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=110'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '109';
+const VER = '110';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -182,14 +182,14 @@ async function student(view) {
   if (my !== DRAW) return; // bu arada başqa bölməyə keçilib
   const { K, sns } = D, pc = k => k.secCount ? Math.min(100, Math.round(secTotal(k) / k.secCount * 100)) : 0;
   const col = k => { const p = palOf(KCOL[k.id]); return `--c0:${p[0]};--c3:${p[3]}`; };
-  const cover = k => { const v = pc(k); return `<button class="ucv" data-k="${E(k.id)}" style="${col(k)}">${art(artOf(k), palOf(KCOL[k.id]))}${v >= 100 ? '<span class="ok" title="Oxunub">✓</span>' : ''}${hisse(k)}<b>${E(k.title)}</b><small>${v >= 100 ? 'Oxunub' : v ? v + '% oxunub' : (k.secCount || 0) + ' bölmə'}</small><span class="pr"><i style="width:${v}%"></i></span></button>`; };
+  const cover = k => { const v = pc(k); return `<button class="ucv" data-k="${E(k.id)}" style="${col(k)}">${art(artOf(k), palOf(KCOL[k.id]))}${v >= 100 ? '<span class="ok" title="Oxunub">✓</span>' : ''}${hisse(k)}<b>${E(k.title)}</b><small>${v >= 100 ? 'Oxunub' : v ? v + '% oxunub' : (k.test ? k.test + ' sual' : (k.secCount || 0) + ' bölmə')}</small><span class="pr"><i style="width:${v}%"></i></span></button>`; };
   const head = (t, p) => `<header class="uhd"><div><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</div>${view === 'men' ? '' : `<button class="uav" data-me aria-label="Profilim">${E((ME.name || '?')[0])}</button>`}</header>`;
   const none = t => `<div class="upg"><div class="empty">${t}</div></div>`;
   if (view === 'ana') {
     const P = K.map(k => ({ k, v: pc(k) })), nx = P.filter(x => x.v > 0 && x.v < 100).sort((a, b) => b.v - a.v)[0] || P.find(x => !x.v), of = c => K.filter(k => catOf(k) === c);
     const shelf = (t, v, html, n) => `<div class="ush"><h2>${t}</h2><button data-all="${v}">Hamısı</button></div><div class="urow">${html}</div>`;
     app.innerHTML = `<div class="fade">${head('Salam, ' + E(ME.name.split(' ')[0]), nx ? (nx.v ? 'Qaldığın yerdən davam et' : 'Yeni dərsə başla') : '')}
-      ${nx ? `<button class="ucon" data-k="${E(nx.k.id)}" style="${col(nx.k)}">${art(artOf(nx.k), palOf(KCOL[nx.k.id]))}<small>${nx.v ? nx.v + '% oxunub' : (nx.k.secCount || 0) + ' bölmə'}${nx.k.part ? `, ${nx.k.part.n}-ci hissə` : ''}</small><b>${E(nx.k.title)}</b><span class="pl">${IC.play}${nx.v ? 'Davam et' : 'Başla'}</span><span class="pr"><i style="width:${nx.v}%"></i></span></button>` : ''}
+      ${nx ? `<button class="ucon" data-k="${E(nx.k.id)}" style="${col(nx.k)}">${art(artOf(nx.k), palOf(KCOL[nx.k.id]))}<small>${nx.v ? nx.v + '% oxunub' : (nx.k.test ? nx.k.test + ' sual' : (nx.k.secCount || 0) + ' bölmə')}${nx.k.part ? `, ${nx.k.part.n}-ci hissə` : ''}</small><b>${E(nx.k.title)}</b><span class="pl">${IC.play}${nx.v ? 'Davam et' : 'Başla'}</span><span class="pr"><i style="width:${nx.v}%"></i></span></button>` : ''}
       ${of('info').length ? shelf('İnformatika', 'info', of('info').map(cover).join('')) : ''}
       ${sns.length ? shelf('Sınaqlar', 'sn', sns.slice(0, 8).map(m => `<button class="uxc" data-s="${E(m.id)}"><em>${m.no ? '№' + E(m.no) : '★'}</em><b>${E(m.title)}</b><small>${m.nq || 30} sual, ${m.dur} dəqiqə</small></button>`).join('')) : ''}
       ${of('alq').length ? shelf('Alqoritm', 'alq', of('alq').map(cover).join('')) : ''}
@@ -285,7 +285,7 @@ async function aKons(el) {
   el.innerHTML = `<div class="ah"><h2>Konspektlər</h2><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">${ico('up')}Konspekt yüklə<input type="file" id="kf" accept=".json,application/json" hidden></label></div>
   <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır konspekt faylını (<b>.konspekt.json</b>) yükləyin. Eyni konspekt yenidən yüklənsə, məzmunu yenilənir — şagirdlərin irəliləyişi qalır.</p>
   <div class="ctabs">${CATS.map(([c, t, ic]) => `<button class="${c === acat ? 'on' : ''}" data-acat="${c}">${t}<small>${all.filter(k => catOf(k) === c).length}</small></button>`).join('')}</div>
-  ${ks.length ? ks.map(k => `<div class="it" data-id="${E(k.id)}"><div class="tt"><b>${E(k.title)}${k.part ? ` <span class="uhs in">${k.part.n} / ${k.part.of} hissə</span>` : ''}<br><span class="mt" style="font-weight:500">${E(k.sub || '')} · ${k.secCount} bölmə · yenilənib: ${fmtDate(k.updated)}</span></b>
+  ${ks.length ? ks.map(k => `<div class="it" data-id="${E(k.id)}"><div class="tt"><b>${E(k.title)}${k.part ? ` <span class="uhs in">${k.part.n} / ${k.part.of} hissə</span>` : ''}<br><span class="mt" style="font-weight:500">${E(k.sub || '')} · ${k.test ? k.test + ' sual' : k.secCount + ' bölmə'} · yenilənib: ${fmtDate(k.updated)}</span></b>
     <button class="btn g lvb ${k.live?.on ? 'on' : ''}" data-live>${k.live?.on ? 'Canlı dərsi bitir' : 'Canlı dərs'}</button><button class="ib" data-v title="Bax" aria-label="Bax">${ico('eye')}</button><button class="ib r" data-del title="Sil" aria-label="Sil">${ico('bin')}</button></div>
     <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><label class="sw"><input type="checkbox" data-pub ${k.published ? 'checked' : ''}>Şagirdlərə açıq</label>
     <select class="sel" data-cat style="width:auto">${CATS.map(([c, t]) => `<option value="${c}" ${catOf(k) === c ? 'selected' : ''}>${t} bölməsi</option>`).join('')}</select>
@@ -297,7 +297,7 @@ async function aKons(el) {
     let K; try { K = JSON.parse(await f.text()); if (!K.id || !K.title || !Array.isArray(K.secs)) throw 0; } catch (er) { toast('Bu fayl konspekt faylı deyil.'); return; }
     const old = all.find(k => k.id === K.id);
     if (old && !await ask(`“${E(K.title)}” artıq var. Məzmunu yeni faylla əvəz edilsin?`, 'Yenilə', false)) return;
-    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: catOf(K), hasBank: Array.isArray(K.bank) && K.bank.length > 0, ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(K.part ? { part: { n: K.part.n, of: K.part.of, g: K.part.g } } : {}), ...(K.mig ? { v: K.v, mig: K.mig } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
+    await api.saveKonspekt({ id: K.id, title: K.title, sub: K.sub || '', secCount: K.secs.length, updated: Date.now(), cat: catOf(K), hasBank: Array.isArray(K.bank) && K.bank.length > 0, ...(K.lesson != null ? { lesson: K.lesson } : {}), ...(K.test ? { test: K.test } : {}), ...(K.part ? { part: { n: K.part.n, of: K.part.of, g: K.part.g } } : {}), ...(K.mig ? { v: K.v, mig: K.mig } : {}), ...(old ? {} : { published: false, groups: [], order: Date.now() }) }, K);
     delete KCACHE[K.id]; localStorage.setItem('kp_acat', catOf(K)); toast(old ? 'Konspekt yeniləndi ✓' : 'Konspekt əlavə olundu ✓ — qrupları seçib açın'); aKons(el);
   };
   el.querySelectorAll('.it').forEach(it => {
