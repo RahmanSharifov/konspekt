@@ -58,7 +58,11 @@ export function initSinaq(C) {
     });
     return hit ? t.innerHTML : h;
   };
-  const mxQ = Q => Q.map(q => ({ ...q, h: mxH(q.h), ...(q.o ? { o: q.o.map(mxH) } : {}), ...(q.sol ? { sol: mxH(q.sol) } : {}) }));
+  // mötərizədəki qısa düstur sətirdə bölünmür: (4x + 4), (x² – 4)
+  const nbT = s => s.replace(/\((?:[^()<>]|<\/?su[bp]>){1,40}\)/g, m => { const t = m.replace(/<[^>]+>/g, ''); return /[+–−·∗×*=≥≤\/%]|&[lg]t;/.test(t) && /\s/.test(t) && !/[a-zçəğıöşü]{3}/i.test(t) && (m.match(/<su/g) || []).length === (m.match(/<\/su/g) || []).length ? `<span style="white-space:nowrap">${m}</span>` : m; });
+  const nbH = h => { if (typeof h !== 'string' || !h.includes('(')) return h; let d = 0; return h.split(/(<(?!\/?su[bp]>)[^>]*>)/).map((x, i) => { if (i % 2) { if (/^<(pre|svg|code|style)\b/i.test(x)) d++; else if (/^<\/(pre|svg|code|style)>/i.test(x)) d--; return x; } return d > 0 ? x : nbT(x); }).join(''); };
+  const fxH = h => nbH(mxH(h));
+  const mxQ = Q => Q.map(q => ({ ...q, h: fxH(q.h), ...(q.o ? { o: q.o.map(fxH) } : {}), ...(q.sol ? { sol: fxH(q.sol) } : {}) }));
   api.getSinaqQ = async id => { const Q = await A0.getSinaqQ(id); return mxQ(isAdm() ? await withSol(id, Q) : bare(Q)); };
   try { Object.keys(localStorage).filter(k => k.startsWith('kpsq_')).forEach(k => localStorage.removeItem(k)); } catch (e) { } // köhnə keşdə həllər vardı
   const L5 = 'ABCDE', l5 = 'abcde', now = () => Date.now() + (A0.skew?.() || 0); // server saatı
@@ -439,7 +443,11 @@ export function initSinaq(C) {
     };
     draw();
   }
-  function RH(t) { return /^<(pre|svg) /.test(t) ? t : E(t).replace(/&lt;(\/?)(sub|sup)&gt;/g, '<$1$2>').replace(/&lt;i&gt;([a-z])&lt;\/i&gt;/g, '<i>$1</i>'); } // kod və ya fiqur olan bənd
+  // kod və ya fiqur olan bənd; düstur: ⟦…⟧ sətirdə bölünmür, ⟨surət¦məxrəc⟩ kəsr, √⟨…⟩ kök
+  function RH(t) {
+    return /^<(pre|svg) /.test(t) ? t : E(t).replace(/&lt;(\/?)(sub|sup)&gt;/g, '<$1$2>').replace(/&lt;i&gt;([a-z])&lt;\/i&gt;/g, '<i>$1</i>')
+      .replace(/√⟨([^⟨⟩]*)⟩/g, '<span class="mrt"><svg viewBox="0 0 12 20" preserveAspectRatio="none"><path d="M0 12l3-1.6 3.4 8.4L11.4.8H12"/></svg><span>$1</span></span>').replace(/⟨([^⟨⟩¦]*)¦([^⟨⟩]*)⟩/g, '<span class="mfr"><span>$1</span><span>$2</span></span>').replace(/⟦([^⟦⟧]*)⟧/g, '<span class="mnw">$1</span>');
+  }
   function rvCard(q, a, key, p, imgs = [], g, who = 'sən') {
     const T3 = who !== 'sən';
     const k = kind(q), mark = k === 'w' ? (g != null ? `<span class="sxm ok">${gl(g)} bal</span>` : '<span class="sxm">yoxlanılır</span>') : p === 1 ? '<span class="sxm ok">✓ düz</span>' : p === -1 ? '<span class="sxm bad">✗ səhv</span>' : '<span class="sxm">boş</span>';
