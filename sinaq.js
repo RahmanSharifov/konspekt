@@ -58,9 +58,9 @@ export function initSinaq(C) {
     });
     return hit ? t.innerHTML : h;
   };
-  // mötərizədəki qısa düstur sətirdə bölünmür: (4x + 4), (x² – 4)
-  const nbT = s => s.replace(/\((?:[^()<>]|<\/?su[bp]>){1,40}\)/g, m => { const t = m.replace(/<[^>]+>/g, ''); return /[+–−·∗×*=≥≤\/%]|&[lg]t;/.test(t) && /\s/.test(t) && !/[a-zçəğıöşü]{3}/i.test(t) && (m.match(/<su/g) || []).length === (m.match(/<\/su/g) || []).length ? `<span style="white-space:nowrap">${m}</span>` : m; });
-  const nbH = h => { if (typeof h !== 'string' || !h.includes('(')) return h; let d = 0; return h.split(/(<(?!\/?su[bp]>)[^>]*>)/).map((x, i) => { if (i % 2) { if (/^<(pre|svg|code|style)\b/i.test(x)) d++; else if (/^<\/(pre|svg|code|style)>/i.test(x)) d--; return x; } return d > 0 ? x : nbT(x); }).join(''); };
+  // mötərizədəki qısa düstur və mənfi ədəd sətirdə bölünmür: (4x + 4), (x² – 4), –22
+  const nbT = s => s.replace(/(^|[\s([=,:;|])([–−])(?=[\da-z√])/g, '$1$2\u2060').replace(/\((?:[^()<>]|<\/?su[bp]>){1,40}\)/g, m => { const t = m.replace(/<[^>]+>/g, ''); return /[+–−·∗×*=≥≤\/%]|&[lg]t;/.test(t) && /\s/.test(t) && !/[a-zçəğıöşü]{3}/i.test(t) && (m.match(/<su/g) || []).length === (m.match(/<\/su/g) || []).length ? `<span style="white-space:nowrap">${m}</span>` : m; });
+  const nbH = h => { if (typeof h !== 'string' || !/[(–−]/.test(h)) return h; let d = 0; return h.split(/(<(?!\/?su[bp]>)[^>]*>)/).map((x, i) => { if (i % 2) { if (/^<(pre|svg|code|style)\b/i.test(x)) d++; else if (/^<\/(pre|svg|code|style)>/i.test(x)) d--; return x; } return d > 0 ? x : nbT(x); }).join(''); };
   const fxH = h => nbH(mxH(h));
   const mxQ = Q => Q.map(q => ({ ...q, h: fxH(q.h), ...(q.o ? { o: q.o.map(fxH) } : {}), ...(q.sol ? { sol: fxH(q.sol) } : {}) }));
   api.getSinaqQ = async id => { const Q = await A0.getSinaqQ(id); return mxQ(isAdm() ? await withSol(id, Q) : bare(Q)); };
