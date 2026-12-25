@@ -3,8 +3,12 @@
 @font-face{font-family:Ui;font-weight:700;font-display:swap;src:url(ui-a.woff2) format("woff2");unicode-range:U+20-7E,U+B7,U+C7,U+D6,U+DC,U+E7,U+F6,U+FC,U+2013-2014,U+2019,U+2022,U+2116}
 @font-face{font-family:Ui;font-weight:700;font-display:swap;src:url(ui-b.woff2) format("woff2");unicode-range:U+18F,U+259,U+15E-15F,U+11E-11F,U+130-131}
 /* ◀ ▶ bəzi telefonlarda emoji kimi çıxır: bu iki işarə öz şriftimizdən */
-@font-face{font-family:Inter;font-weight:100 900;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
-@font-face{font-family:"JetBrains Mono";font-weight:100 900;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
+@font-face{font-family:Inter;font-weight:400;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
+@font-face{font-family:Inter;font-weight:500;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
+@font-face{font-family:Inter;font-weight:600;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
+@font-face{font-family:Inter;font-weight:700;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
+@font-face{font-family:Inter;font-weight:800;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
 :root{--bg:light-dark(#ffffff,#1a1f38);--page:light-dark(#f4f6fb,#10142a);--pan:light-dark(#f4f6fb,#222845);--pan2:light-dark(#e6eaf5,#2e3558);--ink:light-dark(#12162b,#f1f3ff);--mut:light-dark(#5b6382,#a7afd0);--line:light-dark(#e1e6f2,#2f3659);--red:light-dark(#3346f0,#9aa7ff);--redt:light-dark(#eaedff,#262e63);--blue:light-dark(#3346f0,#9aa7ff);--bluet:light-dark(#eaedff,#262e63);--redb:#3b4dff;--blueb:#3b4dff;--gold:#ffc531;--disp:Ui,Inter,system-ui,sans-serif;--sh1:none;--sh2:0 8px 24px light-dark(rgba(24,32,90,.09),rgba(0,0,0,.35))}
 [data-theme=dark]{--sh1:none}
 html{background:var(--page)}body{background:var(--page)}body.rd,body.rd main{background:var(--bg)}
