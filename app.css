@@ -609,7 +609,7 @@ table.t.tnarrow tr>:first-child{width:1%;white-space:nowrap;text-align:center;pa
 html{scrollbar-gutter:stable}
 @media(min-width:1100px){body.admw .xgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}body.admw .xgrid>.it{margin:0}}
 /* düsturlar: sətirdə bölünmür, əsl kəsr və kök */
-.mnw{white-space:nowrap;font-family:Georgia,'Times New Roman',serif;font-size:1.08em}
-.mfr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.35;margin:3px 2px}.mfr>span:first-child{border-bottom:1.4px solid currentColor;padding:0 4px 1px}.mfr>span:last-child{padding:2px 4px 0}
+.mnw{white-space:nowrap;font-family:Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums;font-size:1.1em}
+.mfr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.35;margin:3px 2px}.mfr>span:first-child{border-bottom:1.4px solid currentColor;padding:0 4px 2px}.mfr>span:last-child{padding:2px 4px 0}
 .mrt{display:inline-flex;align-items:stretch;vertical-align:middle;line-height:1.3}.mrt>svg{width:.75em;height:auto;overflow:visible;flex:none}.mrt>svg path{fill:none;stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke}.mrt>span{border-top:1.4px solid currentColor;padding:1px 2px 0;margin-left:-.5px}
 .mfr sup,.mrt sup,.mnw sup{line-height:0}
