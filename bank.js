@@ -47,14 +47,25 @@ const KPB = (() => {
 
   // ---- sualın görünüşü (bankda və «Səhvlərim»də eyni)
   const need = Q => { const F = new Set(); Q.forEach(q => { if (q.c || q.tc) F.add('py.js'); if (q.fl || q.tr) F.add('fl.js'); if (q.x || q.ch || q.o?.some(o => o?.ch)) F.add('xl.js'); }); return Promise.all([...F].map(window.kpLoad)); };
+  // qısa düstur sətirdə bölünmür: «y = 10», «10 · b + a» (uzun olsa, bölünə bilər)
+  const OP = /^(=|==|≠|!=|\+|–|-|−|·|\*|\/|\/\/|%|:|<|>|≤|≥|&lt;|&gt;|&le;|&ge;|&lt;=|&gt;=|➜|→)$/, AT = /^[(["“«√–-]*(\p{L}|\p{L}?\d[\d.,]*|[A-Z]{2,3}\d*|\?)[²³]?[)\]"”».,;:?]*$/u;
+  const nb = h => typeof h !== 'string' || !/ [^ \p{L}\d]{1,5} /u.test(h) ? h : h.split(/(<[^>]*>)/).map(p => {
+    if (p[0] === '<') return p; const w = p.split(' '); let r = w[0], n = w[0].length;
+    for (let i = 1; i < w.length; i++) {
+      const g = OP.test(w[i]) && i + 1 < w.length && AT.test(w[i + 1]) && (AT.test(w[i - 1]) || w[i] === '=' && /^[\p{L}\d_()]{1,8}$/u.test(w[i - 1]));
+      if (!g) { r += ' ' + w[i]; n = w[i].length; continue; }
+      const t = w[i].length + w[i + 1].length + 2, c = n + t <= 26; r += (c ? '\u00a0' : ' ') + w[i] + '\u00a0' + w[i + 1]; n = c ? n + t : t; i++;
+    }
+    return r;
+  }).join('');
   const view = (q, a, o = {}) => {
-    const F = a == null, opt = v => v?.ch ? XL.spec(v.ch) : q.m ? X(v) : v; let b;
+    const F = a == null, opt = v => v?.ch ? XL.spec(v.ch) : q.m ? X(v) : nb(v); let b;
     if (q.mt) { const m = a || q.mt.L.map(() => []); b = `<div class="mtq"><div class="mtc">${q.mt.L.map((t, k) => `<p><b>${k + 1}.</b> ${t}</p>`).join('')}</div><div class="mtc">${q.mt.R.map((t, k) => `<p><b>${l[k]}.</b> ${t}</p>`).join('')}</div></div>
       <div class="mtg">${q.mt.L.map((_, r) => `<div class="mtr"><b>${r + 1} –</b>${q.mt.R.map((_, c) => { const on = m[r]?.includes(l[c]), k = !F && q.a[r].includes(l[c]); return `<button data-r="${r}" data-c="${l[c]}" class="${F ? '' : k ? 'ok' : on ? 'bad' : ''}" ${F ? '' : 'disabled'}>${l[c]}</button>`; }).join('')}</div>`).join('')}</div>${F ? '<button class="btn" id="mok" style="width:100%;margin-top:8px">Yoxla</button>' : ''}`; }
     else if (q.o) b = `<div class="qz" style="border:0;padding:0;margin:0"><div class="qo">${q.o.map((v, k) => `<button data-k="${k}" class="${F ? '' : k === q.a ? 'ok' : k === a ? 'bad' : ''}"><b>${L[k]})</b>${q.m ? `<span class="pyo">${opt(v)}</span>` : opt(v)}</button>`).join('')}</div></div>`;
     else b = F ? `<div class="row" style="gap:8px"><input class="sel" id="oin" inputmode="${q.ans == null && !isNaN(q.a) ? 'numeric' : 'text'}" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${q.ns ? 'Məsələn: 1, 4' : 'Cavabı yaz'}" style="flex:1;min-width:0"><button class="btn" id="ook">Yoxla</button></div>` : `<div class="msg" style="margin-top:0">${o.shown ? 'Düzgün cavab' : 'Sənin cavabın'}: <b>${X(a)}</b></div>`;
     const good = okA(q, a), tr = !F && (q.tr || (q.c || q.tc) && !q.nt);
-    return `<p class="q">${o.n ? o.n + '. ' : ''}${q.q}</p>${q.t || ''}${q.c ? `<pre class="pyc">${PY.hl(q.c)}</pre>` : ''}${q.fl ? `<div id="flq">${FL.view(q.fl)}</div>` : ''}${q.x ? `<div class="xlb n${q.x.c}">${XL.table(q.x)}</div>` : ''}${q.ch ? XL.spec(q.ch) : ''}${b}${F ? '' : `<div class="msg ${good ? 'ok' : 'bad'}">${o.shown ? 'Düzgün cavab: <b>' + rText(q) + '</b>' : good ? o.good || 'Düzdür!' : (o.bad || 'Səhv.') + ' Düzgün cavab: <b>' + rText(q) + '</b>'}${q.s ? `<br>${q.s}` : ''}</div>`}${!F && q.vd ? kpYT(q.vd[0], q.vd[1], q.vd[2], 'Müəllimin video həlli') : ''}${tr ? `<button class="btn g" id="ftr" style="width:100%;margin-top:10px">👣 ${q.tr ? 'Addım-addım izlə' : 'Kodu addım-addım izlə'}</button><div id="flw"></div>` : ''}`;
+    return `<p class="q">${o.n ? o.n + '. ' : ''}${nb(q.q)}</p>${q.t || ''}${q.c ? `<pre class="pyc">${PY.hl(q.c)}</pre>` : ''}${q.fl ? `<div id="flq">${FL.view(q.fl)}</div>` : ''}${q.x ? `<div class="xlb n${q.x.c}">${XL.table(q.x)}</div>` : ''}${q.ch ? XL.spec(q.ch) : ''}${b}${F ? '' : `<div class="msg ${good ? 'ok' : 'bad'}">${o.shown ? 'Düzgün cavab: <b>' + rText(q) + '</b>' : good ? o.good || 'Düzdür!' : (o.bad || 'Səhv.') + ' Düzgün cavab: <b>' + rText(q) + '</b>'}${q.s ? `<br>${nb(q.s)}` : ''}</div>`}${!F && q.vd ? kpYT(q.vd[0], q.vd[1], q.vd[2], 'Müəllimin video həlli') : ''}${tr ? `<button class="btn g" id="ftr" style="width:100%;margin-top:10px">👣 ${q.tr ? 'Addım-addım izlə' : 'Kodu addım-addım izlə'}</button><div id="flw"></div>` : ''}`;
   };
   function bind(el, q, a, done) {
     if (a == null) {
@@ -76,11 +87,11 @@ const KPB = (() => {
     const show = () => {
       const n = A.filter(a => a != null).length, k = B.filter((q, j) => okA(q, A[j])).length, w = n - k, q = B[i], a = A[i];
       el.innerHTML = head(`Test bankı · ${n}/${B.length} həll olunub · ${k} düz`, 'TEST') + (U ? `<p class="bkn">${back ? `Qaldığın yerdən davam edirsən: sual ${i + 1}.` : 'Hər suala bir dəfə cavab verilir, sonra dəyişdirmək olmur.'}</p>` : '')
-        + `<div class="tbg ${B.length > 60 ? 'tbl9' : ''}">${B.map((q, j) => `<button data-j="${j}" class="${A[j] == null ? '' : okA(q, A[j]) ? 'ok' : 'bad'} ${j === i ? 'tcur' : ''}">${j + 1}</button>`).join('')}</div>`
+        + `<div class="tbw"><div class="tbg ${B.length > 30 ? 'tbl9' : ''}">${B.map((q, j) => `<button data-j="${j}" class="${A[j] == null ? '' : okA(q, A[j]) ? 'ok' : 'bad'} ${j === i ? 'tcur' : ''}">${j + 1}</button>`).join('')}</div></div>`
         + view(q, a, { n: i + 1 }) + `<div class="row" style="margin-top:12px;justify-content:space-between"><button class="btn g" id="pv" aria-label="Əvvəlki sual" ${i ? '' : 'disabled'}>◀</button>${U ? '' : '<button class="btn g" id="rs">↺ Sıfırla</button>'}<button class="btn" id="nx" aria-label="Növbəti sual" ${i < B.length - 1 ? '' : 'disabled'}>▶</button></div>`
         + (U && w ? `<button class="btn g bkm" id="bkm">Toplunun çətin sualları: ${w}</button>` : '');
       bind(el, q, a, v => { if (A[i] != null) return; A[i] = v; put(id, B, i, A); show(); });
-      const tg = el.querySelector('.tbl9'), tc = tg?.querySelector('.tcur'); if (tc) tg.scrollTop = tc.offsetTop - 48;
+      const tg = el.querySelector('.tbl9'), tc = tg?.querySelector('.tcur'); if (tc) { const f = () => { tg.classList.toggle('up', tg.scrollTop > 4); tg.classList.toggle('dn', tg.scrollTop + tg.clientHeight < tg.scrollHeight - 4); }; tg.scrollTop = tc.offsetTop > 20 ? tc.offsetTop - 24 : 0; tg.onscroll = f; f(); }
       el.querySelectorAll('.tbg button').forEach(b => b.onclick = () => { i = +b.dataset.j; show(); });
       el.querySelector('#pv').onclick = () => { i--; show(); }; el.querySelector('#nx').onclick = () => { i++; show(); };
       const rs = el.querySelector('#rs'); if (rs) rs.onclick = () => { A.fill(null); i = 0; try { localStorage.removeItem(OLD(id)); } catch (e) { } show(); };
@@ -90,6 +101,6 @@ const KPB = (() => {
   };
   const stat = (id, B) => { if (!U || !B?.length) return null; const A = get(id, B); return { n: A.filter(a => a != null).length, of: B.length }; };
 
-  return { stat, init, cloud, flush, get, keys, okA, right, view, bind, need, has: id => !!(D[id] && Object.keys(D[id]).length) || !!(U && old(id)?.some(a => a != null)), pending: () => !!tm || !!run };
+  return { nb, stat, init, cloud, flush, get, keys, okA, right, view, bind, need, has: id => !!(D[id] && Object.keys(D[id]).length) || !!(U && old(id)?.some(a => a != null)), pending: () => !!tm || !!run };
 })();
 window.KPB = KPB;

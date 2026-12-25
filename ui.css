@@ -2,6 +2,9 @@
    mavi #3b4dff · gecə #12162b · hava #f4f6fb · günəş #ffc531 · mərcan #ff7a59 · nanə #1fc7a3 */
 @font-face{font-family:Ui;font-weight:700;font-display:swap;src:url(ui-a.woff2) format("woff2");unicode-range:U+20-7E,U+B7,U+C7,U+D6,U+DC,U+E7,U+F6,U+FC,U+2013-2014,U+2019,U+2022,U+2116}
 @font-face{font-family:Ui;font-weight:700;font-display:swap;src:url(ui-b.woff2) format("woff2");unicode-range:U+18F,U+259,U+15E-15F,U+11E-11F,U+130-131}
+/* ◀ ▶ bəzi telefonlarda emoji kimi çıxır: bu iki işarə öz şriftimizdən */
+@font-face{font-family:Inter;font-weight:100 900;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
+@font-face{font-family:"JetBrains Mono";font-weight:100 900;src:url(ui-c.woff2) format("woff2");unicode-range:U+25B6,U+25C0}
 :root{--bg:light-dark(#ffffff,#1a1f38);--page:light-dark(#f4f6fb,#10142a);--pan:light-dark(#f4f6fb,#222845);--pan2:light-dark(#e6eaf5,#2e3558);--ink:light-dark(#12162b,#f1f3ff);--mut:light-dark(#5b6382,#a7afd0);--line:light-dark(#e1e6f2,#2f3659);--red:light-dark(#3346f0,#9aa7ff);--redt:light-dark(#eaedff,#262e63);--blue:light-dark(#3346f0,#9aa7ff);--bluet:light-dark(#eaedff,#262e63);--redb:#3b4dff;--blueb:#3b4dff;--gold:#ffc531;--disp:Ui,Inter,system-ui,sans-serif;--sh1:none;--sh2:0 8px 24px light-dark(rgba(24,32,90,.09),rgba(0,0,0,.35))}
 [data-theme=dark]{--sh1:none}
 html{background:var(--page)}body{background:var(--page)}body.rd,body.rd main{background:var(--bg)}
@@ -240,7 +243,7 @@ input[type=range]{accent-color:var(--redb)}.sw input{flex:none}
 @media(max-width:480px){.xg td{min-width:36px}.xg th{min-width:26px}}
 .xlb.n1{max-width:200px}.xlb.n2{max-width:340px}.w:is([data-w=dateX],[data-w=trigX],[data-w=coneX],[data-w=epiX],[data-w=trendX]) label{display:block;margin:6px 0;font-weight:600}.w:is([data-w=dateX],[data-w=trigX],[data-w=coneX],[data-w=epiX],[data-w=trendX]) input[type=range]{display:block;width:100%;height:34px;margin:2px 0}
 @media(max-width:480px){.dt9{gap:7px}.dt9>div{padding:8px 10px}.dt9 b{font-size:15px}.dt9 i{font-size:13px;text-align:center}}
-.tbl9{max-height:138px;overflow-y:auto;position:relative;overscroll-behavior:contain}.xcs9{margin:6px 0;text-align:center}.xcs9 small,.xsr9{font-size:13px;color:var(--mut)}.xsr9 i{display:inline-block;width:11px;height:11px;border-radius:3px;margin:0 5px 0 10px}.qo .xcs9{width:100%;max-width:300px}.qo button:has(.xcs9){align-items:center}.ot9{border-collapse:collapse;font-size:12px}.ot9 td{border:1px solid var(--line);padding:3px 5px;text-align:center}
+.tbl9{max-height:101px;overflow-y:auto;position:relative;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;--u:0px;--d:0px;-webkit-mask-image:linear-gradient(#0000,#000 var(--u),#000 calc(100% - var(--d)),#0000);mask-image:linear-gradient(#0000,#000 var(--u),#000 calc(100% - var(--d)),#0000)}.tbl9.up{--u:24px}.tbl9.dn{--d:24px}.tbl9.up.dn{--d:10px}.xcs9{margin:6px 0;text-align:center}.xcs9 small,.xsr9{font-size:13px;color:var(--mut)}.xsr9 i{display:inline-block;width:11px;height:11px;border-radius:3px;margin:0 5px 0 10px}.qo .xcs9{width:100%;max-width:300px}.qo button:has(.xcs9){align-items:center}.ot9{border-collapse:collapse;font-size:12px}.ot9 td{border:1px solid var(--line);padding:3px 5px;text-align:center}
 .gsm{width:100%;margin-top:12px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;text-align:left;border:0;border-radius:12px;padding:12px 40px 12px 14px;background:var(--pan);color:var(--ink);font:inherit;font-size:14.5px;cursor:pointer;position:relative;min-height:44px}.gsm b.d{color:light-dark(#3b4dff,#9aa6ff)}.gsm b.t{color:var(--ok)}.gsm>i{position:absolute;right:16px;top:calc(50% - 6px);width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg)}.gsm>i.up{transform:rotate(225deg);top:calc(50% - 2px)}
 .gacl{margin-top:6px;padding:0 14px}.gac{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;align-items:center;min-height:46px;border-top:1px solid var(--line);font-size:15px}.gacl.one .gac{grid-template-columns:minmax(0,1fr) 64px}.gac>:nth-child(n+2){justify-self:center}.gac>span:first-child{overflow-wrap:anywhere}.gac.h{border:0;min-height:32px;font-size:13px;color:var(--mut)}.gac.all{font-weight:700}
 .gsw{position:relative;width:46px;height:28px;border:0;border-radius:14px;background:var(--mut);opacity:1;padding:3px;cursor:pointer;display:flex}.gsw[aria-checked=false]{background:color-mix(in srgb,var(--mut) 45%,transparent)}.gsw::after{content:'';position:absolute;inset:-8px -9px}.gsw i{width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}.gsw[aria-checked=true] i{transform:translateX(18px)}.gsw.d[aria-checked=true]{background:var(--redb)}.gsw.t[aria-checked=true]{background:var(--ok)}
@@ -514,3 +517,11 @@ table.t.mtx.nh.nh.nh tr td:first-child{background:none;font-weight:500}
 .ytf figcaption{display:flex;justify-content:space-between;gap:12px;font-weight:650;padding:8px 2px 0}.ytf figcaption b,.ytm b{color:var(--mut);font-weight:600;font-variant-numeric:tabular-nums}
 .btn.ytm{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px}.ytm.ytm svg{width:22px!important;height:22px;flex:none;margin:0!important;color:var(--red)}.ytb.ytb svg{margin:0!important}
 .ytw{aspect-ratio:16/9;margin:12px 0;border-radius:16px;overflow:hidden;background:#000}.ytw iframe{width:100%;height:100%;border:0;display:block}
+/* sual nömrələri: yumşaq çərçivə, solğun rəqəmlər, sualdan aralı */
+.tbw{margin:0 0 22px;padding:7px;border:1px solid var(--line);border-radius:18px;background:var(--pan)}
+.tbw .tbg{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:6px;margin:0;padding:3px}
+.tbw .tbg button{width:auto;min-width:0;padding:0;font-weight:600;color:var(--mut)}
+.tbw .tbg button.ok,.tbw .tbg button.bad{color:#fff}
+.tbw .tbg button.tcur{font-weight:800}.tbw .tbg button.tcur:not(.ok):not(.bad){color:var(--ink)}
+.tbw .tbg .fre{grid-column:span 2;padding:0 8px}
+.tbw~.q{overflow-wrap:break-word}.tbw~.qz .qo button:not(:has(table,svg,div)){overflow-wrap:anywhere}
