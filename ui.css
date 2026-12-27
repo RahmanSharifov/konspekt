@@ -542,3 +542,9 @@ table.t.mtx.nh.nh.nh tr td:first-child{background:none;font-weight:500}
 .sxset button:active{transform:scale(.985)}
 /* sınaqda yuxarıdakı taymer zolağı: arxasından nömrələr görünmür */
 .sxbar{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 8px var(--page)}
+
+/* son yazanlar */
+.snd{margin:20px 0 8px;font-size:15px;color:var(--mut)}.snl{border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}
+.snr{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 16px;color:var(--ink);text-decoration:none}.snr+.snr{border-top:1px solid var(--line)}.snr:hover{background:var(--pan)}
+.snr time{color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums}.snr>span{display:grid;min-width:0;gap:1px}.snr small{color:var(--mut);font-size:13px;line-height:1.35}.snb{text-align:right}.snb em{font-style:normal;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}.snr small.sny{color:light-dark(#8a6500,#e8bd4a);font-weight:600}
+@media(max-width:600px){.snr{padding:11px 12px;gap:10px;grid-template-columns:42px minmax(0,1fr) auto}body.admw .ah4 .btn{flex:1 1 calc(50% - 8px)!important}}

@@ -245,6 +245,8 @@ async function firebaseImpl() {
     markLeave: (id, n) => F.updateDoc(d('sinaqAtt', id + '__' + me.username), { lv: n }),
     listAtt: (id) => list('sinaqAtt', F.where('s', '==', id)).then(a => a.map(attOut)),
     listAttU: (u) => list('sinaqAtt', F.where('u', '==', u)).then(a => a.map(attOut)),
+    // son yazılan sınaqlar: ən yeni n cəhd, hamısı oxunmur
+    listAttNew: (n) => list('sinaqAtt', F.orderBy('start', 'desc'), F.limit(+n)).then(a => a.map(attOut)),
     // canlı izləmə: yalnız dəyişən cəhd oxunur (təkrar-təkrar bütün siyahı yox)
     // canlı dərs: sual konspektin öz sənədində, cavab şagirdin öz irəliləyiş sənədində
     watchTeach: cb => F.onSnapshot(F.query(c('konspekts'), F.where('published', '==', true), F.where('live.on', '==', true)), s => cb(s.docs.map(x => ({ id: x.id, live: x.data().live }))), e => console.warn('canlı', e.code)),
@@ -349,6 +351,7 @@ function demoImpl() {
     markLeave: async (id, n) => { const k = id + '__' + me.username; put('sinaqAtt', k, { ...T('sinaqAtt')[k], lv: n }); },
     listAtt: async (id) => all('sinaqAtt').filter(a => a.s === id).map(cleanAtt),
     listAttU: async (u) => all('sinaqAtt').filter(a => a.u === u).map(cleanAtt),
+    listAttNew: async (n) => all('sinaqAtt').map(cleanAtt).sort((x, y) => y.start - x.start).slice(0, n),
     watchTeach(cb) { const f = () => cb(all('konspekts').filter(k => k.published && k.live?.on).map(k => ({ id: k.id, live: k.live }))); f(); const t = setInterval(f, 700); return () => clearInterval(t); },
     sendTeach: async a => { const o = T('progress')[me.username] || { k: {} }; put('progress', me.username, { ...o, live: a, name: me.name }); },
     watchTeachAns(sid, cb) { const f = () => cb(all('progress').filter(p => p.live?.s === sid).map(p => ({ id: p.id, ...p.live }))); f(); const t = setInterval(f, 700); return () => clearInterval(t); },
@@ -376,7 +379,7 @@ async function loadDemo() { if (window.DEMO_K) return; await new Promise(r => { 
 function cached(a) {
   const M = new Map(), MIN = 60e3;
   // [siyahı, neçə dəqiqə yadda qalır] — yalnız müəllimin dəyişdiyi siyahılar bir az uzun
-  const TTL = { listStudents: 3, listGroups: 5, listKonspekts: 2, myKonspekts: 2, listSinaq: 2, listRanks: 2, listDevices: 1, listLogs: 1, listProgress: 1, listAtt: 1, listAttU: 1 };
+  const TTL = { listStudents: 3, listGroups: 5, listKonspekts: 2, myKonspekts: 2, listSinaq: 2, listRanks: 2, listDevices: 1, listLogs: 1, listProgress: 1, listAtt: 1, listAttU: 1, listAttNew: 1 };
   const clr = (...ks) => { if (!ks.length) return M.clear(); for (const k of [...M.keys()]) if (ks.includes(k.split('|')[0])) M.delete(k); };
   for (const k of Object.keys(TTL)) {
     const f = a[k].bind(a), ttl = TTL[k] * MIN;
@@ -384,7 +387,7 @@ function cached(a) {
   }
   // tək sınağın məlumatı: siyahı yaddadırsa ordan, yoxdursa yalnız bir sənəd
   { const f = a.sinaqMeta.bind(a); a.sinaqMeta = async id => { const h = M.get('listSinaq|'); if (h && now() - h.t < TTL.listSinaq * MIN) { const m = (await h.p.catch(() => [])).find(x => x.id === id); if (m) return structuredClone(m); } return f(id); }; }
-  const ATT = ['listAtt', 'listAttU'], ST = ['listStudents'], KN = ['listKonspekts', 'myKonspekts'], SN = ['listSinaq'], DV = ['listDevices', 'listLogs'];
+  const ATT = ['listAtt', 'listAttU', 'listAttNew'], ST = ['listStudents'], KN = ['listKonspekts', 'myKonspekts'], SN = ['listSinaq'], DV = ['listDevices', 'listLogs'];
   const W = { loginStudent: [], loginAdmin: [], logout: [], saveGroup: ['listGroups'], delGroup: ['listGroups'], createStudent: ST, updateStudent: ST, resetPassword: ST, deleteStudent: [], saveKonspekt: KN, splitBank: KN, updateKonspekt: ['myKonspekts'], delKonspekt: KN, saveSinaq: [null], splitSinaq: SN, chkSinaq: SN, updateSinaq: [null], delSinaq: [], startAtt: ATT, submitAtt: ATT, lateAtt: ATT, gradeAtt: ATT, delAtt: ATT, purgeImgs: ATT, resetDevices: DV, clearAlert: DV, setRank: ['listRanks'] };
   for (const [k, c] of Object.entries(W)) {
     const f = a[k]; a[k] = async function (...x) { clr(...c); try { return await f.apply(a, x); } finally { clr(...c); } };
