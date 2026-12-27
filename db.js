@@ -184,6 +184,7 @@ async function firebaseImpl() {
     async deleteStudent(username) {
       const s = (await F.getDoc(d('students', username))).data();
       await wipe([...await refsOf('sinaqImg', F.where('u', '==', username)), ...await refsOf('sinaqAtt', F.where('u', '==', username))]);
+      for (const t of ['canliImg', 'canliSub', 'canliChk']) try { await wipe(await refsOf(t, F.where('u', '==', username))); } catch (e) { }
       const b = F.writeBatch(db);
       b.delete(d('students', username)); b.delete(d('logins', username)); b.delete(d('progress', username)); b.delete(d('devices', username)); b.delete(d('logs', username));
       if (s?.uid) b.delete(d('uids', s.uid));
@@ -269,6 +270,21 @@ async function firebaseImpl() {
     listRanks: () => list('sinaqRank'),
     async purgeImgs(days) { const lim = now() - days * 864e5, A = await list('sinaqAtt', F.where('okAt', '<', lim), F.where('okAt', '>', lim - 120 * 864e5)); let n = 0; for (const x of A.map(attOut).filter(x => x.ok && !x.purged)) { const im = await list('sinaqImg', F.where('s', '==', x.s), F.where('u', '==', x.u)); const b = F.writeBatch(db); im.forEach(i => b.delete(d('sinaqImg', i.id))); b.update(d('sinaqAtt', x.s + '__' + x.u), { purged: true }); await b.commit(); n += im.length; } return n; },
     listImg: (id, u) => list('sinaqImg', F.where('s', '==', id), F.where('u', '==', u || me.username)).then(a => a.map(cleanImg)),
+    // ---------- canlı proqramlaşdırma ----------
+    async cnNew(id, q) { const b = F.writeBatch(db); b.set(d('canli', id), q); q.groups.forEach(g => b.set(d('canliNow', g), { id, no: q.no, text: q.text, typ: q.typ, st: 'open', at: q.at })); b.set(d('canliCfg', 'now'), { id }); await within(b.commit()); },
+    async cnEnd(id, q, sols) { const b = F.writeBatch(db); b.update(d('canli', id), { st: 'done', sols, doneAt: now() }); for (const g of q.groups) { const x = await F.getDoc(d('canliNow', g)); if (x.exists() && x.data().id === id) b.update(d('canliNow', g), { st: 'done' }); } await within(b.commit()); },
+    async cnDel(id, q) { for (const t of ['canliImg', 'canliSub', 'canliChk']) await wipe(await refsOf(t, F.where('q', '==', id))); const b = F.writeBatch(db); b.delete(d('canli', id)); b.delete(d('canliKey', id)); for (const g of q.groups) { const x = await F.getDoc(d('canliNow', g)); if (x.exists() && x.data().id === id) b.delete(d('canliNow', g)); } await within(b.commit()); },
+    cnList: async n => (await F.getDocs(F.query(c('canli'), F.orderBy('at', 'desc'), F.limit(n)))).docs.map(x => ({ id: x.id, ...x.data() })),
+    async cnGet(col, id) { const x = await within(F.getDoc(d(col, id))); return x.exists() ? { id: x.id, ...x.data() } : null; },
+    cnSet: (col, id, v) => within(F.setDoc(d(col, id), v)),
+    cnWatch: (col, id, cb) => F.onSnapshot(d(col, id), x => cb(x.exists() ? { id: x.id, ...x.data() } : null), e => console.warn('canlı', e.code)),
+    cnWatchQ: (col, id, cb) => F.onSnapshot(F.query(c(col), F.where('q', '==', id)), s => cb(s.docs.map(x => ({ id: x.id, ...x.data() }))), e => console.warn('canlı', e.code)),
+    async cnSend(id, imgs) { const k = id + '__' + me.username, at = now(), b = F.writeBatch(db); b.set(d('canliSub', k), { q: id, u: me.username, name: me.name, group: me.group, at }); b.set(d('canliImg', k), { q: id, u: me.username, d: imgs, at }); await within(b.commit(), 60000); },
+    cnGrade: (k, p) => within(F.updateDoc(d('canliSub', k), p)),
+    async cnMine() { const [a, b] = await Promise.all([list('canliSub', F.where('u', '==', me.username)), list('canli', F.where('groups', 'array-contains', me.group))]); return { subs: a, qs: b }; },
+    async cnUse(m, u) { await F.setDoc(d('canliUse', m), { n: F.increment(u.n || 0), usd: F.increment(u.usd || 0) }, { merge: true }); },
+    async cnPurge(days) { const lim = now() - days * 864e5, A = await list('canliSub', F.where('okAt', '<', lim), F.where('okAt', '>', lim - 120 * 864e5)); for (const x of A.filter(x => x.ok && !x.gone)) { const b = F.writeBatch(db); b.delete(d('canliImg', x.id)); b.update(d('canliSub', x.id), { gone: true }); await b.commit(); } },
+    cnToken: async () => auth.currentUser ? auth.currentUser.getIdToken() : null,
     // --- cihazlar və giriş jurnalı
     listDevices: () => list('devices'),
     listLogs: () => list('logs'),
@@ -314,7 +330,7 @@ function demoImpl() {
     async createStudent({ name, group, username, pw }) { await wait(60); username = slugUser(username); if (!username) throw err('İstifadəçi adı boşdur.'); if (T('students')[username]) throw err(`“${username}” adı artıq var.`); if (all('sinaqAtt').some(a => a.u === username)) throw err(OLD); put('students', username, { name, group, pw, active: true, created: now() }); return username; },
     updateStudent: async (u, p) => put('students', u, { ...T('students')[u], ...p }),
     resetPassword: async (u, pw) => put('students', u, { ...T('students')[u], pw }),
-    deleteStudent: async (u) => { ['sinaqImg', 'sinaqAtt'].forEach(t => all(t).filter(x => x.u === u).forEach(x => del(t, x.id))); del('students', u); del('progress', u); del('devices', u); del('logs', u); },
+    deleteStudent: async (u) => { ['sinaqImg', 'sinaqAtt', 'canliImg', 'canliSub', 'canliChk'].forEach(t => all(t).filter(x => x.u === u).forEach(x => del(t, x.id))); del('students', u); del('progress', u); del('devices', u); del('logs', u); },
     listKonspekts: async () => all('konspekts'),
     myKonspekts: async () => (await wait(), all('konspekts').filter(k => k.published)),
     getKonspekt: async (id) => { await wait(); const k = T('konspektData')[id]; if (!k) throw err('Konspekt tapılmadı.'); return me?.role === 'admin' && !k.bank && T('konspektBank')[id] ? { ...k, bank: T('konspektBank')[id] } : k; },
@@ -368,6 +384,20 @@ function demoImpl() {
     purgeImgs: async (days) => { const lim = now() - days * 864e5; let n = 0; all('sinaqAtt').filter(x => x.ok && x.okAt && x.okAt < lim && !x.purged).forEach(x => { all('sinaqImg').filter(i => i.s === x.s && i.u === x.u).forEach(i => { del('sinaqImg', i.id); n++; }); put('sinaqAtt', x.s + '__' + x.u, { ...x, purged: true }); }); return n; },
     listImg: async (id, u) => all('sinaqImg').filter(x => x.s === id && x.u === (u || me.username)).map(cleanImg),
     listDevices: async () => all('devices'),
+    cnNew: async (id, q) => { put('canli', id, q); q.groups.forEach(g => put('canliNow', g, { id, no: q.no, text: q.text, typ: q.typ, st: 'open', at: q.at })); put('canliCfg', 'now', { id }); },
+    cnEnd: async (id, q, sols) => { put('canli', id, { ...T('canli')[id], st: 'done', sols, doneAt: now() }); q.groups.forEach(g => { const x = T('canliNow')[g]; if (x?.id === id) put('canliNow', g, { ...x, st: 'done' }); }); },
+    cnDel: async (id, q) => { ['canliImg', 'canliSub', 'canliChk'].forEach(t => all(t).filter(x => x.q === id).forEach(x => del(t, x.id))); del('canli', id); del('canliKey', id); q.groups.forEach(g => { if (T('canliNow')[g]?.id === id) del('canliNow', g); }); },
+    cnList: async n => all('canli').sort((a, b) => b.at - a.at).slice(0, n),
+    cnGet: async (col, id) => { const x = T(col)[id]; return x ? { id, ...x } : null; },
+    cnSet: async (col, id, v) => put(col, id, v),
+    cnWatch: (col, id, cb) => { let s; const f = () => { const x = T(col)[id], z = JSON.stringify(x); if (z === s && s !== undefined) return; if (s === undefined || z !== s) { s = z ?? ''; cb(x ? { id, ...x } : null); } }; f(); const t = setInterval(f, 700); return () => clearInterval(t); },
+    cnWatchQ: (col, id, cb) => { let s; const f = () => { const x = all(col).filter(y => y.q === id), z = JSON.stringify(x); if (z !== s) { s = z; cb(x); } }; f(); const t = setInterval(f, 700); return () => clearInterval(t); },
+    cnSend: async (id, imgs) => { await wait(300); const k = id + '__' + me.username, at = now(); put('canliImg', k, { q: id, u: me.username, d: imgs, at }); put('canliSub', k, { q: id, u: me.username, name: me.name, group: me.group, at }); },
+    cnGrade: async (k, p) => put('canliSub', k, { ...T('canliSub')[k], ...p }),
+    cnMine: async () => ({ subs: all('canliSub').filter(x => x.u === me.username), qs: all('canli').filter(x => x.groups.includes(me.group)) }),
+    cnUse: async (m, u) => { const x = T('canliUse')[m] || { n: 0, usd: 0 }; put('canliUse', m, { n: x.n + (u.n || 0), usd: x.usd + (u.usd || 0) }); },
+    cnPurge: async days => { const lim = now() - days * 864e5; all('canliSub').filter(x => x.ok && x.okAt < lim && !x.gone).forEach(({ id, ...x }) => { del('canliImg', id); put('canliSub', id, { ...x, gone: true }); }); },
+    cnToken: async () => 'demo',
     listLogs: async () => all('logs'),
     resetDevices: async (u) => { del('devices', u); put('logs', u, { ...T('logs')[u], seen: now() }); },
     clearAlert: async (u) => put('logs', u, { ...T('logs')[u], seen: now() }),

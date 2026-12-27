@@ -91,6 +91,41 @@ service cloud.firestore {
         && exists(attPath(request.resource.data.s)) && attOpen(get(attPath(request.resource.data.s)).data);
       allow delete: if isAdmin() || (isStudent() && resource.data.u == myName() && attOpen(get(attPath(resource.data.s)).data));
     }
+    // ---------- canlı proqramlaşdırma ----------
+    function cnQ(q) { return get(/databases/$(db)/documents/canli/$(q)).data; }
+    function cnMine(i) { return i.split('__')[1] == myName(); }
+    function cnFree(i) { return !exists(/databases/$(db)/documents/canliSub/$(i)) || get(/databases/$(db)/documents/canliSub/$(i)).data.get('ok', false) != true; }
+    match /canli/{q} {
+      allow read, write: if isAdmin();
+      allow get: if isStudent() && (myGroup() in resource.data.groups || exists(/databases/$(db)/documents/canliSub/$(q + '__' + myName())));
+      allow list: if isStudent() && myGroup() in resource.data.groups;
+    }
+    match /canliNow/{g} { allow read, write: if isAdmin(); allow get: if isStudent() && myGroup() == g; }
+    // nümunə həllər, AI təklifi, ayar və xərc: yalnız müəllim
+    match /canliKey/{x} { allow read, write: if isAdmin(); }
+    match /canliChk/{x} { allow read, write: if isAdmin(); }
+    match /canliCfg/{x} { allow read, write: if isAdmin(); }
+    match /canliUse/{x} { allow read, write: if isAdmin(); }
+    // şagird sual açıq ikən göndərir və təsdiqə qədər dəyişə bilər; bal sahələrini yalnız müəllim yazır
+    match /canliSub/{i} {
+      allow read, write: if isAdmin();
+      allow get: if isStudent() && cnMine(i);
+      allow list: if isStudent() && resource.data.u == myName();
+      allow create, update: if isStudent() && i == request.resource.data.q + '__' + myName() && request.resource.data.u == myName()
+        && request.resource.data.keys().hasOnly(['q', 'u', 'name', 'group', 'at']) && request.resource.data.at is int
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80 && request.resource.data.group == myGroup()
+        && cnQ(request.resource.data.q).st == 'open' && myGroup() in cnQ(request.resource.data.q).groups
+        && (resource == null || resource.data.get('ok', false) != true);
+    }
+    match /canliImg/{i} {
+      allow read, delete: if isAdmin();
+      allow get: if isStudent() && cnMine(i);
+      allow create, update: if isStudent() && i == request.resource.data.q + '__' + myName() && request.resource.data.u == myName()
+        && request.resource.data.keys().hasOnly(['q', 'u', 'd', 'at']) && request.resource.data.d is list
+        && request.resource.data.d.size() >= 1 && request.resource.data.d.size() <= 3
+        && request.resource.data.d[0] is string && request.resource.data.d[0][0:23] == 'data:image/jpeg;base64,'
+        && cnQ(request.resource.data.q).st == 'open' && myGroup() in cnQ(request.resource.data.q).groups && cnFree(i);
+    }
     match /progress/{u} { allow read: if isAdmin() || (isStudent() && myName() == u); allow create, update: if isStudent() && myName() == u; allow delete: if isAdmin(); }
   }
 }

@@ -1,14 +1,15 @@
-import * as DB from './db.js?v=115';
+import * as DB from './db.js?v=116';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=115';
-import { initTeach } from './live.js?v=115';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=115';
+import { initSinaq } from './sinaq.js?v=116';
+import { initTeach } from './live.js?v=116';
+import { initCanli } from './canli.js?v=116';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=116';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=115'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=116'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '115';
+const VER = '116';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,6 +39,7 @@ const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
 const SX = initSinaq({ ico, api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, setMode: r => setMode(r), me: () => ME, groups: () => GROUPS, gName: id => gName(id), accPanel: (a, b, c) => accPanel(a, b, c) });
 const LT = initTeach({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), me: () => ME, groups: () => GROUPS });
+const CN = initCanli({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, me: () => ME, groups: () => GROUPS, gName: id => gName(id), ico, setMode: r => setMode(r) });
 function setMode(rd) { document.body.classList.remove('admw', 'uh'); $('#unav')?.remove(); document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }
 
 // ---------- açıq / tünd rejim ----------
@@ -95,7 +97,7 @@ api.onUser(async (u, msg) => {
       if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns }; colorK(h.K); refreshHome(u, h); } else await FRESH;
     } else { FRESH = null; HOME.clear(); if (/^#?(admin-k)?$/.test(location.hash)) api.listKonspekts().catch(() => { }); try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; } }
   }
-  LT.user(u);
+  LT.user(u); CN.user(u);
   route();
 });
 
@@ -124,7 +126,10 @@ async function route() {
   const h = location.hash.slice(1);
   const sm = h.match(/^s-([a-z0-9-]+)$/);
   if (sm) { if (ME.role !== 'admin') { await api.ready?.(); if (location.hash.slice(1) !== h) return; } return SX.exam(sm[1]); }
-  SX.leave();
+  SX.leave(); CN.leave();
+  if (h === 'ekran' && ME.role === 'admin') return CN.screen();
+  if (ME.role !== 'admin' && h === 'canli') return CN.mine();
+  { const c = h.match(/^canli-([a-z0-9]+)$/); if (c && ME.role !== 'admin') return CN.solve(c[1]); }
   if (h === 'sehv' && ME.role !== 'admin') return SX.mistakes();
   if (ME.role !== 'admin' && ['dersler', 'sinaqlar', 'men'].includes(h)) return student(h);
   const km = h.match(/^k-([a-z0-9-]+?)(?:-(\d+))?$/);
@@ -205,8 +210,8 @@ async function student(view) {
   } else {
     const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
     app.innerHTML = `<div class="fade">${head(E(ME.name), E(gName(ME.group)))}<div class="ume"><div><b>${K.filter(k => pc(k) >= 100).length}</b><small>bitən dərs</small></div><div><b>${K.reduce((a, k) => a + secTotal(k), 0)}</b><small>oxunan bölmə</small></div><div><b>${sns.length}</b><small>açıq sınaq</small></div></div>
-      <div class="uls">${sns.length || K.some(k => k.hasBank && (k.bankGroups || []).includes(ME.group)) ? `<button data-a="sehv">${IC.sehv}<span>Səhvlərim<br><small>Toplunun çətin sualları və sınaq səhvləri</small></span>${IC.go}</button>` : ''}<button data-a="th">${dark ? IC.sun : IC.moon}<span>${dark ? 'Açıq rejimə keç' : 'Tünd rejimə keç'}</span></button><button data-a="out" class="q">${IC.out}<span>Hesabdan çıx</span></button></div></div>`;
-    app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; if (a === 'sehv') location.hash = 'sehv'; else if (a === 'th') { $('#thBtn').click(); student('men'); } else $('#outBtn').click(); });
+      <div class="uls">${sns.length || K.some(k => k.hasBank && (k.bankGroups || []).includes(ME.group)) ? `<button data-a="sehv">${IC.sehv}<span>Səhvlərim<br><small>Toplunun çətin sualları və sınaq səhvləri</small></span>${IC.go}</button>` : ''}<button data-a="canli">${IC.ders}<span>Canlı proqramlaşdırma<br><small>Dərsdəki suallar, həllərin və balların</small></span>${IC.go}</button><button data-a="th">${dark ? IC.sun : IC.moon}<span>${dark ? 'Açıq rejimə keç' : 'Tünd rejimə keç'}</span></button><button data-a="out" class="q">${IC.out}<span>Hesabdan çıx</span></button></div></div>`;
+    app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; if (a === 'sehv') location.hash = 'sehv'; else if (a === 'canli') location.hash = 'canli'; else if (a === 'th') { $('#thBtn').click(); student('men'); } else $('#outBtn').click(); });
   }
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
   app.querySelectorAll('.uxc[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
@@ -216,10 +221,11 @@ async function student(view) {
 }
 
 // ---------- müəllim paneli ----------
-const TABS = [['k', 'Konspektlər'], ['x', 'Sınaqlar'], ['s', 'Şagirdlər'], ['g', 'Qruplar'], ['r', 'Oxu nəticəsi']];
+const TABS = [['k', 'Konspektlər'], ['x', 'Sınaqlar'], ['c', 'Canlı kod'], ['s', 'Şagirdlər'], ['g', 'Qruplar'], ['r', 'Oxu nəticəsi']];
 const A_IC = {
   k: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8M8 11h6"/></svg>',
   x: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="18" rx="2.5"/><path d="M9 4V2.8h6V4M8.5 13l2.2 2.2L15.5 10"/></svg>',
+  c: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="2.5"/><path d="M9.5 9L7 11.5 9.500 14M14.500 9l2.500 2.500-2.500 2.500"/></svg>',
   s: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/></svg>',
   g: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>',
   r: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'
@@ -244,7 +250,7 @@ async function admin(tab) {
   try { GROUPS = sortG(await api.listGroups()); } catch (e) { }
   // saylar gizlidir: yalnız gözə basılanda serverdən oxunur
   { let K = null; const el = $('#akpi'), seen = new Set(), w = f => K ? f(K) : '…'; const draw = () => { el.innerHTML = [['s', A_IC.s, w(k => k.st), 'aktiv şagird', 'c1'], ['g', A_IC.g, GROUPS.length, 'qrup', 'c2'], ['k', A_IC.k, w(k => k.kp + '<small>/' + k.ks + '</small>'), 'dərc olunmuş konspekt', 'c3'], ['x', A_IC.x, w(k => k.so + '<small>/' + k.sn + '</small>'), 'açıq sınaq', 'c4']].map(([t, ic, v, l, c]) => { const hid = !seen.has(t); return `<button class="kpi ${c}" data-tab="${t}"><span>${ic}</span><b>${hid ? '•••' : v}</b><small>${l}</small><i class="kpeye" data-eye title="${hid ? 'Göstər' : 'Gizlət'}">${ico(hid ? 'eye' : 'eyeoff', 17)}</i></button>`; }).join(''); el.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { if (e.target.closest('[data-eye]')) { e.stopPropagation(); const t = b.dataset.tab; seen.has(t) ? seen.delete(t) : seen.add(t); draw(); if (!K && [...seen].some(x => x !== 'g')) kpis().then(k => { K = k; if (el.isConnected) draw(); }).catch(() => { }); return; } location.hash = 'admin-' + b.dataset.tab; }); }; draw(); }
-  try { tab.startsWith('s~') ? await SX.studentCard($('#ap'), decodeURIComponent(tab.slice(2))) : tab.startsWith('g~') ? await aGroup($('#ap'), decodeURIComponent(tab.slice(2))) : tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
+  try { tab.startsWith('s~') ? await SX.studentCard($('#ap'), decodeURIComponent(tab.slice(2))) : tab.startsWith('g~') ? await aGroup($('#ap'), decodeURIComponent(tab.slice(2))) : tab[0] === 'x' ? await SX.adminView($('#ap'), tab) : tab[0] === 'c' ? await CN.admin($('#ap'), tab) : await ({ k: aKons, s: aStud, g: aGroups, r: aRes }[tab] || aKons)($('#ap')); }
   catch (e) { $('#ap').innerHTML = `<div class="err">${E(e.message)}</div>`; }
 }
 const gSelect = (v, id = '') => `<select class="sel" ${id ? `id="${id}"` : ''}>${GROUPS.map(g => `<option value="${E(g.id)}" ${g.id === v ? 'selected' : ''}>${E(g.name)}</option>`).join('')}</select>`;
