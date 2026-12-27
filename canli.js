@@ -39,6 +39,17 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
   }
   const SHIM = [['pow', 'def pow(a, b):\n    return a ** b\n'], ['map', 'def map(f, x):\n    r = []\n    for i in x:\n        r.append(f(i))\n    return r\n'], ['set', 'def set(x):\n    r = []\n    for i in x:\n        if i not in r:\n            r.append(i)\n    return r\n']];
   const cantRun = (code, err) => /Dəstəklənmir/.test(err) || /\[[^\]]*\bfor\b[^\]]*\]|\blambda\b/.test(code);
+  // şagirdin sxemi: "i:rect" = giriş, amma düzbucaqlıda çəkilib; "wh:hex" = altıbucaqlı dövr (i = 1, n)
+  function flowOf(s) {
+    const shp = {}, bad = () => { throw new Error('sxem oxunmadı'); }, tx = v => typeof v === 'string' ? v.slice(0, 200) : bad();
+    const go = (B, pre, run) => { if (!Array.isArray(B) || B.length > 60) bad(); const R = []; B.forEach((n, i) => { if (!Array.isArray(n) || typeof n[0] !== 'string') bad(); const [k, f] = n[0].split(':'), p = pre + i, ob = v => v && typeof v === 'object' && v.n ? { n: 1 } : undefined; if (f) shp[p] = f;
+      if (k === 's' || k === 'e') R.push([k]); else if ('ioa'.includes(k) && k.length === 1) R.push([k, tx(n[1])]);
+      else if (k === 'if') R.push(['if', tx(n[1]), go(n[2] || [], p + '.y.', run), go(n[3] || [], p + '.n.', run)]);
+      else if (k === 'wh') { const b = go(n[2] || [], p + '.b.', run), m = /^\s*(\S+?)\s*=\s*([^,;]+)[,;]\s*([^,;]+)(?:[,;]\s*([^,;]+))?$/.exec(tx(n[1])); if (run && m) { const st = (m[4] || '1').trim(); R.push(['a', `${m[1]} = ${m[2]}`], ['wh', `${m[1]} ${st[0] === '-' ? '>=' : '<='} ${m[3]}`, [...b, ['a', `${m[1]} = ${m[1]} + (${st})`]]]); } else R.push(['wh', n[1], b, ...(ob(n[3]) ? [ob(n[3])] : [])]); }
+      else if (k === 'do') R.push(['do', go(n[1] || [], p + '.b.', run), tx(n[2]), ...(ob(n[3]) ? [ob(n[3])] : [])]); else bad(); }); return R; };
+    const J = JSON.parse(s); if (!J.length) bad(); return { A: go(J, '', false), run: go(J, '', true), shp };
+  }
+  const flowH = s => { if (!s || !window.FL) return ''; try { const f = flowOf(s); return `<div class="cnflow">${window.FL.view(f.A, { shp: f.shp })}</div>`; } catch (e) { return ''; } };
   // nümunə həllin yoxlanması: qadağan olunmuş yazılış və keçilməmiş mövzu
   function banned(code, topics) {
     const T = new Set(topics), t = code.replace(/(["'])(?:(?!\1).)*\1/g, '""');
@@ -79,12 +90,16 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
     const K = { tests: V.tests, sols: V.sols, at: Date.now() }; await api.cnSet('canliKey', q.id, K); return K;
   })().catch(e => { delete KEYP[q.id]; throw e; });
   async function tryRuns(q, code, runs, tests) { const T = []; for (let i = 0; i < tests.length; i++) { let r; try { r = await runOne('py', code, runs?.[i] || tests[i].inp); } catch (e) { r = { out: '', err: String(e.message || e) }; } T.push({ inp: (runs?.[i] || tests[i].inp).join(', '), exp: tests[i].out, got: r.out.slice(0, 400), err: r.err.slice(0, 200), st: r.err ? (cantRun(code, r.err) ? 'q' : 'bad') : cmp(r.out, tests[i].out) }); } return T; }
+  async function flowRuns(s, tests) {
+    await window.kpLoad('fl.js'); let f; try { f = flowOf(s); } catch (e) { return []; }
+    return tests.map(t => { let r; try { r = window.FL.run(f.run, t.inp.map(v => v.trim() !== '' && !isNaN(v) ? +v : v)); } catch (e) { r = { out: [], err: { m: String(e.message || e) } }; } const got = r.out.map(String).join('\n'), er = r.err?.m || ''; return { inp: t.inp.join(', '), exp: t.out, got, err: er.slice(0, 200), st: er ? (/Dövr bitmir|qiyməti yoxdur|ədəd qalmayıb|Sıfıra/.test(er) ? 'bad' : 'q') : cmp(got, t.out) }; });
+  }
   async function check(q, sub, code) {
     let K = { tests: [] }, kerr = ''; try { K = await keyFor(q); } catch (e) { if (code == null && !(await cfg()).url) throw e; kerr = e.message; }
     let img; if (code == null) { img = (await api.cnGet('canliImg', sub.id))?.d; if (!img) throw new Error('Şəkil tapılmadı.'); }
     const R = await ai({ t: 'check', q: qOf(q), img, code, tests: K.tests }); if (code != null) R.code = code;
-    const T = q.typ === 'py' && R.readable && K.tests.length ? await tryRuns(q, R.fix || R.code, R.runs, K.tests) : [];
-    const v = { q: q.id, u: sub.u, sat: sub.at, at: Date.now(), readable: R.readable, code: R.code, fix: R.fix || '', runs: JSON.stringify(R.runs || []), slips: R.slips, errors: R.errors, steps: R.steps, score: R.score, reason: R.reason, T };
+    const T = q.typ === 'py' && R.readable && K.tests.length ? await tryRuns(q, R.fix || R.code, R.runs, K.tests) : q.typ === 'bs' && R.flow && K.tests.length ? await flowRuns(R.flow, K.tests) : [];
+    const v = { q: q.id, u: sub.u, sat: sub.at, at: Date.now(), readable: R.readable, code: R.code, fix: R.fix || '', flow: R.flow || '', runs: JSON.stringify(R.runs || []), slips: R.slips, errors: R.errors, steps: R.steps, score: R.score, reason: R.reason, T };
     await api.cnSet('canliChk', sub.id, v); return v;
   }
 
@@ -163,15 +178,15 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
     async function detail() {
       const D = $('#cnd', el), s = S.find(x => x.id === sel); if (!s) { D.innerHTML = S.length ? '<div class="empty">Soldan şagirdi seçin.</div>' : ''; return; }
       const c = stale(s) ? null : C[s.id], sig = [s.id, s.at, c?.at, s.okAt, run.has(s.id)].join(); if (sig === drawn) return; drawn = sig;
-      const code0 = s.ok ? s.code : c?.code || ''; let pt = s.ok ? s.pt : c && c.readable !== false ? c.score : null;
-      const note0 = s.ok ? s.izah || '' : (c?.errors || []).map(x => `${x.what}${/[.!?]$/.test(x.what.trim()) ? '' : '.'} ${x.why}`).join('\n');
+      const old = s.ok && !(c && c.at > s.okAt), code0 = old ? s.code : c?.code || '', flow0 = (old ? s.flow ?? c?.flow : c?.flow) || '', fh = q.typ === 'bs' ? flowH(flow0) : ''; let pt = old ? s.pt : c && c.readable !== false ? c.score : null;
+      const note0 = old ? s.izah || '' : (c?.errors || []).map(x => `${x.what}${/[.!?]$/.test(x.what.trim()) ? '' : '.'} ${x.why}`).join('\n');
       const TT = (T, w) => T?.length ? `<h4>${w}</h4><div class="tw"><table class="t cnt"><tr><th>Daxil edilən</th><th>Olmalıdır</th><th>Alındı</th><th></th></tr>${T.map(t => `<tr><td>${E(t.inp) || '—'}</td><td>${E(t.exp)}</td><td>${t.err ? `<span class="badc">${E(t.err)}</span>` : E(t.got) || '—'}</td><td>${t.st === 'ok' ? '<b class="okc">✓</b>' : t.st === 'bad' ? '<b class="badc">✗</b>' : '<b title="Özünüz baxın: mətn fərqlidir və ya bu yazılış burada işə düşmür">?</b>'}</td></tr>`).join('')}</table></div>` : '';
-      const bads = (c?.T || []).filter(t => t.st === 'bad').length, warn = c && !s.ok ? (c.readable === false ? 'AI şəkli oxuya bilmədi və ya orada həll görmədi. Şəklə özünüz baxın.' : c.score === '1' && bads ? 'AI tam bal təklif edib, amma kod sınaqların bir hissəsində səhv nəticə verdi. Özünüz baxın.' : c.score !== '1' && c.T?.length && !bads && c.T.every(t => t.st === 'ok') ? 'Kod bütün sınaqlarda düz nəticə verdi, amma AI tam bal təklif etmir. Özünüz baxın.' : '') : '';
+      const bads = (c?.T || []).filter(t => t.st === 'bad').length, warn = c && !s.ok ? (c.readable === false ? 'AI şəkli oxuya bilmədi və ya orada həll görmədi. Şəklə özünüz baxın.' : c.score === '1' && bads ? 'AI tam bal təklif edib, amma kod sınaqların bir hissəsində səhv nəticə verdi. Özünüz baxın.' : c.score !== '1' && c.T?.length && !bads && c.T.every(t => t.st === 'ok') && !(q.typ === 'bs' && c.errors?.length) ? (q.typ === 'bs' ? 'Sxem' : 'Kod') + ' bütün sınaqlarda düz nəticə verdi, amma AI tam bal təklif etmir. Özünüz baxın.' : '') : '';
       D.innerHTML = `<div class="cndh"><h3>${E(s.name)}</h3>${run.has(s.id) ? '<span class="mt">AI yoxlayır…</span>' : `<button class="btn ${c ? 'g' : ''}" data-c>${c ? 'Yenidən yoxla' : 'Yoxla'}</button>`}</div><div class="cn2"><div class="cnimg" id="cnimg"><div class="skl" style="height:220px"></div></div><div>
         ${warn ? `<div class="msg bad">${warn}</div>` : ''}
-        <label class="fld"><span>${q.typ === 'bs' ? 'Köçürülmüş blok-sxem' : 'Köçürülmüş kod'}</span><textarea id="cnco" class="cncode" spellcheck="false" rows="${Math.min(22, Math.max(6, code0.split('\n').length + 1))}" placeholder="Yoxlamadan sonra kod burada görünəcək. Özünüz də yaza bilərsiniz.">${E(code0)}</textarea></label>
-        <div class="row cnre">${q.typ === 'py' ? '<button class="btn g" data-r>İşə sal</button>' : ''}<button class="btn g" data-k hidden>Düzəlişlə yenidən yoxla</button></div><div id="cntt">${TT(c?.T, 'Sınaqlar')}</div>
-        ${c?.T?.length && c.slips?.length ? `<p class="mt">İşə salmaq üçün bala təsir etməyən yazı xırdalıqları düzəldilib: ${c.slips.map(E).join('; ')}</p>` : c?.slips?.length ? `<p class="mt">Bala təsir etmir: ${c.slips.map(E).join('; ')}</p>` : ''}
+        ${fh ? `<h4>Şagirdin sxemi</h4>${fh}<details class="sol"><summary>Mətn kimi bax və ya düzəlt</summary>` : ''}<label class="fld"><span>${q.typ === 'bs' ? 'Köçürülmüş blok-sxem' : 'Köçürülmüş kod'}</span><textarea id="cnco" class="cncode" spellcheck="false" rows="${Math.min(22, Math.max(6, code0.split('\n').length + 1))}" placeholder="Yoxlamadan sonra kod burada görünəcək. Özünüz də yaza bilərsiniz.">${E(code0)}</textarea></label>
+        <div class="row cnre">${q.typ === 'py' ? '<button class="btn g" data-r>İşə sal</button>' : ''}<button class="btn g" data-k hidden>Düzəlişlə yenidən yoxla</button></div>${fh ? '</details>' : ''}<div id="cntt">${TT(c?.T, 'Sınaqlar')}</div>
+        ${q.typ === 'py' && c?.T?.length && c.slips?.length ? `<p class="mt">İşə salmaq üçün bala təsir etməyən yazı xırdalıqları düzəldilib: ${c.slips.map(E).join('; ')}</p>` : c?.slips?.length ? `<p class="mt">Bala təsir etmir: ${c.slips.map(E).join('; ')}</p>` : ''}
         ${c?.steps?.length ? `<h4>Addım-addım</h4><ol class="cnst">${c.steps.map(x => `<li>${E(x)}</li>`).join('')}</ol>` : ''}
         ${c?.reason ? `<p><b>AI-nin əsası:</b> ${E(c.reason)}</p>` : ''}
         <label class="fld"><span>Səhvlərin izahı (şagird bunu görəcək)</span><textarea id="cnno2" rows="${Math.min(9, Math.max(3, note0.split('\n').length + 2))}" placeholder="Səhv yoxdursa, boş saxlayın">${E(note0)}</textarea></label>
@@ -182,7 +197,7 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
       const cb = $('[data-c]', D); if (cb) cb.onclick = () => one(s); $('[data-k]', D).onclick = () => one(s, ta.value);
       const rb = $('[data-r]', D); if (rb) rb.onclick = async () => { if (!ta.value.trim()) return toast('Əvvəlcə kod olmalıdır.'); busy(rb, true); try { const K = await api.cnGet('canliKey', id), ed = ta.value !== code0 || !c; if (K?.tests?.length) $('#cntt', D).innerHTML = TT(await tryRuns(q, ed ? ta.value : c.fix || ta.value, c ? JSON.parse(c.runs || '[]') : null, K.tests), 'Sınaqlar'); else { const v = prompt('Daxil ediləcək qiymətləri vergüllə yazın:', ''); if (v != null) { const r = await runOne('py', ta.value, v.split(',').map(x => x.trim())); $('#cntt', D).innerHTML = `<h4>Nəticə</h4><pre class="cnpre">${E(r.err || r.out || '(heç nə çap olunmadı)')}</pre>`; } } } catch (e) { toast(e.message); } busy(rb, false); };
       $$('[data-pt]', D).forEach(b => b.onclick = () => { pt = b.dataset.pt; $$('[data-pt]', D).forEach(x => x.className = x === b ? 'on ' + ptc(pt) : ''); $('[data-ok]', D).disabled = false; });
-      $('[data-ok]', D).onclick = async e => { const b = e.currentTarget; busy(b, true); try { await api.cnGrade(s.id, { ok: true, okAt: Date.now(), pt, sc: q.sc, code: ta.value, izah: $('#cnno2', D).value.trim(), no: q.no, text: q.text, typ: q.typ, qat: q.at }); toast(`${s.name}: ${frac(pt)} ✓`); const nx = S.find(x => !x.ok && x.id !== s.id); if (nx) sel = nx.id; drawn = ''; listD(); detail(); } catch (er) { busy(b, false); toast('Təsdiqlənmədi: ' + er.message); } };
+      $('[data-ok]', D).onclick = async e => { const b = e.currentTarget; busy(b, true); try { await api.cnGrade(s.id, { ok: true, okAt: Date.now(), pt, sc: q.sc, code: ta.value, flow: ta.value === code0 ? flow0 : '', izah: $('#cnno2', D).value.trim(), no: q.no, text: q.text, typ: q.typ, qat: q.at }); toast(`${s.name}: ${frac(pt)} ✓`); const nx = S.find(x => !x.ok && x.id !== s.id); if (nx) sel = nx.id; drawn = ''; listD(); detail(); } catch (er) { busy(b, false); toast('Təsdiqlənmədi: ' + er.message); } };
       const im = $('#cnimg', D); let I = IMG[s.id]; if (!I || I.at !== s.at) { try { I = s.gone ? { d: [] } : await api.cnGet('canliImg', s.id) || { d: [] }; } catch (e) { I = { d: [], e: 1 }; } if (!I.e) IMG[s.id] = { d: I.d, at: s.at }; }
       if (!im.isConnected) return; im.innerHTML = I.d.length ? I.d.filter(d => /^data:image\/jpeg;base64,/.test(d)).map(d => `<img src="${E(d)}" alt="${E(s.name)}: dəftərdəki həll">`).join('') : `<div class="empty">${s.gone ? 'Şəkil 30 gündən sonra silinib. Kod və bal qalır.' : 'Şəkil açılmadı.'}</div>`; $$('img', im).forEach(i => i.onclick = () => zoom(i.src));
     }
@@ -225,7 +240,7 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
       ${s?.ok ? `<div class="cnres"><span>Balın</span>${pill(s.pt)}</div>` : s && !edit ? '<div class="msg ok">Həllin göndərildi. Müəllim yoxlayıb təsdiqləyəndə bal burada görünəcək.</div>' : ''}
       ${form ? `<div class="card cnup"><p>${q.typ === 'bs' ? 'Blok-sxemi' : 'Kodu'} dəftərdə yaz, sonra işıqlı yerdə, düz yuxarıdan şəklini çək.</p><div class="cnths">${P.map((d, i) => `<div><img src="${E(d)}" alt="${i + 1}-ci şəkil"><button data-rm="${i}" aria-label="Şəkli sil">✕</button></div>`).join('')}</div>${P.length < 3 ? `<label class="btn ${P.length ? 'g' : ''} cncam">${P.length ? 'Daha bir səhifə əlavə et' : 'Şəkil çək'}<input type="file" accept="image/*" capture="environment" hidden data-f></label><label class="btn g cncam">Qalereyadan seç<input type="file" accept="image/*" hidden data-f></label>` : ''}${P.length ? '<button class="go" data-send>Həlli göndər</button>' : ''}${edit ? '<button class="btn g cncam" data-no>Ləğv et</button>' : ''}</div>` : ''}
       ${!s && q.st !== 'open' ? '<div class="msg">Sual bitib, bu suala həll göndərməmisən.</div>' : ''}
-      ${s?.ok ? `${s.izah ? `<h3 class="cnh">Müəllimin qeydi</h3><p class="cnqt">${E(s.izah)}</p>` : s.pt === '1' ? '<div class="msg ok">Səhv yoxdur.</div>' : ''}${s.code ? `<h3 class="cnh">${q.typ === 'bs' ? 'Sənin sxemin' : 'Sənin kodun'}</h3>${pcode(q, s.code)}` : ''}` : ''}
+      ${s?.ok ? `${s.izah ? `<h3 class="cnh">Müəllimin qeydi</h3><p class="cnqt">${E(s.izah)}</p>` : s.pt === '1' ? '<div class="msg ok">Səhv yoxdur.</div>' : ''}${s.code ? `<h3 class="cnh">${q.typ === 'bs' ? 'Sənin sxemin' : 'Sənin kodun'}</h3>${q.typ === 'bs' && flowH(s.flow) || pcode(q, s.code)}` : ''}` : ''}
       ${s && !edit ? `<div class="cnimg" id="cnmy"></div>${open ? '<button class="btn g cncam" data-ed>Başqa şəkil göndər</button>' : ''}` : ''}
       ${q.st === 'open' ? '' : `<h3 class="cnh">Nümunə həllər</h3>${solsH(q)}`}`;
       solsJ(app, q);

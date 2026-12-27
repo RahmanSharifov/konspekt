@@ -570,3 +570,4 @@ body.cnscr .top,body.cnscr header.top,body.cnscr .demo{display:none}body.cnscr m
 body:not(.admw) .ah>a.btn.g{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 body.admw #ap .cnre [hidden].btn,body.admw #ap .cnf [hidden]{display:none!important}
 .cnend{display:grid;gap:8px}.cnend .btn{width:100%;margin:0}
+.cnflow{margin:6px 0 10px;overflow-x:auto}.flc .fn.wr rect,.flc .fn.wr path{fill:var(--badt);stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}.cnflow .flx{margin:0 auto}.cnd details.sol .fld{margin-top:10px}
