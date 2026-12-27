@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=113';
+import { unitNum, hasUnit } from './units.js?v=114';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -84,6 +84,8 @@ export function initSinaq(C) {
     const eq = a => String(k.v).split('|').some(v => cleanNum(a) === cleanNum(v) || (!isNaN(+cleanNum(a)) && cleanNum(a) !== '' && +cleanNum(a) === +cleanNum(v)));
     if (eq(a)) return true; const u = q ? unitNum(a, q.h) : null; return u != null && eq(u); // «320 səhifə»
   }
+  // <CTRL>+<V> kimi düymə birləşməsi sətirdə bölünmür
+  const keyT = t => E(t).replace(/&lt;[^&<>]{1,9}&gt;(?:\s?\+\s?&lt;[^&<>]{1,9}&gt;)+/g, m => `<bdi style="white-space:nowrap">${m}</bdi>`);
   const empty = (q, a) => a == null || a === '' || (q.t === 'match' && !Object.values(a || {}).some(x => x));
   // bal: NBq = (D − Y/4)·100/33 (≥0), NBa = (K + 2W)·100/33
   function score(Q, key, att) {
@@ -328,7 +330,7 @@ export function initSinaq(C) {
       let body = '';
       if (q.t === 'mc') body = `<div class="sxo">${q.o.map((o, i) => `<button data-v="${L5[i]}" class="${a === L5[i] ? 'on' : ''}"><b>${L5[i]}</b><span>${o}</span></button>`).join('')}</div>${a ? '<button class="sxclr" id="sxclr">✕ Cavabı sil (boş burax)</button>' : ''}`;
       else if (q.t === 'num') body = `<label class="sxlbl">Cavabın:</label><input class="sel sxinp" id="sxin" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${E(a ?? '')}" placeholder="cavabı yaz"><p class="sxun" id="sxun" hidden>Vahid yazma, yalnız ədəd yaz.</p>`;
-      else if (q.t === 'set') body = `<label class="sxlbl">Düzgün olanların hamısını seç:</label><div class="sxset">${q.items.map((t, i) => { const v = String(i + 1); return `<button data-v="${v}" class="${String(a || '').includes(v) ? 'on' : ''}"><b>${v}</b><span>${E(t)}</span></button>`; }).join('')}</div>`;
+      else if (q.t === 'set') body = `<label class="sxlbl">Düzgün olanların hamısını seç:</label><div class="sxset${q.items.some(t => /<\/\w+>/.test(t)) ? ' cd' : ''}">${q.items.map((t, i) => { const v = String(i + 1); return `<button data-v="${v}" class="${String(a || '').includes(v) ? 'on' : ''}"><b>${v}.</b><span>${keyT(t)}</span><i></i></button>`; }).join('')}</div>`;
       else if (q.t === 'match') body = `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${RH(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${RH(t)}</p>`).join('')}</div></div><div class="mtg">${q.L.map((_, r) => `<div class="mtr"><b>${r + 1} –</b>${q.R.map((_, c) => `<button data-r="${r + 1}" data-c="${l5[c]}" class="${String(a?.[r + 1] || '').includes(l5[c]) ? 'on' : ''}">${l5[c]}</button>`).join('')}</div>`).join('')}</div>`;
       else body = `<div class="sxph"><p class="sxlbl">Həlli kağızda yaz, <b>aydın şəklini çək</b> və yüklə (bir neçə şəkil ola bilər):</p><div class="sxth" id="sxth"></div><label class="btn sxup">📷 Şəkil əlavə et<input type="file" accept="image/*" id="sxf" hidden multiple></label></div>`;
       $('#sxq').innerHTML = `<div class="card sxcard ${dir ? (dir > 0 ? 'sin-r' : 'sin-l') : ''}"><div class="sxhd"><span class="sxn">${pos + 1}</span><span class="sxtag q-${k}">${tag}</span><span class="mt">${pos + 1} / ${O.length}</span></div><div class="sxqt">${q.h}</div>${body}</div>`;
@@ -455,7 +457,7 @@ export function initSinaq(C) {
     const k = kind(q), mark = k === 'w' ? (g != null ? `<span class="sxm ok">${gl(g)} bal</span>` : '<span class="sxm">yoxlanılır</span>') : p === 1 ? '<span class="sxm ok">✓ düz</span>' : p === -1 ? '<span class="sxm bad">✗ səhv</span>' : '<span class="sxm">boş</span>';
     let body = '';
     if (q.t === 'mc') body = `<div class="sxo sxrv">${q.o.map((o, i) => { const v = L5[i], ok = key?.mc[q.n] === v, mine = a === v; return `<div class="${ok ? 'ok' : mine ? 'bad' : ''}"><b>${v}</b><span>${o}</span>${mine ? `<em>${T3 ? 'cavabı' : 'sənin'}</em>` : ''}</div>`; }).join('')}</div>`;
-    else if (k === 'k') body = `<div class="sxans"><div>${T3 ? 'Şagirdin cavabı' : 'Sənin cavabın'}: <b class="${p === 1 ? 'okc' : 'badc'}">${E(ansText(q, a))}</b></div><div>Düzgün cavab: <b class="okc">${E(keyText(q, key))}</b></div></div>${q.t === 'set' ? `<ol class="qol">${q.items.map(t => `<li>${E(t)}</li>`).join('')}</ol>` : ''}${q.t === 'match' ? `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${RH(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${RH(t)}</p>`).join('')}</div></div>` : ''}`;
+    else if (k === 'k') body = `<div class="sxans"><div>${T3 ? 'Şagirdin cavabı' : 'Sənin cavabın'}: <b class="${p === 1 ? 'okc' : 'badc'}">${E(ansText(q, a))}</b></div><div>Düzgün cavab: <b class="okc">${E(keyText(q, key))}</b></div></div>${q.t === 'set' ? `<ol class="qol">${q.items.map(t => `<li>${keyT(t)}</li>`).join('')}</ol>` : ''}${q.t === 'match' ? `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${RH(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${RH(t)}</p>`).join('')}</div></div>` : ''}`;
     else body = imgs.length ? `<div class="sxth">${imgs.map(x => `<div class="sxim"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>';
     return `<div class="card sxcard sxrv ${p === 1 ? 'okb' : p === -1 ? 'badb' : ''}"><div class="sxhd"><span class="sxn">${q.n}</span>${mark}</div><div class="sxqt">${q.h}</div>${body}${solHTML(q)}</div>`;
   }
@@ -738,7 +740,7 @@ export function initSinaq(C) {
     const inp = (q, a) => {
       if (q.t === 'mc') return `<div class="sxo">${q.o.map((o, i) => { const v = L5[i], ok = checked && cur.key.mc[q.n] === v, bad = checked && a === v && !ok; return `<button data-v="${v}" class="${ok ? 'okv' : bad ? 'badv' : a === v ? 'on' : ''}" ${checked ? 'disabled' : ''}><b>${v}</b><span>${o}</span></button>`; }).join('')}</div>`;
       if (q.t === 'num') return `<label class="sxlbl">Cavabın:</label><input class="sel sxinp" id="mkin" autocomplete="off" autocapitalize="off" spellcheck="false" value="${E(a ?? '')}" ${checked ? 'disabled' : ''} placeholder="cavabı yaz">`;
-      if (q.t === 'set') return `<label class="sxlbl">Düzgün olanların hamısını seç:</label><div class="sxset">${q.items.map((t, i) => { const v = String(i + 1); return `<button data-v="${v}" class="${String(a || '').includes(v) ? 'on' : ''}" ${checked ? 'disabled' : ''}><b>${v}</b><span>${E(t)}</span></button>`; }).join('')}</div>`;
+      if (q.t === 'set') return `<label class="sxlbl">Düzgün olanların hamısını seç:</label><div class="sxset${q.items.some(t => /<\/\w+>/.test(t)) ? ' cd' : ''}">${q.items.map((t, i) => { const v = String(i + 1); return `<button data-v="${v}" class="${String(a || '').includes(v) ? 'on' : ''}" ${checked ? 'disabled' : ''}><b>${v}.</b><span>${keyT(t)}</span><i></i></button>`; }).join('')}</div>`;
       if (q.t === 'match') return `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${RH(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${RH(t)}</p>`).join('')}</div></div><div class="mtg">${q.L.map((_, r) => `<div class="mtr"><b>${r + 1} –</b>${q.R.map((_, c) => `<button data-r="${r + 1}" data-c="${l5[c]}" class="${String(a?.[r + 1] || '').includes(l5[c]) ? 'on' : ''}" ${checked ? 'disabled' : ''}>${l5[c]}</button>`).join('')}</div>`).join('')}</div>`;
       return '';
     };

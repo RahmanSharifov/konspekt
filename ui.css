@@ -530,3 +530,15 @@ table.t.mtx.nh.nh.nh tr td:first-child{background:none;font-weight:500}
 .tbw .tbg .fre{grid-column:span 2;padding:0 8px}
 .tbw~.q{overflow-wrap:break-word}.tbw~.qz .qo button:not(:has(table,svg,div)){overflow-wrap:anywhere}
 .sxun{margin:8px 0 0;font-size:14px;color:var(--mut)}
+/* «düzgün olanların hamısını seç»: adi nömrəli siyahı, bir sütun, sola düzülmüş */
+.sxset{grid-template-columns:1fr}
+.sxset button{gap:10px;min-height:50px;padding:11px 14px;text-align:left;font:500 16px/1.45 Inter,sans-serif;box-shadow:none}
+.sxset button b,.sxset button.on b{display:block;flex:none;width:22px;height:auto;border-radius:0;background:none;color:inherit;font-weight:700}
+.sxset button span{flex:1;min-width:0;overflow-wrap:break-word}
+.sxset.cd button span{font:600 14.5px/1.5 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.sxset button i{flex:none;width:22px;height:22px;border:2px solid var(--line);border-radius:7px;display:grid;place-items:center}
+.sxset button.on i{border-color:var(--blue);background:var(--blue)}
+.sxset button.on i::after{content:'';width:5px;height:10px;margin-top:-2px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.sxset button:active{transform:scale(.985)}
+/* sınaqda yuxarıdakı taymer zolağı: arxasından nömrələr görünmür */
+.sxbar{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 8px var(--page)}
