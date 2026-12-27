@@ -569,3 +569,4 @@ body.cnscr .top,body.cnscr header.top,body.cnscr .demo{display:none}body.cnscr m
 @media(max-width:1100px){.cn2{grid-template-columns:minmax(0,1fr)}}@media(max-width:800px){.cng{grid-template-columns:minmax(0,1fr)}.cnbt{width:100%}.cnbt .btn{flex:1}}
 body:not(.admw) .ah>a.btn.g{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 body.admw #ap .cnre [hidden].btn,body.admw #ap .cnf [hidden]{display:none!important}
+.cnend{display:grid;gap:8px}.cnend .btn{width:100%;margin:0}

@@ -129,6 +129,12 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
     $('#cnsv', b).onclick = async e => { const u = $('#cnurl', b).value.trim(), t = e.currentTarget; if (u && !/^https:\/\/[^\s/]+/.test(u)) return toast('Ünvan https:// ilə başlamalıdır.'); busy(t, true); try { await saveCfg({ url: u, model: mo }); if (u) { await ai({ t: 'ping' }); toast('Server işləyir ✓'); } else toast('Yadda saxlandı'); } catch (er) { toast(er.message); } busy(t, false); };
   }
 
+  // bitirmə: nümunə həllər AI ilə və ya onsuz
+  const endAsk = left => new Promise(r => {
+    const m = document.createElement('div'); m.className = 'mask'; const end = v => { m.remove(); r(v); };
+    m.innerHTML = `<div class="dlg" role="dialog" aria-label="Sualı bitir"><p><b>Sual bitsin?</b>${left ? '<br>Təsdiqlənməmiş həllər var, onları sonra da təsdiqləyə bilərsiniz.' : ''}</p><div class="cnend"><button class="btn" data-v="ai">Bitir, nümunə həlləri AI yazsın</button><button class="btn g" data-v="no">Bitir, nümunə həllsiz</button><button class="btn g" data-v="">İmtina</button></div></div>`;
+    document.body.append(m); m.querySelectorAll('[data-v]').forEach(b => b.onclick = () => end(b.dataset.v));
+  });
   async function qView(el, id) {
     const q0 = await api.cnGet('canli', id); if (!q0) { el.innerHTML = '<div class="err">Sual tapılmadı.</div>'; return; }
     await libs(q0); let q = q0, S = [], C = {}, sel = null, seen = null, run = new Set(), IMG = {}, drawn = '';
@@ -147,9 +153,10 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
     const one = async (s, code) => { if (run.has(s.id)) return; run.add(s.id); if (here()) { listD(); drawn = ''; if (sel === s.id) detail(); } try { C[s.id] = await check(q, s, code); } catch (e) { toast(`${s.name}: ${e.message}`); run.delete(s.id); if (here()) { listD(); drawn = ''; if (sel === s.id) detail(); } return false; } run.delete(s.id); if (here()) { listD(); drawn = ''; if (sel === s.id) detail(); } return true; };
     const all = async () => { const Q = todo(); if (!Q.length) return; if (!(await cfg()).url) return toast('AI serveri hələ qoşulmayıb. Balı əl ilə verə bilərsiniz.'); let stop = false; const w = async () => { while (Q.length && !stop) if (await one(Q.shift()) === false) stop = true; }; await Promise.all([w(), w(), w()]); };
     async function finish(b) {
-      if (!await ask(S.some(s => !s.ok) ? 'Təsdiqlənməmiş həllər var, onları sual bitəndən sonra da təsdiqləyə bilərsiniz. Sual bitsin və nümunə həllər hamıya açılsın?' : 'Sual bitsin və nümunə həllər hamıya açılsın?', 'Bitir', false)) return;
-      busy(b, true); let K = null, er = ''; try { K = await keyFor(q); } catch (e) { er = e.message; }
-      if (!K?.sols?.length) { delete KEYP[q.id]; if (!await ask(`${er ? E(er) : 'AI-nin həlləri yoxlamadan keçmədi.'}<br><br>Sual nümunə həll olmadan bitsin?`, 'Həllsiz bitir', false)) return busy(b, false); }
+      const w = await endAsk(S.some(s => !s.ok)); if (!w) return;
+      busy(b, true); let K = null, er = '';
+      if (w === 'ai') { try { K = await keyFor(q); } catch (e) { er = e.message; }
+        if (!K?.sols?.length) { delete KEYP[q.id]; if (!await ask(`${er ? E(er) : 'AI-nin həlləri yoxlamadan keçmədi.'}<br><br>Sual nümunə həll olmadan bitsin?`, 'Həllsiz bitir', false)) return busy(b, false); } }
       try { await api.cnEnd(id, q, K?.sols || []); q = await api.cnGet('canli', id); if (here()) { listD(); sols(); toast('Sual bitdi ✓'); } } catch (e) { busy(b, false); toast('Bitmədi: ' + e.message); }
     }
     const sols = () => { const b = $('#cnsols', el); if (q.st === 'open') return b.innerHTML = ''; b.innerHTML = `<h3 class="cnh">Nümunə həllər</h3>${solsH(q)}`; solsJ(b, q); };
