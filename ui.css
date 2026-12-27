@@ -529,3 +529,4 @@ table.t.mtx.nh.nh.nh tr td:first-child{background:none;font-weight:500}
 .tbw .tbg button.tcur{font-weight:800}.tbw .tbg button.tcur:not(.ok):not(.bad){color:var(--ink)}
 .tbw .tbg .fre{grid-column:span 2;padding:0 8px}
 .tbw~.q{overflow-wrap:break-word}.tbw~.qz .qo button:not(:has(table,svg,div)){overflow-wrap:anywhere}
+.sxun{margin:8px 0 0;font-size:14px;color:var(--mut)}

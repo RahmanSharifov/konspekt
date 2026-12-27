@@ -1,5 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
+import { unitNum, hasUnit } from './units.js?v=113';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -76,11 +77,12 @@ export function initSinaq(C) {
   const aNo = Q => { const n = Q.filter(q => kind(q) !== 'w').length; return Q.slice(0, n).every(q => kind(q) !== 'w') ? '1–' + n : ''; };
   const cleanNum = v => String(v ?? '').trim().replace(/\s+/g, '').replace(',', '.').toLowerCase();
   const setStr = v => [...String(v ?? '')].filter(c => /\w/.test(c)).sort().join('');
-  function openOk(k, a) {
+  function openOk(k, a, q) {
     if (!k || a == null || a === '') return false;
     if (k.t === 'set') return setStr(a) === setStr(k.v);
     if (k.t === 'match') return Object.keys(k.v).every(r => setStr(a[r]) === setStr(k.v[r]));
-    return String(k.v).split('|').some(v => cleanNum(a) === cleanNum(v) || (!isNaN(+cleanNum(a)) && cleanNum(a) !== '' && +cleanNum(a) === +cleanNum(v)));
+    const eq = a => String(k.v).split('|').some(v => cleanNum(a) === cleanNum(v) || (!isNaN(+cleanNum(a)) && cleanNum(a) !== '' && +cleanNum(a) === +cleanNum(v)));
+    if (eq(a)) return true; const u = q ? unitNum(a, q.h) : null; return u != null && eq(u); // «320 səhifə»
   }
   const empty = (q, a) => a == null || a === '' || (q.t === 'match' && !Object.values(a || {}).some(x => x));
   // bal: NBq = (D − Y/4)·100/33 (≥0), NBa = (K + 2W)·100/33
@@ -89,7 +91,7 @@ export function initSinaq(C) {
     for (const q of Q) {
       const a = A[q.n], k = kind(q);
       if (k === 'mc') { MC++; if (empty(q, a)) { per[q.n] = 0; B++; } else if (key && a === key.mc[q.n]) { per[q.n] = 1; D++; } else { per[q.n] = -1; Y++; } }
-      else if (k === 'k') { KN++; if (empty(q, a)) per[q.n] = 0; else if (key && openOk(key.open[q.n], a)) { per[q.n] = 1; K++; } else per[q.n] = -1; }
+      else if (k === 'k') { KN++; if (empty(q, a)) per[q.n] = 0; else if (key && openOk(key.open[q.n], a, q)) { per[q.n] = 1; K++; } else per[q.n] = -1; }
       else { WN++; const g = gv(att?.g?.[q.n]); if (g != null) W += g; per[q.n] = g; }
     }
     return { ...pts({ D, Y, B, K, KN, MC, W, WN }), per };
@@ -325,7 +327,7 @@ export function initSinaq(C) {
       const tag = k === 'mc' ? 'QAPALI' : k === 'k' ? 'AÇIQ' : 'YAZILI · ŞƏKİL';
       let body = '';
       if (q.t === 'mc') body = `<div class="sxo">${q.o.map((o, i) => `<button data-v="${L5[i]}" class="${a === L5[i] ? 'on' : ''}"><b>${L5[i]}</b><span>${o}</span></button>`).join('')}</div>${a ? '<button class="sxclr" id="sxclr">✕ Cavabı sil (boş burax)</button>' : ''}`;
-      else if (q.t === 'num') body = `<label class="sxlbl">Cavabın:</label><input class="sel sxinp" id="sxin" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${E(a ?? '')}" placeholder="cavabı yaz">`;
+      else if (q.t === 'num') body = `<label class="sxlbl">Cavabın:</label><input class="sel sxinp" id="sxin" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${E(a ?? '')}" placeholder="cavabı yaz"><p class="sxun" id="sxun" hidden>Vahid yazma, yalnız ədəd yaz.</p>`;
       else if (q.t === 'set') body = `<label class="sxlbl">Düzgün olanların hamısını seç:</label><div class="sxset">${q.items.map((t, i) => { const v = String(i + 1); return `<button data-v="${v}" class="${String(a || '').includes(v) ? 'on' : ''}"><b>${v}</b><span>${E(t)}</span></button>`; }).join('')}</div>`;
       else if (q.t === 'match') body = `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${RH(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${RH(t)}</p>`).join('')}</div></div><div class="mtg">${q.L.map((_, r) => `<div class="mtr"><b>${r + 1} –</b>${q.R.map((_, c) => `<button data-r="${r + 1}" data-c="${l5[c]}" class="${String(a?.[r + 1] || '').includes(l5[c]) ? 'on' : ''}">${l5[c]}</button>`).join('')}</div>`).join('')}</div>`;
       else body = `<div class="sxph"><p class="sxlbl">Həlli kağızda yaz, <b>aydın şəklini çək</b> və yüklə (bir neçə şəkil ola bilər):</p><div class="sxth" id="sxth"></div><label class="btn sxup">📷 Şəkil əlavə et<input type="file" accept="image/*" id="sxf" hidden multiple></label></div>`;
@@ -333,7 +335,7 @@ export function initSinaq(C) {
       $('#sxq').querySelectorAll('.sxqt .qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       $('#sxp').disabled = pos === 0; $('#sxn').textContent = pos === O.length - 1 ? 'Sona çatdın ✓' : 'Növbəti ▶'; $('#sxn').disabled = pos === O.length - 1;
       if (q.t === 'mc') { $('#sxq').querySelectorAll('.sxo button').forEach(b => b.onclick = () => { setA(n, b.dataset.v); $('#sxq').querySelectorAll('.sxo button').forEach(x => x.classList.toggle('on', x === b)); if (!$('#sxclr')) draw(); }); const c = $('#sxclr'); if (c) c.onclick = () => { setA(n, ''); draw(); }; }
-      if (q.t === 'num') { const i = $('#sxin'); i.oninput = () => setA(n, i.value.trim()); }
+      if (q.t === 'num') { const i = $('#sxin'), un = () => $('#sxun').hidden = !hasUnit(i.value, q.h); i.oninput = () => { setA(n, i.value.trim()); un(); }; i.onchange = () => { const u = unitNum(i.value, q.h); if (u != null) { i.value = u; setA(n, u); un(); } }; un(); }
       if (q.t === 'set') $('#sxq').querySelectorAll('.sxset button').forEach(b => b.onclick = () => { const s = new Set(String(A[n] || '')); s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); setA(n, [...s].sort().join('')); b.classList.toggle('on'); });
       if (q.t === 'match') $('#sxq').querySelectorAll('.mtr button').forEach(b => b.onclick = () => { const m = { ...(A[n] || {}) }, r = b.dataset.r, s = new Set(String(m[r] || '')); s.has(b.dataset.c) ? s.delete(b.dataset.c) : s.add(b.dataset.c); m[r] = [...s].sort().join(''); setA(n, m); b.classList.toggle('on'); });
       if (q.t === 'photo') { drawTh(n); $('#sxf').onchange = e => upload(n, [...e.target.files]); }
@@ -754,7 +756,7 @@ export function initSinaq(C) {
         <div class="row" style="gap:8px;margin-top:12px">${showDone ? `<button class="btn g" id="mkback">↩ Yenidən təkrara qaytar</button>` : ''}<button class="btn g" id="mknx" ${Ls.length < 2 && !checked ? 'disabled' : ''}>Növbəti ▶</button></div></div>`;
       }
       else {
-        const q = cur.q, i = Ls.indexOf(cur); if (i >= 0) cur._i = i; const ok = checked && (q.t === 'mc' ? ans === cur.key.mc[q.n] : openOk(cur.key.open[q.n], ans));
+        const q = cur.q, i = Ls.indexOf(cur); if (i >= 0) cur._i = i; const ok = checked && (q.t === 'mc' ? ans === cur.key.mc[q.n] : openOk(cur.key.open[q.n], ans, q));
         body = `<div class="card sxcard mkcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="mt mkfrom">${E(cur.m.title)}</span><span class="sxm ${cur.was === -1 ? 'bad' : ''}">${cur.was === -1 ? 'əvvəl səhv' : 'əvvəl boş'}</span></div>
         <div class="mt" style="font-size:12px;margin:-4px 0 8px">${E(TOPICS[cur.tp])} · ${i < 0 ? '' : `${i + 1} / ${Ls.length}`}</div>
         <div class="sxqt">${q.h}</div>${inp(q, ans)}
@@ -778,7 +780,7 @@ export function initSinaq(C) {
       }
       const ck = $('#mkchk'); if (ck) ck.onclick = () => {
         if (empty(q, ans)) { toast('Əvvəlcə cavab ver.'); return; }
-        checked = true; const ok = q.t === 'mc' ? ans === cur.key.mc[q.n] : openOk(cur.key.open[q.n], ans);
+        checked = true; const ok = q.t === 'mc' ? ans === cur.key.mc[q.n] : openOk(cur.key.open[q.n], ans, q);
         if (ok) { M.add(cur.k); saveM(M); }
         draw();
       };
