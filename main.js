@@ -1,15 +1,15 @@
-import * as DB from './db.js?v=120';
+import * as DB from './db.js?v=121';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=120';
-import { initTeach } from './live.js?v=120';
-import { initCanli } from './canli.js?v=120';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=120';
+import { initSinaq, EX } from './sinaq.js?v=121';
+import { initTeach } from './live.js?v=121';
+import { initCanli } from './canli.js?v=121';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=121';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=120'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=121'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '120';
+const VER = '121';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -541,9 +541,12 @@ async function liveTick() {
   try {
     const now = Date.now(), R = LIVE.R, A = R.filter(a => !a.sub && a.start && now < a.start + (a.dur || 60) * 60e3 + 60e3).sort((x, y) => x.start - y.start);
     LIVE.late = R.filter(a => a.late && a.lateOk == null);
-    if ((A.length || LIVE.late.length) && now - LIVE.tt > 5 * 60e3) { LIVE.tt = now; LIVE.titles = Object.fromEntries((await api.listSinaq()).map(m => [m.id, m])); }
+    if ((A.length || LIVE.late.length) && now - LIVE.tt > 60e3) { LIVE.tt = now; LIVE.titles = Object.fromEntries((await api.listSinaq()).map(m => [m.id, m])); }
     const keys = new Set(A.map(a => a.s + a.u));
     if (LIVE.seen) A.filter(a => !LIVE.seen.has(a.s + a.u)).forEach(a => toast(`${a.name || a.u} sınağa başladı`));
+    // 30 saniyədən uzun çıxış və dayandırılmış sınaq dərhal bildirilir
+    LIVE.al ??= new Set(); const say = (k, t) => { if (!LIVE.al.has(k)) { LIVE.al.add(k); if (LIVE.seen) toast(t); } };
+    A.forEach(a => { const x = EX.open(a), k = a.s + a.u; if (x && x.k === 'x') { const g = now - x.t; if (g >= 30e3) say(k + x.t, `${a.name || a.u} sınaqdan çıxıb və hələ qayıtmayıb`); else { clearTimeout(LIVE.xt); LIVE.xt = setTimeout(liveTick, 31e3 - Math.max(0, g)); } } if (EX.locked(a, LIVE.titles[a.s]?.lim)) say(k + 'l' + a.lv, `${a.name || a.u}: sınaq dayandırılıb, icazənizi gözləyir`); });
     LIVE.seen = keys; LIVE.list = A;
     document.title = (A.length ? `(${A.length}) ` : '') + 'Konspekt PRO';
   } catch (e) { }
@@ -552,9 +555,11 @@ async function liveTick() {
 function liveDraw() {
   const el = $('#alive'); if (!el) return; const A = LIVE.list, now = Date.now();
   const lt = (LIVE.late || []).map(a => `<a class="err" style="display:block;text-decoration:none" href="#admin-x-${E(a.s)}~${E(a.u)}">⏰ <b>${E(a.name || a.u)}</b> — ${E(LIVE.titles[a.s]?.title || a.s)}: internet kəsildiyi üçün gecikmiş cavabları var. Baxmaq üçün toxun.</a>`).join('');
+  const lk = A.filter(a => EX.locked(a, LIVE.titles[a.s]?.lim)).map(a => `<div class="err" data-lk="${E(a.s)}~${E(a.u)}"><b>${E(a.name || a.u)}</b> — ${E(LIVE.titles[a.s]?.title || a.s)}: ${a.lv} dəfə çıxıb, sınaq dayandırılıb.<div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-go>Davam etsin</button><a class="btn g" href="#admin-x-${E(a.s)}~${E(a.u)}">Bax</a></div></div>`).join('');
   if (!A.length) { el.innerHTML = lt; return; }
   const left = a => Math.max(0, Math.ceil((a.start + (a.dur || 60) * 60e3 - now) / 60e3));
-  el.innerHTML = lt + `<div class="live"><button class="livebtn" id="livet"><i class="ldot"></i><b>Hazırda sınaq yazılır</b><span>${LIVE.open ? '▲' : '▼'}</span></button>
-  ${LIVE.open ? `<div class="livel">${A.map(a => { const m = LIVE.titles[a.s], nq = m?.nq || 30, n = Object.values(a.a || {}).filter(v => v !== '' && v != null).length; return `<a class="liver" href="#admin-x-${E(a.s)}~${E(a.u)}"><span><b>${E(a.name || a.u)}</b><small>${E(gName(a.group))} · ${E(m?.title || a.s)}</small></span><span class="lmeta"><em>${n}/${nq}</em><small>cavab</small></span><span class="lmeta"><em>${left(a)}</em><small>dəq qalıb</small></span>${a.lv ? `<span class="lmeta bad"><em>${a.lv}</em><small>çıxış</small></span>` : ''}</a>`; }).join('')}</div>` : ''}</div>`;
+  el.innerHTML = lt + lk + `<div class="live"><button class="livebtn" id="livet"><i class="ldot"></i><b>Hazırda sınaq yazılır</b><span>${LIVE.open ? '▲' : '▼'}</span></button>
+  ${LIVE.open ? `<div class="livel">${A.map(a => { const m = LIVE.titles[a.s], nq = m?.nq || 30, n = Object.values(a.a || {}).filter(v => v !== '' && v != null).length; return `<a class="liver" href="#admin-x-${E(a.s)}~${E(a.u)}"><span><b>${E(a.name || a.u)}</b><small>${E(gName(a.group))} · ${E(m?.title || a.s)}</small></span><span class="lmeta"><em>${n}/${nq}</em><small>cavab</small></span><span class="lmeta"><em>${left(a)}</em><small>dəq qalıb</small></span>${EX.open(a)?.k === 'x' ? '<span class="lmeta bad"><em>!</em><small>çıxıb</small></span>' : a.lv ? `<span class="lmeta bad"><em>${a.lv}</em><small>çıxış</small></span>` : ''}</a>`; }).join('')}</div>` : ''}</div>`;
+  el.querySelectorAll('[data-lk]').forEach(b => b.querySelector('[data-go]').onclick = async e => { const [s, u] = b.dataset.lk.split('~'), a = A.find(x => x.s === s && x.u === u); busy(e.currentTarget, true); try { await SX.allow(s, u, a.lv); } catch (er) { toast(er.message); liveDraw(); } });
   el.querySelector('#livet').onclick = () => { LIVE.open = !LIVE.open; liveDraw(); };
 }

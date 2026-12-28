@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=120';
+import { unitNum, hasUnit } from './units.js?v=121';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -19,6 +19,16 @@ function fitInit() {
   addEventListener('resize', fitAll); document.addEventListener('toggle', fitAll, true);
   document.fonts?.addEventListener?.('loadingdone', () => { document.querySelectorAll('.sxo').forEach(g => g._fw = 0); fitAll(); }); fitAll();
 }
+// ---------- sınaqdan çıxışlar ----------
+export const EX = {
+  MIN: 5, CAM: 180, // 5 saniyədən qısa çıxış sayılmır; kamera 3 dəqiqədən uzun çəkirsə çıxış sayılır
+  open: a => { const x = a.ex?.at(-1); return !a.sub && x && x.d == null ? x : null; }, // hələ qayıtmayıb
+  sec: (a, x, now) => x.d ?? Math.max(0, Math.round((Math.min(a.sub ? a.subAt || now : now, a.start + a.dur * 60e3) - x.t) / 1000)),
+  count: (a, now) => { const x = a.ex?.at(-1), s = x && x.d == null ? EX.sec(a, x, now) : 0; return (a.lv || 0) + (x && x.d == null && s >= (x.k === 'p' ? EX.CAM : EX.MIN) ? 1 : 0); },
+  locked: (a, lim) => !a.sub && lim > 0 && (a.lv || 0) - (a.alw || 0) >= lim,
+  dur: s => s < 60 ? `${s} san` : `${Math.floor(s / 60)} dəq${s % 60 ? ` ${s % 60} san` : ''}`,
+  total: (a, now) => (a.ex || []).filter(x => x.k === 'x').reduce((s, x) => s + EX.sec(a, x, now), 0)
+};
 export function initSinaq(C) {
   fitInit();
   const { E, toast, ask, busy } = C, app = C.app, $ = s => document.querySelector(s);
@@ -300,6 +310,7 @@ export function initSinaq(C) {
     let A = { ...(att.a || {}) };
     if (L0?.p) L0.p.forEach(n => { A[n] = L0.a[n]; DT.add(String(n)); }); // telefondakı göndərilməmiş cavab daha yenidir
     else if (L0) Object.keys(L0.a || {}).forEach(n => { if (!(n in A)) { A[n] = L0.a[n]; DT.add(String(n)); } });
+    let ex = (att.ex || []).map(x => ({ ...x })), lv = att.lv || 0, alw = att.alw || 0, camAt = 0, bk = null, bkT = 0, exT = null; const LIM = +meta.lim || 0, saveEx = () => api.markLeave?.(id, { lv, ex }).catch(() => { });
     let pos = 0, saveT = null, fl = null, net = 'ok', IM = {}, warned = false, ended = false, wantSub = !!L0?.sub, pinged = Date.now();
     const left = () => deadline(att) - now();
     const me0 = SN = { id };
@@ -317,7 +328,7 @@ export function initSinaq(C) {
       fl = Promise.resolve(api.saveAns(id, p)).then(() => { ks.forEach(n => { if (JSON.stringify(A[n]) === JSON.stringify(p[n])) DT.delete(n); }); if (!ended) local(); net = DT.size ? 'wait' : 'ok'; }, () => { net = 'off'; })
         .then(() => { clearTimeout(slow); fl = null; status(); if (DT.size && !ended && SN === me0) saveT = setTimeout(flush, net === 'off' ? 4000 : 300); });
     }
-    const setA = (n, v) => { A[n] = v; DT.add(String(n)); local(); if (net !== 'off') net = 'wait'; status(); clearTimeout(saveT); saveT = setTimeout(flush, 700); drawNav(); };
+    const setA = (n, v) => { if (bk && bk.q === n && !bk.c && Date.now() - bkT < 60e3) { bk.c = 1; clearTimeout(exT); exT = setTimeout(saveEx, 1500); } A[n] = v; DT.add(String(n)); local(); if (net !== 'off') net = 'wait'; status(); clearTimeout(saveT); saveT = setTimeout(flush, 700); drawNav(); };
     function drawNav() {
       const dn = O.filter(n => { const q = QN[n]; return q.t === 'photo' ? (IM[n] || []).length : !empty(q, A[n]); }).length;
       const pc = $('#sxpc'); if (pc) { pc.textContent = `${dn} / ${O.length} cavablandı`; $('#sxpbi').style.width = dn / O.length * 100 + '%'; }
@@ -341,7 +352,7 @@ export function initSinaq(C) {
       if (q.t === 'num') { const i = $('#sxin'), un = () => $('#sxun').hidden = !hasUnit(i.value, q.h); i.oninput = () => { setA(n, i.value.trim()); un(); }; i.onchange = () => { const u = unitNum(i.value, q.h); if (u != null) { i.value = u; setA(n, u); un(); } }; un(); }
       if (q.t === 'set') $('#sxq').querySelectorAll('.sxset button').forEach(b => b.onclick = () => { const s = new Set(String(A[n] || '')); s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); setA(n, [...s].sort().join('')); b.classList.toggle('on'); });
       if (q.t === 'match') $('#sxq').querySelectorAll('.mtr button').forEach(b => b.onclick = () => { const m = { ...(A[n] || {}) }, r = b.dataset.r, s = new Set(String(m[r] || '')); s.has(b.dataset.c) ? s.delete(b.dataset.c) : s.add(b.dataset.c); m[r] = [...s].sort().join(''); setA(n, m); b.classList.toggle('on'); });
-      if (q.t === 'photo') { drawTh(n); $('#sxf').onchange = e => upload(n, [...e.target.files]); }
+      if (q.t === 'photo') { drawTh(n); $('.sxup').onclick = () => { camAt = Date.now(); }; $('#sxf').onchange = e => { const l = ex.at(-1); if (l?.k === 'p' && e.target.files.length) { l.f = 1; if (l.d != null) saveEx(); } upload(n, [...e.target.files]); }; }
     }
     function drawTh(n) {
       const el = $('#sxth'); if (!el) return; const L = IM[n] || [];
@@ -388,18 +399,45 @@ export function initSinaq(C) {
     };
     const tick = () => { const ms = left(), t = $('#sxt'); if (!t) { clearInterval(SN.tm); return; } t.textContent = mmss(ms); const cr = $('#sxcr'); if (cr) { cr.style.strokeDashoffset = 97.4 * (1 - Math.max(0, ms) / (att.dur * 60e3)); cr.style.stroke = ms < 5 * 60e3 ? 'var(--bad)' : 'var(--blue)'; } t.className = ms < 5 * 60e3 ? 'lo' : ''; if (ms < 5 * 60e3 && !warned) { warned = true; toast('5 dəqiqə qaldı!'); } if (ms <= 0) submit(true); };
     // qoruma: seçmə/kopyalama/uzun basma bağlı; proqramdan çıxanda suallar gizlənir və çıxış sayılır
-    let lv = att.lv || 0, cov = null;
+    let cov = null, opn = null, lkT = null;
     document.body.classList.add('sxlock');
     const stop = e => { if (SN?.id === id && document.body.classList.contains('sxlock')) e.preventDefault(); };
     document.addEventListener('contextmenu', stop); document.addEventListener('copy', stop); document.addEventListener('dragstart', stop);
-    const hide = () => { if (ended || cov) return; cov = document.createElement('div'); cov.className = 'sxcov'; cov.innerHTML = '<div>🔒<b>Sınaq gizlədildi</b><small>Sınaqdan çıxdın — bu müəllimə görünür.<br>Davam etmək üçün toxun.</small></div>'; document.body.append(cov); lv++; api.markLeave?.(id, lv).catch(() => { }); };
-    const show = () => { if (cov && document.visibilityState === 'visible') cov.onclick = () => { cov.remove(); cov = null; }; };
+    const cover = h => { if (!cov) { cov = document.createElement('div'); cov.className = 'sxcov'; document.body.append(cov); } cov.onclick = null; cov.innerHTML = `<div>🔒${h}</div>`; };
+    const uncover = () => { cov?.remove(); cov = null; };
+    const locked = () => EX.locked({ lv, alw }, LIM);
+    const lock = () => { // limit dolub: müəllim icazə verənə və ya sınağı bitirənə qədər gözləyir
+      cover('<b>Sınaq dayandırıldı</b><small>Sınaqdan çox çıxmısan. Davam etmək üçün müəllimin icazəsi lazımdır.<br>İcazə verilən kimi sınaq özü açılacaq. Vaxt dayanmır.</small>'); flush(); clearTimeout(lkT);
+      const poll = async () => {
+        if (ended || SN !== me0) return; const f = await api.getAtt(id).catch(() => null); if (ended || SN !== me0) return;
+        if (f?.sub) { ended = true; clearInterval(me0.tm); clearTimeout(saveT); me0.cleanup?.(); lclear(id); toast('Müəllim sınağı bitirdi.'); return result(meta, Q, f); }
+        if (f && f.alw > alw) { alw = f.alw; if (!locked()) { uncover(); toast('Müəllim icazə verdi, davam et ✓'); return; } }
+        lkT = setTimeout(poll, 8000);
+      };
+      lkT = setTimeout(poll, 3000);
+    };
+    // qayıdanda çıxışın müddəti yazılır; kamera açmaq çıxış sayılmır
+    const close = () => {
+      const x = opn; opn = null; if (!x) return; x.d = Math.max(0, Math.round((now() - x.t) / 1000));
+      if (x.k === 'p' && x.d >= EX.CAM) { x.k = 'x'; x.m = 1; }
+      const real = x.k === 'x' && x.d >= EX.MIN; if (real) { lv++; if (!x.m) { bk = x; bkT = Date.now(); } } saveEx();
+      if (locked()) return lock(); if (x.k === 'p') return;
+      const n = lv - alw;
+      cover(real ? `<b>Sınaqdan ${EX.dur(x.d)} çıxdın</b><small>${LIM ? `${n}-${n === 3 || n === 4 ? 'cü' : 'ci'} xəbərdarlıq. ${LIM}-${LIM === 3 ? 'cüdə' : 'cidə'} sınaq dayanacaq.<br>` : ''}Bu, müəllimə görünür. Davam etmək üçün toxun.</small>` : '<b>Sınaq gizlədildi</b><small>Davam etmək üçün toxun.</small>');
+      cov.onclick = uncover;
+    };
+    const hide = () => {
+      if (ended || opn || (cov && !cov.onclick)) return; const p = camAt && Date.now() - camAt < 60e3; camAt = 0; if (!p) cover('<b>Sınaq gizlədildi</b>');
+      opn = { t: now(), q: O[pos], k: p ? 'p' : 'x' }; if (ex.length < 80) { ex.push(opn); saveEx(); }
+    };
+    const show = () => { if (document.visibilityState === 'visible') close(); };
     const vis = () => {
       if (document.visibilityState === 'hidden') return hide(); show();
       if (!ended && Date.now() - pinged > 30e3) { pinged = Date.now(); api.pingAtt(id).catch(() => { }); } // saatı serverlə yenidən tutuşdur
     };
     document.addEventListener('visibilitychange', vis);
-    SN.cleanup = () => { document.body.classList.remove('sxlock'); document.removeEventListener('contextmenu', stop); document.removeEventListener('copy', stop); document.removeEventListener('dragstart', stop); document.removeEventListener('visibilitychange', vis); removeEventListener('online', onl); cov?.remove(); };
+    SN.cleanup = () => { document.body.classList.remove('sxlock'); document.removeEventListener('contextmenu', stop); document.removeEventListener('copy', stop); document.removeEventListener('dragstart', stop); document.removeEventListener('visibilitychange', vis); removeEventListener('online', onl); clearTimeout(lkT); clearTimeout(exT); cov?.remove(); };
+    { const l = ex.at(-1); if (l && l.d == null) { opn = l; close(); } else if (locked()) lock(); } // səhifəni bağlayıb qayıdanda da çıxış sayılır
     const onl = () => flush();
     SN.tm = setInterval(tick, 1000); tick();
     addEventListener('online', onl);
@@ -530,11 +568,11 @@ export function initSinaq(C) {
     const L = LC || (await api.listSinaq()).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)), sy = scrollY;
     let aser = SER.some(([k]) => k === localStorage.getItem('kp_aser')) ? localStorage.getItem('kp_aser') : pickSer(L, 'kp_aser');
     const XK = { f: ['groups', 'review'], n: ['Sınaq', 'Cavablar'], save: (id, p) => api.updateSinaq(id, p), say: (t, on) => t === 't' ? (on ? 'Cavablar və həllər açıldı' : 'Cavablar bağlandı') : on ? 'Sınaq açıldı' : 'Sınaq bağlandı', note: 'Cavabları bütün qruplar yazıb qurtarandan sonra açın.' };
-    const item = s => `<div class="it xit" data-id="${E(s.id)}"><div class="xno"><small>№</small>${E(s.no || '–')}</div><div class="xti"><b>${E(s.no ? s.title.replace(new RegExp(`\\s*[–-]?\\s*№\\s*${+s.no}$`), '') : s.title)}</b><small>${s.nq || 30} sual · ${s.dur} dəq${s.nw === 0 ? ' · avtomatik bal' : ''}${s.ai ? ' · AI yoxlaması' : ''} · ${new Date(s.updated || 0).toLocaleDateString('az-AZ')}</small></div>
+    const item = s => `<div class="it xit" data-id="${E(s.id)}"><div class="xno"><small>№</small>${E(s.no || '–')}</div><div class="xti"><b>${E(s.no ? s.title.replace(new RegExp(`\\s*[–-]?\\s*№\\s*${+s.no}$`), '') : s.title)}</b><small>${s.nq || 30} sual · ${s.dur} dəq${s.nw === 0 ? ' · avtomatik bal' : ''}${s.ai ? ' · AI yoxlaması' : ''}${s.lim ? ` · limit ${s.lim} çıxış` : ''} · ${new Date(s.updated || 0).toLocaleDateString('az-AZ')}</small></div>
       <div data-xacc></div>
       <div class="xac"><a class="btn g" href="#admin-x-${E(s.id)}">${C.ico('chart')}Nəticələr</a><button class="ib" data-v title="Bax" aria-label="Bax">${C.ico('eye')}</button><button class="ib" data-tog aria-expanded="${XOPEN.has(s.id)}" title="Ayarlar" aria-label="Ayarlar">${C.ico('gear')}</button><button class="ib r" data-del title="Sil" aria-label="Sil">${C.ico('bin')}</button></div>
       <div class="xset" ${XOPEN.has(s.id) ? '' : 'hidden'}>
-      <label class="mt" style="display:flex;align-items:center;gap:6px;margin-top:10px">Müddət<input class="sel" data-dur type="number" min="10" max="240" value="${s.dur}" style="width:76px">dəq</label>${s.nw === 0 ? '' : `<label class="mt cnsw"><input type="checkbox" data-aisw ${s.ai ? 'checked' : ''}><span><b>AI yoxlaması</b><br>Yandıranda yazılı sualları yoxlayanda "AI ilə yoxla" düyməsi görünür. Bal yenə sizin təsdiqinizlə çıxır.</span></label>`}
+      <label class="mt" style="display:flex;align-items:center;gap:6px;margin-top:10px">Müddət<input class="sel" data-dur type="number" min="10" max="240" value="${s.dur}" style="width:76px">dəq</label><label class="mt" style="display:flex;align-items:center;gap:6px;margin-top:10px">Sınaqdan çıxanda<select class="sel" data-lim style="width:auto"><option value="0">yalnız qeyd et</option>${[2, 3, 5].map(n => `<option value="${n}" ${+s.lim === n ? 'selected' : ''}>${n} çıxışdan sonra dayandır</option>`).join('')}</select></label>${s.nw === 0 ? '' : `<label class="mt cnsw"><input type="checkbox" data-aisw ${s.ai ? 'checked' : ''}><span><b>AI yoxlaması</b><br>Yandıranda yazılı sualları yoxlayanda "AI ilə yoxla" düyməsi görünür. Bal yenə sizin təsdiqinizlə çıxır.</span></label>`}
       <div class="sxmeta"><label>Bölmə<select class="sel" data-ser2>${SER.map(([k, t]) => `<option value="${k}" ${serOf(s) === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${TYPED.includes(serOf(s)) ? `<label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${CLSD.includes(serOf(s)) ? `<label>Sinif<select class="sel" data-cls><option value="">—</option>${OZC.map(([k, l]) => `<option value="${k}" ${clsOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}<label>İl<input class="sel" data-yr type="number" min="2000" max="2100" value="${E(s.year || '')}" placeholder="2024"></label><label>№<input class="sel" data-no type="number" min="1" max="99" value="${E(s.no || '')}" placeholder="1"></label></div></div></div>`;
     el.innerHTML = `<div class="ah ah4"><h2>Sınaqlar</h2><a class="btn g" href="#admin-x~sn">${C.ico('clock')}Son yazanlar</a><a class="btn g" href="#admin-x~an">${C.ico('chart')}Qrup analizi</a><a class="btn g qbtn" href="#admin-x~nv">${C.ico('pen')}Yoxlama<em id="qbadge">${QB}</em></a><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">${C.ico('up')}Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
     <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupun açarını yandıranda həmin qrupun şagirdləri başlaya bilər.</p>
@@ -572,6 +610,7 @@ export function initSinaq(C) {
       C.accPanel(it.querySelector('[data-xacc]'), L.find(x => x.id === id), XK);
       it.querySelector('[data-del]').onclick = async () => { if (!await ask(`<b>${E(L.find(x => x.id === id)?.title || id)}</b> silinsin?<br>Şagirdlərin bu sınaqdakı <b>cavabları, balları və şəkilləri də silinəcək</b>. Geri qaytarmaq olmur.<br><small>Sadəcə gizlətmək üçün qrupların açarını söndürmək kifayətdir.</small>`, 'Sil')) return; try { await api.delSinaq(id); toast('Sınaq silindi'); } catch (e) { toast(e.message); } adminList(el); };
       it.querySelector('[data-dur]').onchange = async e => { const v = Math.max(10, Math.min(240, +e.target.value || 60)); await api.updateSinaq(id, { dur: v }); toast('Müddət: ' + v + ' dəq ✓'); };
+      it.querySelector('[data-lim]').onchange = async e => { const v = +e.target.value; try { await api.updateSinaq(id, { lim: v }); const m = L.find(x => x.id === id); if (m) m.lim = v; toast(v ? `${v} çıxışdan sonra sınaq sizin icazənizi gözləyəcək ✓` : 'Çıxışlar yalnız qeyd olunacaq ✓'); } catch (er) { toast(er.message); } };
       const aw = it.querySelector('[data-aisw]'); if (aw) aw.onchange = async () => { const v = aw.checked; try { await api.updateSinaq(id, { ai: v }); const m = L.find(x => x.id === id); if (m) m.ai = v; toast(v ? 'Bu sınaqda AI yoxlamasına icazə verildi ✓' : 'Bu sınaqda AI yoxlaması bağlandı'); } catch (e) { aw.checked = !v; toast(e.message); } };
     });
   }
@@ -590,6 +629,17 @@ export function initSinaq(C) {
       const t2 = b.querySelector('#tz2'); if (t2) t2.onclick = async e => { if (!await ask(`<b>${O.length}</b> sahibsiz cəhd və onların şəkilləri silinsin? Geri qaytarmaq olmur.`, 'Sil')) return; busy(e.target, true); try { for (const a of O) await api.delAtt(a.s, a.u); toast('Təmizləndi ✓'); } catch (er) { toast(er.message); } cleanBox(b); };
     } catch (e) { b.innerHTML = `<div class="err">${E(e.message)}</div>`; }
   }
+  // çıxışların müəllimə görünən izi
+  const exTag = (a, done, m) => { const n = EX.count(a, now()), o = !done && EX.open(a); return (n ? ` · <b class="badc">${C.ico('warn', 14)} ${n} dəfə çıxıb${a.ex?.length ? `, ${EX.dur(EX.total(a, now()))}` : ''}</b>` : '') + (!done && EX.locked(a, m?.lim) ? ' · <b class="badc">dayandırılıb, icazə gözləyir</b>' : o && o.k === 'x' ? ' · <b class="badc">hazırda çıxıb</b>' : ''); };
+  const exBox = (a, m) => {
+    const L = a.ex || [], done = isDone(a), lk = !done && EX.locked(a, m?.lim); if (!L.length && !lk) return '';
+    const P = a.o?.length ? a.o : null, sn = q => { const i = P ? P.indexOf(q) : -1; return i < 0 || i + 1 === q ? `Sual ${q}` : `Sual ${q} <small class="mt">(onda ${i + 1}-ci)</small>`; };
+    return `<div class="card" id="exbox" style="margin-top:12px">${lk ? `<div class="msg bad" style="margin:0 0 10px"><b>Sınaq dayandırılıb.</b> Şagird ${m.lim} dəfə çıxıb və icazənizi gözləyir. Vaxt gedir.<div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-xgo>Davam etsin</button><button class="btn g" data-xend>Sınağı bitir</button></div></div>` : ''}
+      ${L.length ? `<details ${L.length < 8 ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">Çıxışlar</summary><div class="tw" style="margin-top:8px"><table class="t"><tr><th>Saat</th><th>Müddət</th><th>Harada</th><th>Qeyd</th></tr>${L.map(x => { const s = EX.sec(a, x, now()), op = x.d == null; return `<tr><td>${hhmm(x.t)}</td><td>${EX.dur(s)}</td><td>${sn(x.q)}</td><td>${[op ? (done ? 'qayıtmayıb' : '<b class="badc">hələ qayıtmayıb</b>') : '', x.k === 'p' ? (op ? 'şəkil çəkir' : x.f ? 'şəkil çəkib' : 'kamera açıb, şəkil yükləməyib') : x.m ? '<b class="badc">kamera ilə çıxıb, uzun çəkib</b>' : !op && s < EX.MIN ? 'qısa, sayılmır' : '', x.c ? '<b class="badc">qayıdıb bu sualın cavabını yazıb</b>' : ''].filter(Boolean).join(' · ') || '—'}</td></tr>`; }).join('')}</table></div>
+      <p class="mt" style="margin:8px 0 0">Ekranın sönməsi və gələn zəng də çıxış kimi yazılır.</p></details>` : ''}</div>`;
+  };
+  async function allow(s, u, lv) { await api.gradeAtt(s, u, { alw: lv }); toast('İcazə verildi, şagird davam edir ✓'); }
+  async function endFor(s, u, name) { if (!await ask(`<b>${E(name)}</b> üçün sınaq indi bitirilsin? Yazdığı cavablar qalır, amma davam edə bilməyəcək.`, 'Bitir')) return false; await api.endAtt(s, u); toast('Sınaq bitirildi'); return true; }
   async function results(el, id) {
     sessionStorage.removeItem('kp_sn');
     const [meta, Q, key, atts, studs] = await Promise.all([api.listSinaq().then(l => l.find(m => m.id === id)), api.getSinaqQ(id), api.getSinaqKey(id), api.listAtt(id, true), api.listStudents()]);
@@ -609,7 +659,7 @@ export function initSinaq(C) {
       <div class="sxst sxhs" style="margin-bottom:12px"><div><b>${hd(fin.length)}</b><small>təhvil</small></div><div><b>${hd(rows.length - fin.length)}</b><small>yazır</small></div><div><b>${hd(notS.length)}</b><small>başlamayıb</small></div><div class="${toGrade ? 'bad' : 'ok'}"><b>${see ? toGrade : toGrade ? 'var' : 'yoxdur'}</b><small>yoxlanmalı</small></div><button class="ib sxey" data-sx aria-pressed="${see}" aria-label="${see ? 'Sayları gizlət' : 'Sayları göstər'}" title="${see ? 'Sayları gizlət' : 'Sayları göstər'}">${C.ico(see ? 'eyeoff' : 'eye')}</button></div>
       ${fin.length ? (() => { const L = secGroup(Q, key, fin.map(r => r.a)); return `<section class="exa" style="margin-bottom:14px"><header><div><h3>${fg === 'all' ? 'Bütün qrupların' : E(C.gName(fg)) + ' qrupunun'} bölmələr üzrə nəticəsi</h3><small>Yalnız bu sınaq, təhvil verilmiş işlər üzrə</small></div></header>${secHead(L, true)}<details class="exd"${secOpen ? ' open' : ''}><summary>Bütün bölmələr</summary><div class="exl">${L.map(x => `<div class="exr"><span class="t">${E(TOPICS[x.k])} <small class="mt">${x.q} sual</small></span><b style="color:${pcot(x.p)}">${x.p}%</b><span class="sxdb"><i style="width:${Math.max(2, x.p)}%;background:${pcol(x.p)}"></i></span></div>`).join('')}</div></details></section>`; })() : ''}
       <div class="tw"><table class="t sxt"><tr><th>#</th><th>Şagird</th><th>Q düz/səhv/boş</th><th>Açıq</th><th>${aNo(Q) || 'İlkin'}</th><th>Yazılı</th><th>Yekun</th></tr>
-      ${rows.map((r, i) => `<tr data-u="${E(r.a.u)}" class="${r.done ? '' : 'sxrun'}"><td>${see ? i + 1 : ''}</td><td><b>${E(r.a.name || r.a.u)}</b><br><small class="mt">${E(C.gName(r.a.group))}${r.done ? '' : ` · yazır, ${mmss(deadline(r.a) - now())} qalıb`}${r.a.lv ? ` · <b class="badc">${C.ico('warn', 14)} ${r.a.lv} dəfə çıxıb</b>` : ''}</small></td><td>${r.S.D} / ${r.S.Y} / ${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td><b>${f1(r.S.part)}</b></td><td>${r.a.ok ? Q.filter(q => kind(q) === 'w').map(q => gl(r.a.g?.[q.n])).join(' + ') : r.done ? '<b class="sxb">yoxla</b>' : '—'}</td><td>${r.a.ok ? `<b>${f1(r.S.total)}</b>` : '—'}</td></tr>`).join('')}
+      ${rows.map((r, i) => `<tr data-u="${E(r.a.u)}" class="${r.done ? '' : 'sxrun'}"><td>${see ? i + 1 : ''}</td><td><b>${E(r.a.name || r.a.u)}</b><br><small class="mt">${E(C.gName(r.a.group))}${r.done ? '' : ` · yazır, ${mmss(deadline(r.a) - now())} qalıb`}${exTag(r.a, r.done, meta)}</small></td><td>${r.S.D} / ${r.S.Y} / ${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td><b>${f1(r.S.part)}</b></td><td>${r.a.ok ? Q.filter(q => kind(q) === 'w').map(q => gl(r.a.g?.[q.n])).join(' + ') : r.done ? '<b class="sxb">yoxla</b>' : '—'}</td><td>${r.a.ok ? `<b>${f1(r.S.total)}</b>` : '—'}</td></tr>`).join('')}
       ${notS.map(s => `<tr class="sxns"><td>—</td><td>${E(s.name)}<br><small class="mt">${E(C.gName(s.group))} · başlamayıb</small></td><td colspan="5"></td></tr>`).join('')}</table></div>
       ${fin.length ? `<h3 style="margin:18px 0 8px">Sual analizi <small class="mt">(düz cavab faizi)</small></h3><div class="sxan">${stat.map(s => `<div data-aq="${s.n}" title="${s.n}-ci sual: ${s.p}%"><i style="height:${Math.max(4, s.p)}%;background:${s.p >= 70 ? 'var(--ok)' : s.p >= 40 ? '#d9a400' : 'var(--bad)'}"></i><b>${s.p}</b><small>${s.n}</small></div>`).join('')}</div>
       <h3 style="margin:18px 0 6px">Ətraflı analiz <small class="mt">(suala toxun — paylanma açılır)</small></h3>${detail(fin)}` : ''}
@@ -621,8 +671,8 @@ export function initSinaq(C) {
       el.querySelectorAll('[data-aq]').forEach(b => b.onclick = () => { const d = el.querySelector(`#sxd${b.dataset.aq}`); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
       el.querySelectorAll('details.sxdq').forEach(d => d.ontoggle = () => { if (d.open) { d.querySelectorAll('.qimg,.qsvg').forEach(i => i.onclick = () => zoom(i)); } });
       el.querySelector('#sxcsv').onclick = () => {
-        const W = Q.filter(q => kind(q) === 'w').map(q => q.n), h = ['Şagird', 'Qrup', 'Qapalı düz', 'Qapalı səhv', 'Boş', 'Açıq düz', '1-27 bal', ...W.map(n => n + '-cu'), 'Yekun', ...Q.map(q => 'S' + q.n)];
-        const lines = [h, ...rows.map(r => [r.a.name || r.a.u, C.gName(r.a.group), r.S.D, r.S.Y, r.S.B, r.S.K, f1(r.S.part), ...W.map(n => r.a.g?.[n] ?? ''), r.a.ok ? f1(r.S.total) : '', ...Q.map(q => kind(q) === 'w' ? (r.a.g?.[q.n] ?? '') : ansText(q, r.a.a?.[q.n]))])];
+        const W = Q.filter(q => kind(q) === 'w').map(q => q.n), h = ['Şagird', 'Qrup', 'Qapalı düz', 'Qapalı səhv', 'Boş', 'Açıq düz', '1-27 bal', ...W.map(n => n + '-cu'), 'Yekun', 'Çıxış sayı', 'Çıxış (san)', ...Q.map(q => 'S' + q.n)];
+        const lines = [h, ...rows.map(r => [r.a.name || r.a.u, C.gName(r.a.group), r.S.D, r.S.Y, r.S.B, r.S.K, f1(r.S.part), ...W.map(n => r.a.g?.[n] ?? ''), r.a.ok ? f1(r.S.total) : '', EX.count(r.a, now()), r.a.ex ? EX.total(r.a, now()) : '', ...Q.map(q => kind(q) === 'w' ? (r.a.g?.[q.n] ?? '') : ansText(q, r.a.a?.[q.n]))])];
         const csv = '\ufeff' + lines.map(l => l.map(v => { v = String(v); if (/^[=+\-@\t\r]/.test(v) && isNaN(+v.replace(',', '.'))) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }).join(';')).join('\r\n');
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `${meta.title.replace(/[^\wəöüğışçƏÖÜĞİŞÇ -]+/g, '')} nəticələr.csv`; a.click();
       };
@@ -661,8 +711,9 @@ export function initSinaq(C) {
     const draw = () => {
       const S = score(Q, key, { ...att, g });
       el.innerHTML = `<div class="ah"><h2>${E(att.name || u)}</h2><a class="btn g" href="#admin-x${sessionStorage.getItem('kp_sn') === id + '~' + u ? '~sn' : '-' + E(id)}" aria-label="Geri"><i class="bk"></i>Geri</a></div>
-      <p class="mt">${E(meta?.title || '')} · ${E(C.gName(att.group))} · ${isDone(att) ? (att.sub ? 'təhvil verib' : 'vaxt bitib') : 'hələ yazır'}${att.lv ? ` · <b class="badc">${C.ico('warn', 14)} sınaq zamanı ${att.lv} dəfə proqramdan çıxıb</b>` : ''}${att.ok ? ` · <b style="color:var(--ok)">${att.auto ? 'bal avtomatik hesablanıb' : 'bal təsdiqlənib'}</b>` : ''}</p>
+      <p class="mt">${E(meta?.title || '')} · ${E(C.gName(att.group))} · ${isDone(att) ? (att.sub ? 'təhvil verib' : 'vaxt bitib') : 'hələ yazır'}${exTag(att, isDone(att), meta)}${att.ok ? ` · <b style="color:var(--ok)">${att.auto ? 'bal avtomatik hesablanıb' : 'bal təsdiqlənib'}</b>` : ''}</p>
       <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq</small></div><div><b>${f1(S.part)}</b><small>${aNo(Q) ? aNo(Q) + ' bal' : 'ilkin bal'}</small></div><div class="ok"><b>${W.every(q => g[q.n] != null) ? f1(S.total) : '—'}</b><small>yekun</small></div></div>
+      ${exBox(att, meta)}
       ${isDone(att) ? exCard({ name: 'Bu sınağın təhlili', sub: `${E(att.name || u)} · ${E(meta?.title || '')} · ${E(C.gName(att.group))} · ${new Date(att.start).toLocaleDateString('az-AZ')}`, me: 'Şagird', Q, S, a: { ...att, g }, full: W.every(q => g[q.n] != null), gs: grk, sec: gsec, prev: pv && W.every(q => g[q.n] != null) ? { t: pv.t, d: r1(S.total - pv.v) } : null }) + `<div class="row" style="margin:10px 0 0"><button class="btn g" id="expng">${C.ico('down')}Şəkil kimi yüklə</button></div>` : ''}
       ${att.late && att.lateOk == null ? `<div class="msg" style="margin-top:12px;background:var(--ambt)"><b>Gecikmiş cavablar.</b> Şagirdin interneti kəsilib, ${Object.keys(att.late).length} cavab vaxt bitəndən ${Math.max(0, Math.round((att.lateAt - deadline(att)) / 60e3))} dəqiqə sonra çatıb. Hələ bala düşməyib.
         <div class="tw" style="margin:8px 0"><table class="t"><tr><th>№</th><th>Vaxtında</th><th>Gec gələn</th><th>Düzgün</th></tr>${Q.filter(q => q.n in att.late).map(q => `<tr><td>${q.n}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(ansText(q, att.late[q.n]))}</td><td>${E(keyText(q, key))}</td></tr>`).join('')}</table></div>
@@ -688,11 +739,12 @@ export function initSinaq(C) {
         busy(e.currentTarget, true); try { await api.gradeAtt(id, u, { g, ok: true, okAt: now() }); toast('Təsdiqləndi ✓'); location.hash = 'admin-x-' + id; } catch (er) { toast(er.message); busy(e.currentTarget, false); }
       };
       const un = el.querySelector('#sxun'); if (un) un.onclick = async () => { await api.gradeAtt(id, u, { ok: false }); att.ok = false; toast('Təsdiq geri alındı'); draw(); };
+      const xg = el.querySelector('[data-xgo]'); if (xg) { xg.onclick = async () => { busy(xg, true); try { await allow(id, u, att.lv); grade(el, id, u); } catch (er) { toast(er.message); busy(xg, false); } }; el.querySelector('[data-xend]').onclick = async () => { try { if (await endFor(id, u, att.name || u)) grade(el, id, u); } catch (er) { toast(er.message); } }; }
       el.querySelector('#sxdel').onclick = async () => { if (!await ask(`<b>${E(att.name || u)}</b> üçün bu sınağın cəhdi, cavabları və şəkilləri silinsin? Şagird sınağa yenidən başlaya biləcək.`, 'Sil')) return; await api.delAtt(id, u); toast('Silindi'); location.hash = 'admin-x-' + id; };
     };
     draw();
     if (!isDone(att)) { // təhvil verən kimi səhifə özü yenilənir
-      const mark = el.querySelector('#sxwait'), tick = async () => { if (!mark?.isConnected) return; const a = document.hidden ? null : await api.getAtt(id, u).catch(() => null); if (!mark.isConnected) return; if (a && isDone(a)) { toast('Şagird sınağı bitirdi ✓'); grade(el, id, u); } else setTimeout(tick, 20e3); };
+      const mark = el.querySelector('#sxwait'), tick = async () => { if (!mark?.isConnected) return; const a = document.hidden ? null : await api.getAtt(id, u).catch(() => null); if (!mark.isConnected) return; if (a && isDone(a)) { toast('Şagird sınağı bitirdi ✓'); grade(el, id, u); } else if (a && JSON.stringify([a.ex, a.lv, a.alw]) !== JSON.stringify([att.ex, att.lv, att.alw])) grade(el, id, u); else setTimeout(tick, 20e3); };
       if (mark) setTimeout(tick, 20e3);
     }
   }
@@ -1068,5 +1120,5 @@ export function initSinaq(C) {
     };
     draw();
   }
-  return { mistakes, studentList, mySinaqs, exam, adminView, score, leave, studentCard, groupInfo };
+  return { allow, mistakes, studentList, mySinaqs, exam, adminView, score, leave, studentCard, groupInfo };
 }
