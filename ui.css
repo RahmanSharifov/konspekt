@@ -571,3 +571,4 @@ body:not(.admw) .ah>a.btn.g{display:inline-flex;align-items:center;gap:8px;white
 body.admw #ap .cnre [hidden].btn,body.admw #ap .cnf [hidden]{display:none!important}
 .cnend{display:grid;gap:8px}.cnend .btn{width:100%;margin:0}
 .cnflow{margin:6px 0 10px;overflow-x:auto}.flc .fn.wr rect,.flc .fn.wr path{fill:var(--badt);stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}.cnflow .flx{margin:0 auto}.cnd details.sol .fld{margin-top:10px}
+.cnai{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--pan)}.cnai:has(>button:only-child){padding:0;border:0;background:none}.cnai .cndh h3{display:flex;align-items:center;gap:8px;font-size:17px}.cnsw{display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer}.cnsw input{width:22px;height:22px;flex:none;accent-color:var(--redb)}

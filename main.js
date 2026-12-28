@@ -1,15 +1,15 @@
-import * as DB from './db.js?v=118';
+import * as DB from './db.js?v=119';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq } from './sinaq.js?v=118';
-import { initTeach } from './live.js?v=118';
-import { initCanli } from './canli.js?v=118';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=118';
+import { initSinaq } from './sinaq.js?v=119';
+import { initTeach } from './live.js?v=119';
+import { initCanli } from './canli.js?v=119';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=119';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=118'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=119'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '118';
+const VER = '119';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,7 +37,7 @@ const catOf = k => k.cat === 'py' || k.cat === 'alq' ? k.cat : 'info';
 const sortK = a => a.sort((x, y) => ((x.lesson ?? 999) - (y.lesson ?? 999)) || ((x.part?.n ?? 0) - (y.part?.n ?? 0)) || (x.order ?? 0) - (y.order ?? 0));
 const sortG = a => a.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 function busy(btn, on) { if (!btn) return; if (on) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; } else { btn.disabled = false; btn.innerHTML = btn.dataset.t; } }
-const SX = initSinaq({ ico, api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, setMode: r => setMode(r), me: () => ME, groups: () => GROUPS, gName: id => gName(id), accPanel: (a, b, c) => accPanel(a, b, c) });
+const SX = initSinaq({ ai: () => CN.exam, ico, api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, setMode: r => setMode(r), me: () => ME, groups: () => GROUPS, gName: id => gName(id), accPanel: (a, b, c) => accPanel(a, b, c) });
 const LT = initTeach({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), me: () => ME, groups: () => GROUPS });
 const CN = initCanli({ api, E: s => E(s), toast: t => toast(t), ask: (a, b, c) => ask(a, b, c), busy: (a, b) => busy(a, b), app, me: () => ME, groups: () => GROUPS, gName: id => gName(id), ico, setMode: r => setMode(r) });
 function setMode(rd) { document.body.classList.remove('admw', 'uh'); $('#unav')?.remove(); document.body.classList.toggle('rd', rd); if (!rd) { $('#pbar').style.width = '0'; $('#side').innerHTML = ''; window.Reader?.close(); } }

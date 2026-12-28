@@ -92,7 +92,7 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
   async function tryRuns(q, code, runs, tests) { const T = []; for (let i = 0; i < tests.length; i++) { let r; try { r = await runOne('py', code, runs?.[i] || tests[i].inp); } catch (e) { r = { out: '', err: String(e.message || e) }; } T.push({ inp: (runs?.[i] || tests[i].inp).join(', '), exp: tests[i].out, got: r.out.slice(0, 400), err: r.err.slice(0, 200), st: r.err ? (cantRun(code, r.err) ? 'q' : 'bad') : cmp(r.out, tests[i].out) }); } return T; }
   async function flowRuns(s, tests) {
     await window.kpLoad('fl.js'); let f; try { f = flowOf(s); } catch (e) { return []; }
-    return tests.map(t => { let r; try { r = window.FL.run(f.run, t.inp.map(v => v.trim() !== '' && !isNaN(v) ? +v : v)); } catch (e) { r = { out: [], err: { m: String(e.message || e) } }; } const got = r.out.map(String).join('\n'), er = r.err?.m || ''; return { inp: t.inp.join(', '), exp: t.out, got, err: er.slice(0, 200), st: er ? (/Dövr bitmir|qiyməti yoxdur|ədəd qalmayıb|Sıfıra/.test(er) ? 'bad' : 'q') : cmp(got, t.out) }; });
+    return tests.map(t => { let r; try { r = window.FL.run(f.run, t.inp.map(v => v.trim() !== '' && !isNaN(v) ? +v : v)); } catch (e) { r = { out: [], err: { m: String(e.message || e) } }; } const got = r.out.map(String).join('\n'), er = r.err?.m || ''; return { inp: t.inp.join(', '), exp: t.out, got, err: er.slice(0, 200), st: er ? (/Dövr bitmir|qiyməti yoxdur|ədəd qalmayıb|Sıfıra/.test(er) ? 'bad' : 'q') : (x => x === 'bad' && t.inp.length > 1 ? 'q' : x)(cmp(got, t.out)) }; });
   }
   async function check(q, sub, code) {
     let K = { tests: [] }, kerr = ''; try { K = await keyFor(q); } catch (e) { if (code == null && !(await cfg()).url) throw e; kerr = e.message; }
@@ -254,5 +254,57 @@ export function initCanli({ api, E, toast, ask, busy, app, me, groups, gName, ic
     un.push(api.cnWatch('canliSub', key, x => { if (JSON.stringify(x) === JSON.stringify(s)) return; if (x?.at !== s?.at) img = null; if (x?.ok) { edit = false; P = []; } s = x; if (!P.length) draw(); }));
     if (q.st === 'open') un.push(api.cnWatch('canliNow', me().group, async x => { if (q.st !== 'open' || (x && x.id === id && x.st === 'open')) return; const v = await api.cnGet('canli', id).catch(() => null); if (v && v.st !== 'open') { q = v; P = []; edit = false; draw(); } }));
   }
-  return { admin, screen, user, mine, solve, leave, _t: { verify, cmp, banned, runOne, check, keyFor } };
+  // ================= SINAQLARDA YAZILI SUALLAR (yalnız müəllim həmin sınaqda icazə veribsə) =================
+  // sualın HTML-i AI üçün sadə mətnə çevrilir: kəsr, qüvvət və kök itməsin
+  function plain(h) {
+    const D = new DOMParser().parseFromString(`<div>${h}</div>`, 'text/html').body.firstChild;
+    const go = n => { if (n.nodeType === 3) return n.nodeValue; if (n.nodeType !== 1) return ''; const t = n.tagName.toLowerCase(), K = [...n.children], st = n.getAttribute('style') || '', all = () => [...n.childNodes].map(go).join('');
+      if (t === 'svg' || t === 'img') return ' [sualda şəkil var] '; if (t === 'br') return '\n'; if (t === 'sup') return `^(${all().trim()})`; if (t === 'sub') return `_(${all().trim()})`;
+      if (K.length === 2 && /border-bottom/.test(K[0].getAttribute('style') || '') && t === 'span') return `(${go(K[0]).trim()})/(${go(K[1]).trim()})`;
+      if (/border-top/.test(st) && t === 'span') return `(${all().trim()})`; if (t === 'td' || t === 'th') return all().trim() + ' | '; if (['tr', 'p', 'div', 'li', 'pre', 'table'].includes(t)) return '\n' + all() + '\n'; return all(); };
+    return go(D).replace(/[\u2060\u200b]/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
+  }
+  const exam = {
+    ctx({ id, u, W, imgs, sols }) {
+      const C = {}, run = new Set(); let QS = null, ready = false, redraw = () => { };
+      const key = n => `sx__${id}__${u}__${n}`, im = n => imgs.filter(x => x.q === n), sig = n => im(n).map(x => x.id || x.d.length).join();
+      const init = (async () => { try { await Promise.all([window.kpLoad('fl.js'), window.kpLoad('py.js'), ...W.map(async q => { const c = await api.cnGet('canliChk', key(q.n)); if (c && c.sg === sig(q.n)) C[q.n] = c; })]); } catch (e) { } ready = true; redraw(); })();
+      const one = async n => {
+        if (run.has(n)) return false; run.add(n); redraw(); let ok = false;
+        try {
+          QS ||= await sols(); const q = QS.find(x => x.n === n), typ = /blok[- ]?sxem/i.test(q.h) && !/python/i.test(q.h) ? 'bs' : 'py', code = q.py?.code, tests = [];
+          if (code) for (const v of q.py.t || [q.py.inp || []]) { const inp = v.map(String), r = await runOne('py', code, inp); if (!r.err) tests.push({ inp, out: r.out }); }
+          const Q = { text: plain(q.h) + (code ? `\n\nDüzgün həllərdən biri (yeganə yol deyil, başqa düzgün üsul da tam baldır; sualda tələb olunmayan əlavə yoxlamalar şagirddən tələb edilmir):\n${code}` : ''), typ, sc: 2, topics: 'imtahan sualıdır, Python-un bütün keçilən mövzularından istifadə etmək olar' };
+          const R = await ai({ t: 'check', q: Q, img: im(n).slice(0, 3).map(x => x.d), tests });
+          const T = !R.readable || !tests.length ? [] : typ === 'py' ? await tryRuns({ typ }, R.fix || R.code, R.runs, tests) : R.flow ? await flowRuns(R.flow, tests) : [];
+          // blok-sxemdə iki giriş tərs sıra ilə də yazıla bilər: uyğun gəlməyəndə çevirib yoxlayırıq
+          if (typ === 'bs' && T.some(x => x.st !== 'ok') && tests.every(x => x.inp.length === 2)) { const V = await flowRuns(R.flow, tests.map(x => ({ ...x, inp: [...x.inp].reverse() }))); if (V.every(x => x.st === 'ok')) T.splice(0, T.length, ...V); }
+          // yuvarlaqlaşdırma və ya pi = 3.14 səhv sayılmasın
+          T.forEach(x => { const a = +x.got, b = +x.exp; if (x.st === 'bad' && !x.err && x.got !== '' && isFinite(a) && isFinite(b) && Math.abs(a - b) <= .01 * Math.max(1, Math.abs(b))) x.st = 'q'; });
+          const c = { q: 'sx_' + id, u, sg: sig(n), at: Date.now(), typ, readable: R.readable, code: R.code, flow: R.flow || '', slips: R.slips, errors: R.errors, steps: R.steps, score: R.score, reason: R.reason, T };
+          await api.cnSet('canliChk', key(n), c); C[n] = c; ok = true;
+        } catch (e) { toast(`Sual ${n}: ${e.message}`); }
+        run.delete(n); redraw(); return ok;
+      };
+      const sh = v => String(v).replace(/-?\d+\.\d{5,}/g, x => String(+(+x).toFixed(4)));
+      const panel = (q, g) => {
+        const n = q.n, c = C[n]; if (!im(n).length) return ''; if (run.has(n)) return '<div class="cnai"><p class="mt">AI yoxlayır…</p></div>';
+        if (!c) return `<div class="cnai"><button class="btn g" data-aic="${n}" ${ready ? '' : 'disabled'}>AI ilə yoxla</button></div>`;
+        const bads = (c.T || []).filter(t => t.st === 'bad').length;
+        return `<div class="cnai"><div class="cndh"><h3>AI təklifi: ${c.readable === false ? '—' : pill(c.score)}</h3><button class="btn g" data-aic="${n}">Yenidən yoxla</button></div>
+          ${c.readable === false ? '<div class="msg bad">AI şəkli oxuya bilmədi və ya orada həll görmədi. Şəklə özünüz baxın.</div>' : c.score === '1' && bads ? '<div class="msg bad">AI tam bal təklif edib, amma sınaqda səhv nəticə alındı. Özünüz baxın.</div>' : ''}
+          ${c.typ === 'bs' ? flowH(c.flow) || pcode({ typ: 'bs' }, c.code) : pre(c.code)}
+          ${c.T?.length ? `<div class="tw"><table class="t cnt"><tr><th>Daxil edilən</th><th>Olmalıdır</th><th>Alındı</th><th></th></tr>${c.T.map(t => `<tr><td>${E(t.inp) || '—'}</td><td>${E(sh(t.exp))}</td><td>${t.err ? `<span class="badc">${E(t.err)}</span>` : E(sh(t.got)) || '—'}</td><td>${t.st === 'ok' ? '<b class="okc">✓</b>' : t.st === 'bad' ? '<b class="badc">✗</b>' : '<b title="Özünüz baxın">?</b>'}</td></tr>`).join('')}</table></div>` : ''}
+          ${c.errors?.length ? `<ul class="cnst">${c.errors.map(x => `<li><b>${E(x.what)}</b> ${E(x.why)}</li>`).join('')}</ul>` : c.readable === false ? '' : '<p>Bala təsir edən səhv tapılmayıb.</p>'}
+          ${c.slips?.length ? `<p class="mt">Bala təsir etmir: ${c.slips.map(E).join('; ')}</p>` : ''}${c.steps?.length ? `<details class="sol"><summary>Addım-addım</summary><ol class="cnst">${c.steps.map(x => `<li>${E(x)}</li>`).join('')}</ol></details>` : ''}
+          ${c.reason ? `<p><b>Əsası:</b> ${E(c.reason)}</p>` : ''}${c.readable === false || g[n] === c.score ? '' : `<button class="btn" data-aiv="${n}">Təklif olunan ${frac(c.score)} balı seç</button>`}</div>`;
+      };
+      return { mount(el, g, pick) {
+        redraw = () => { if (!el.isConnected) return; const all = el.querySelector('[data-aia]');
+          W.forEach(q => { const b = el.querySelector(`[data-ai="${q.n}"]`); if (b) b.innerHTML = panel(q, g); });
+          if (all) { const L = W.filter(q => im(q.n).length && !C[q.n] && !run.has(q.n)); all.innerHTML = ready && L.length > 1 ? `<button class="btn">Hamısını AI ilə yoxla</button>` : ''; const b = all.querySelector('button'); if (b) b.onclick = () => L.forEach(q => one(q.n)); }
+          el.querySelectorAll('[data-aic]').forEach(b => b.onclick = () => one(+b.dataset.aic)); el.querySelectorAll('[data-aiv]').forEach(b => b.onclick = () => pick(+b.dataset.aiv, C[b.dataset.aiv].score)); };
+        redraw(); } };
+    }, plain };
+  return { admin, screen, user, mine, solve, leave, exam, _t: { verify, cmp, banned, runOne, check, keyFor } };
 }
