@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=119';
+import { unitNum, hasUnit } from './units.js?v=120';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -668,10 +668,11 @@ export function initSinaq(C) {
         <div class="tw" style="margin:8px 0"><table class="t"><tr><th>№</th><th>Vaxtında</th><th>Gec gələn</th><th>Düzgün</th></tr>${Q.filter(q => q.n in att.late).map(q => `<tr><td>${q.n}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(ansText(q, att.late[q.n]))}</td><td>${E(keyText(q, key))}</td></tr>`).join('')}</table></div>
         <small>Diqqət: gecikmə uzundursa, şagird cavabları başqasından öyrənmiş də ola bilər.</small><div class="row" style="gap:8px;margin-top:8px"><button class="btn" id="ltok">✓ Qəbul et</button><button class="btn g" id="ltno">✕ Sayma</button></div></div>` : ''}
       ${W.length ? `<div class="ah" style="margin:16px 0 8px"><h3>Yazılı suallar</h3>${AI ? '<div data-aia></div>' : ''}</div>`: '<div class="msg ok" style="margin-top:12px">✓ Bu sınaqda yazılı sual yoxdur — bal avtomatik hesablanır, təsdiq lazım deyil.</div>'}
+      ${W.length && !isDone(att) ? '<div class="msg" id="sxwait" style="margin-bottom:12px"><b>Şagird hələ yazır.</b> Sınağı təhvil verəndə və ya vaxt bitəndə qiymətləndirmə burada özü açılacaq.</div>' : ''}
       ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div><div class="sxqt">${q.h}</div>
         ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
-        ${AI ? `<div data-ai="${q.n}"></div>` : ''}<div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>${solHTML(q)}</div>`; }).join('')}
-      ${W.length ? `<button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}` : ''}
+        ${AI ? `<div data-ai="${q.n}"></div>` : ''}${isDone(att) ? `<div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${solHTML(q)}</div>`; }).join('')}
+      ${W.length ? `${isDone(att) ? '<button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>' : ''}${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}` : ''}
       <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Bölmə</th><th>Cavabı</th><th>Düzgün</th><th></th></tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr data-xq="${q.n}" class="xqr"><td>${q.n}</td><td class="xqt">${E(TOPICS[topicOf(q)])}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(keyText(q, key))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td></tr>`).join('')}</table></div>
       <button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">${C.ico('bin')}Cəhdi sil (şagird yenidən başlaya bilsin)</button>`;
       el.querySelectorAll('.sxim img,.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
@@ -683,12 +684,17 @@ export function initSinaq(C) {
       const lk = el.querySelector('#ltok'); if (lk) { lk.onclick = () => lt(true); el.querySelector('#ltno').onclick = () => lt(false); }
       const okb = el.querySelector('#sxok'); if (okb) okb.onclick = async e => {
         if (!W.every(q => g[q.n] != null)) { toast('Hər yazılı suala qiymət seçin.'); return; }
+        if (!isDone(att)) { toast('Şagird hələ sınağı təhvil verməyib.'); return; }
         busy(e.currentTarget, true); try { await api.gradeAtt(id, u, { g, ok: true, okAt: now() }); toast('Təsdiqləndi ✓'); location.hash = 'admin-x-' + id; } catch (er) { toast(er.message); busy(e.currentTarget, false); }
       };
       const un = el.querySelector('#sxun'); if (un) un.onclick = async () => { await api.gradeAtt(id, u, { ok: false }); att.ok = false; toast('Təsdiq geri alındı'); draw(); };
       el.querySelector('#sxdel').onclick = async () => { if (!await ask(`<b>${E(att.name || u)}</b> üçün bu sınağın cəhdi, cavabları və şəkilləri silinsin? Şagird sınağa yenidən başlaya biləcək.`, 'Sil')) return; await api.delAtt(id, u); toast('Silindi'); location.hash = 'admin-x-' + id; };
     };
     draw();
+    if (!isDone(att)) { // təhvil verən kimi səhifə özü yenilənir
+      const mark = el.querySelector('#sxwait'), tick = async () => { if (!mark?.isConnected) return; const a = document.hidden ? null : await api.getAtt(id, u).catch(() => null); if (!mark.isConnected) return; if (a && isDone(a)) { toast('Şagird sınağı bitirdi ✓'); grade(el, id, u); } else setTimeout(tick, 20e3); };
+      if (mark) setTimeout(tick, 20e3);
+    }
   }
   // ================= SƏHVLƏRİM (şagird) =================
   const MK = () => 'kp_mst_' + C.me().username;
