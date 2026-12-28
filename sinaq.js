@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=122';
+import { unitNum, hasUnit } from './units.js?v=123';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -747,7 +747,7 @@ export function initSinaq(C) {
         ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
         ${AI ? `<div data-ai="${q.n}"></div>` : ''}${isDone(att) ? `<div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${solHTML(q)}</div>`; }).join('')}
       ${W.length ? `${isDone(att) ? '<button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>' : ''}${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}` : ''}
-      <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Bölmə</th><th>Cavabı</th><th>Düzgün</th><th></th>${att.qt ? '<th>Vaxt</th>' : ''}</tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr data-xq="${q.n}" class="xqr"><td>${q.n}</td><td class="xqt">${E(TOPICS[topicOf(q)])}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(keyText(q, key))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td>${att.qt ? `<td class="qtc">${qtCell(att, q.n, QTM.med(TA, q.n, att), S.per[q.n] === 1)}</td>` : ''}</tr>`).join('')}</table></div>${att.qt ? '<p class="mt" style="margin:8px 0 0">Vaxt sualın ekranda açıq qaldığı müddətdir, çıxışlar buraya düşmür. İşarələr eyni sınağı yazan digər şagirdlərlə müqayisədir.</p>' : ''}
+      <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Bölmə</th><th>Düzgün cavab</th><th>Şagirdin cavabı</th><th></th>${att.qt ? '<th>Vaxt</th>' : ''}</tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr data-xq="${q.n}" class="xqr"><td>${q.n}</td><td class="xqt">${E(TOPICS[topicOf(q)])}</td><td>${E(keyText(q, key))}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td>${att.qt ? `<td class="qtc">${qtCell(att, q.n, QTM.med(TA, q.n, att), S.per[q.n] === 1)}</td>` : ''}</tr>`).join('')}</table></div>${att.qt ? '<p class="mt" style="margin:8px 0 0">Vaxt sualın ekranda açıq qaldığı müddətdir, çıxışlar buraya düşmür. İşarələr eyni sınağı yazan digər şagirdlərlə müqayisədir.</p>' : ''}
       <button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">${C.ico('bin')}Cəhdi sil (şagird yenidən başlaya bilsin)</button>`;
       el.querySelectorAll('.sxim img,.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
