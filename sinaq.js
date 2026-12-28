@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=121';
+import { unitNum, hasUnit } from './units.js?v=122';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -28,6 +28,12 @@ export const EX = {
   locked: (a, lim) => !a.sub && lim > 0 && (a.lv || 0) - (a.alw || 0) >= lim,
   dur: s => s < 60 ? `${s} san` : `${Math.floor(s / 60)} dəq${s % 60 ? ` ${s % 60} san` : ''}`,
   total: (a, now) => (a.ex || []).filter(x => x.k === 'x').reduce((s, x) => s + EX.sec(a, x, now), 0)
+};
+// ---------- sualda sərf olunan vaxt ----------
+export const QTM = {
+  med: (A, n, not) => { const L = A.filter(a => a !== not && a.u !== not?.u).map(a => a.qt?.[n]?.[0]).filter(s => s >= 1).sort((x, y) => x - y); return L.length >= 3 ? L[Math.floor(L.length / 2)] : null; },
+  // tez: yoldaşlarının əksəri uzun düşünüb, o isə bir neçə saniyəyə düz yazıb; ilişib: başqalarından xeyli çox qalıb
+  flag: (s, m, ok) => s == null ? '' : m != null && m >= 40 && s <= m * .2 && ok ? 'tez' : (m != null ? s >= 120 && s >= m * 2.5 : s >= 300) ? 'cox' : ''
 };
 export function initSinaq(C) {
   fitInit();
@@ -310,14 +316,19 @@ export function initSinaq(C) {
     let A = { ...(att.a || {}) };
     if (L0?.p) L0.p.forEach(n => { A[n] = L0.a[n]; DT.add(String(n)); }); // telefondakı göndərilməmiş cavab daha yenidir
     else if (L0) Object.keys(L0.a || {}).forEach(n => { if (!(n in A)) { A[n] = L0.a[n]; DT.add(String(n)); } });
-    let ex = (att.ex || []).map(x => ({ ...x })), lv = att.lv || 0, alw = att.alw || 0, camAt = 0, bk = null, bkT = 0, exT = null; const LIM = +meta.lim || 0, saveEx = () => api.markLeave?.(id, { lv, ex }).catch(() => { });
+    let ex = (att.ex || []).map(x => ({ ...x })), lv = att.lv || 0, alw = att.alw || 0, camAt = 0, bk = null, bkT = 0, exT = null, qAt = 0, qStay = 0; const QS = Object.fromEntries(Object.entries({ ...(att.qt || {}) }).map(([k, v]) => [k, [...v]])), LIM = +meta.lim || 0, saveEx = () => api.markLeave?.(id, { lv, ex }).catch(() => { });
+    // vaxt yalnız sual ekranda açıq olanda sayılır; 3 saniyədən qısa baxış "dəfə" sayılmır
+    const qAcc = () => { if (!qAt) return; const s = Math.max(0, (Date.now() - qAt) / 1000), n = O[pos], v = (QS[n] ||= [0, 0]); v[0] += s; if (qStay < 3 && qStay + s >= 3) v[1]++; qStay += s; qAt = Date.now(); };
+    const qStop = () => { qAcc(); qAt = 0; }, qGo = () => { if (!qAt && !ended) qAt = Date.now(); };
+    const qOut = () => { qAcc(); return Object.fromEntries(Object.entries(QS).map(([k, v]) => [k, [Math.round(v[0]), v[1]]])); };
+    if (L0?.qt) for (const [k, v] of Object.entries(L0.qt)) if (Array.isArray(v) && v[0] > (QS[k]?.[0] || 0)) QS[k] = [...v];
     let pos = 0, saveT = null, fl = null, net = 'ok', IM = {}, warned = false, ended = false, wantSub = !!L0?.sub, pinged = Date.now();
     const left = () => deadline(att) - now();
     const me0 = SN = { id };
     app.innerHTML = `<div class="sxbar"><div class="sxclock"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--pan2)" stroke-width="4"/><circle id="sxcr" cx="18" cy="18" r="15.5" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-dasharray="97.4" transform="rotate(-90 18 18)"/></svg><b id="sxt">--:--</b></div><div class="sxmid"><span id="sxpc" class="sxpc"></span><div class="sxpb"><i id="sxpbi"></i></div><span id="sxs" class="sxsv"></span></div><button class="btn" id="sxsub">Təhvil ver</button></div>
       <div class="sxnav" id="sxnav"></div><div id="sxq" class="fade"></div>
       <div class="sxpn"><button class="btn g" id="sxp">◀ Əvvəlki</button><button class="btn" id="sxn">Növbəti ▶</button></div>`;
-    const local = () => { try { localStorage.setItem(lkey(id), JSON.stringify({ start: att.start, a: A, p: [...DT], ...(wantSub ? { sub: 1 } : {}) })); } catch (e) { } };
+    const local = () => { try { localStorage.setItem(lkey(id), JSON.stringify({ start: att.start, a: A, p: [...DT], qt: qOut(), ...(wantSub ? { sub: 1 } : {}) })); } catch (e) { } };
     const status = () => { const s = $('#sxs'); if (!s) return; s.className = 'sxsv ' + net; s.textContent = net === 'ok' ? '✓ yadda saxlanılıb' : net === 'wait' ? 'saxlanılır…' : '⚠ internet yoxdur — cavablar telefonda saxlanılır'; };
     // növbə ilə: əvvəlki yazı serverə çatmamış yenisi göndərilmir
     function flush() {
@@ -325,7 +336,7 @@ export function initSinaq(C) {
       const ks = [...DT], p = Object.fromEntries(ks.map(n => [n, A[n]]));
       net = navigator.onLine === false ? 'off' : 'wait'; status();
       const slow = setTimeout(() => { net = 'off'; status(); }, 6000);
-      fl = Promise.resolve(api.saveAns(id, p)).then(() => { ks.forEach(n => { if (JSON.stringify(A[n]) === JSON.stringify(p[n])) DT.delete(n); }); if (!ended) local(); net = DT.size ? 'wait' : 'ok'; }, () => { net = 'off'; })
+      fl = Promise.resolve(api.saveAns(id, p, qOut())).then(() => { ks.forEach(n => { if (JSON.stringify(A[n]) === JSON.stringify(p[n])) DT.delete(n); }); if (!ended) local(); net = DT.size ? 'wait' : 'ok'; }, () => { net = 'off'; })
         .then(() => { clearTimeout(slow); fl = null; status(); if (DT.size && !ended && SN === me0) saveT = setTimeout(flush, net === 'off' ? 4000 : 300); });
     }
     const setA = (n, v) => { if (bk && bk.q === n && !bk.c && Date.now() - bkT < 60e3) { bk.c = 1; clearTimeout(exT); exT = setTimeout(saveEx, 1500); } A[n] = v; DT.add(String(n)); local(); if (net !== 'off') net = 'wait'; status(); clearTimeout(saveT); saveT = setTimeout(flush, 700); drawNav(); };
@@ -335,7 +346,7 @@ export function initSinaq(C) {
       $('#sxnav').innerHTML = O.map((n, i) => { const q = QN[n], done = q.t === 'photo' ? (IM[n] || []).length : !empty(q, A[n]); return `<button data-i="${i}" class="${i === pos ? 'qcur' : ''} ${done ? 'dn' : ''} q-${kind(q)}">${i + 1}</button>`; }).join('');
       $('#sxnav').querySelectorAll('[data-i]').forEach(b => b.onclick = () => go(+b.dataset.i));
     }
-    function go(i) { const d = i > pos ? 1 : -1; pos = Math.max(0, Math.min(O.length - 1, i)); draw(d); drawNav(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function go(i) { const d = i > pos ? 1 : -1; if (i !== pos) { qAcc(); qStay = 0; } pos = Math.max(0, Math.min(O.length - 1, i)); draw(d); drawNav(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     function draw(dir) {
       const n = O[pos], q = QN[n], a = A[n], k = kind(q);
       const tag = k === 'mc' ? 'QAPALI' : k === 'k' ? 'AÇIQ' : 'YAZILI · ŞƏKİL';
@@ -371,14 +382,14 @@ export function initSinaq(C) {
       }
     }
     async function submit(auto) {
-      if (ended) return; ended = true; clearInterval(me0.tm); clearTimeout(saveT); me0.cleanup?.(); wantSub = true; local();
+      if (ended) return; qStop(); ended = true; clearInterval(me0.tm); clearTimeout(saveT); me0.cleanup?.(); wantSub = true; local();
       const here = () => SN === me0, nap = t => new Promise(r => setTimeout(r, t));
       const guard = e => { e.preventDefault(); e.returnValue = ''; }; addEventListener('beforeunload', guard);
       app.innerHTML = '<div class="card sxres" id="sxwait"><span class="spin" style="border-color:var(--pan2);border-top-color:var(--blue);width:34px;height:34px"></span><h2 style="margin-top:12px">Təhvil verilir…</h2><p class="mt" id="sxwt"></p></div>';
       const slow = setTimeout(() => { const w = $('#sxwt'); if (w) w.innerHTML = '⚠ <b>İnternet zəifdir və ya yoxdur.</b><br>Cavabların telefonda saxlanılıb, internet gələn kimi özü göndəriləcək. Səhifəni bağlama.'; }, 5000);
       let fin = null;
       for (;;) {
-        try { await api.submitAtt(id, Object.fromEntries([...DT].map(n => [n, A[n]]))); lclear(id); break; }
+        try { await api.submitAtt(id, Object.fromEntries([...DT].map(n => [n, A[n]])), qOut()); lclear(id); break; }
         catch (e) {
           let f = null; try { f = await api.getAtt(id); } catch (_) { }
           if (f?.sub) { lclear(id); fin = f; break; }
@@ -397,14 +408,15 @@ export function initSinaq(C) {
       const blank = O.filter(n => { const q = QN[n]; return q.t === 'photo' ? !(IM[n] || []).length : empty(q, A[n]); }).map(n => O.indexOf(n) + 1);
       if (await ask(`${blank.length ? `<b>${blank.length}</b> sual cavabsızdır (${blank.slice(0, 12).join(', ')}${blank.length > 12 ? '…' : ''}).<br>` : 'Bütün suallar cavablandırılıb.<br>'}Təhvil verdikdən sonra cavabları dəyişmək olmaz. Təhvil verilsin?`, 'Təhvil ver', false)) submit(false);
     };
-    const tick = () => { const ms = left(), t = $('#sxt'); if (!t) { clearInterval(SN.tm); return; } t.textContent = mmss(ms); const cr = $('#sxcr'); if (cr) { cr.style.strokeDashoffset = 97.4 * (1 - Math.max(0, ms) / (att.dur * 60e3)); cr.style.stroke = ms < 5 * 60e3 ? 'var(--bad)' : 'var(--blue)'; } t.className = ms < 5 * 60e3 ? 'lo' : ''; if (ms < 5 * 60e3 && !warned) { warned = true; toast('5 dəqiqə qaldı!'); } if (ms <= 0) submit(true); };
+    let tk = 0;
+    const tick = () => { if (++tk % 5 === 0) local(); const ms = left(), t = $('#sxt'); if (!t) { clearInterval(SN.tm); return; } t.textContent = mmss(ms); const cr = $('#sxcr'); if (cr) { cr.style.strokeDashoffset = 97.4 * (1 - Math.max(0, ms) / (att.dur * 60e3)); cr.style.stroke = ms < 5 * 60e3 ? 'var(--bad)' : 'var(--blue)'; } t.className = ms < 5 * 60e3 ? 'lo' : ''; if (ms < 5 * 60e3 && !warned) { warned = true; toast('5 dəqiqə qaldı!'); } if (ms <= 0) submit(true); };
     // qoruma: seçmə/kopyalama/uzun basma bağlı; proqramdan çıxanda suallar gizlənir və çıxış sayılır
     let cov = null, opn = null, lkT = null;
     document.body.classList.add('sxlock');
     const stop = e => { if (SN?.id === id && document.body.classList.contains('sxlock')) e.preventDefault(); };
     document.addEventListener('contextmenu', stop); document.addEventListener('copy', stop); document.addEventListener('dragstart', stop);
-    const cover = h => { if (!cov) { cov = document.createElement('div'); cov.className = 'sxcov'; document.body.append(cov); } cov.onclick = null; cov.innerHTML = `<div>🔒${h}</div>`; };
-    const uncover = () => { cov?.remove(); cov = null; };
+    const cover = h => { if (!cov) { cov = document.createElement('div'); cov.className = 'sxcov'; document.body.append(cov); } qStop(); cov.onclick = null; cov.innerHTML = `<div>🔒${h}</div>`; };
+    const uncover = () => { cov?.remove(); cov = null; qGo(); };
     const locked = () => EX.locked({ lv, alw }, LIM);
     const lock = () => { // limit dolub: müəllim icazə verənə və ya sınağı bitirənə qədər gözləyir
       cover('<b>Sınaq dayandırıldı</b><small>Sınaqdan çox çıxmısan. Davam etmək üçün müəllimin icazəsi lazımdır.<br>İcazə verilən kimi sınaq özü açılacaq. Vaxt dayanmır.</small>'); flush(); clearTimeout(lkT);
@@ -421,13 +433,13 @@ export function initSinaq(C) {
       const x = opn; opn = null; if (!x) return; x.d = Math.max(0, Math.round((now() - x.t) / 1000));
       if (x.k === 'p' && x.d >= EX.CAM) { x.k = 'x'; x.m = 1; }
       const real = x.k === 'x' && x.d >= EX.MIN; if (real) { lv++; if (!x.m) { bk = x; bkT = Date.now(); } } saveEx();
-      if (locked()) return lock(); if (x.k === 'p') return;
+      if (locked()) return lock(); if (x.k === 'p') return qGo();
       const n = lv - alw;
       cover(real ? `<b>Sınaqdan ${EX.dur(x.d)} çıxdın</b><small>${LIM ? `${n}-${n === 3 || n === 4 ? 'cü' : 'ci'} xəbərdarlıq. ${LIM}-${LIM === 3 ? 'cüdə' : 'cidə'} sınaq dayanacaq.<br>` : ''}Bu, müəllimə görünür. Davam etmək üçün toxun.</small>` : '<b>Sınaq gizlədildi</b><small>Davam etmək üçün toxun.</small>');
       cov.onclick = uncover;
     };
     const hide = () => {
-      if (ended || opn || (cov && !cov.onclick)) return; const p = camAt && Date.now() - camAt < 60e3; camAt = 0; if (!p) cover('<b>Sınaq gizlədildi</b>');
+      if (ended || opn || (cov && !cov.onclick)) return; const p = camAt && Date.now() - camAt < 60e3; camAt = 0; qStop(); local(); if (!p) cover('<b>Sınaq gizlədildi</b>');
       opn = { t: now(), q: O[pos], k: p ? 'p' : 'x' }; if (ex.length < 80) { ex.push(opn); saveEx(); }
     };
     const show = () => { if (document.visibilityState === 'visible') close(); };
@@ -441,7 +453,7 @@ export function initSinaq(C) {
     const onl = () => flush();
     SN.tm = setInterval(tick, 1000); tick();
     addEventListener('online', onl);
-    status(); draw(); drawNav();
+    status(); draw(); drawNav(); if (!cov && document.visibilityState === 'visible') qGo();
     api.listImg(id).then(L => { L.forEach(x => (IM[x.q] ||= []).push({ id: x.id, d: x.d })); drawNav(); const q = QN[O[pos]]; if (q.t === 'photo') drawTh(q.n); }).catch(() => { });
     if (wantSub) submit(false); else flush();
   }
@@ -638,6 +650,16 @@ export function initSinaq(C) {
       ${L.length ? `<details ${L.length < 8 ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">Çıxışlar</summary><div class="tw" style="margin-top:8px"><table class="t"><tr><th>Saat</th><th>Müddət</th><th>Harada</th><th>Qeyd</th></tr>${L.map(x => { const s = EX.sec(a, x, now()), op = x.d == null; return `<tr><td>${hhmm(x.t)}</td><td>${EX.dur(s)}</td><td>${sn(x.q)}</td><td>${[op ? (done ? 'qayıtmayıb' : '<b class="badc">hələ qayıtmayıb</b>') : '', x.k === 'p' ? (op ? 'şəkil çəkir' : x.f ? 'şəkil çəkib' : 'kamera açıb, şəkil yükləməyib') : x.m ? '<b class="badc">kamera ilə çıxıb, uzun çəkib</b>' : !op && s < EX.MIN ? 'qısa, sayılmır' : '', x.c ? '<b class="badc">qayıdıb bu sualın cavabını yazıb</b>' : ''].filter(Boolean).join(' · ') || '—'}</td></tr>`; }).join('')}</table></div>
       <p class="mt" style="margin:8px 0 0">Ekranın sönməsi və gələn zəng də çıxış kimi yazılır.</p></details>` : ''}</div>`;
   };
+  const qtFlag = { tez: '<b class="badc">çox tez, düz</b>', cox: '<b style="color:light-dark(#8a5a00,#ffc93c)">çox qalıb</b>' };
+  const qtCell = (att, n, md, ok) => { const v = att.qt?.[n]; if (!v || !v[0]) return '—'; const f = QTM.flag(v[0], md, ok); return `${EX.dur(v[0])}${v[1] > 1 ? `<br><small class="mt">${v[1]} dəfə baxıb</small>` : ''}${f ? `<br><small>${qtFlag[f]}</small>` : ''}`; };
+  // qrupun vaxtı: mövzu üzrə bir suala düşən orta vaxt
+  const qtBox = (Q, fin) => {
+    const A = fin.map(r => r.a).filter(a => a.qt); if (!A.length) return '';
+    const T = {}; Q.forEach(q => { const L = A.map(a => a.qt[q.n]?.[0]).filter(s => s >= 1); if (!L.length) return; const t = (T[topicOf(q)] ||= { s: 0, n: 0, q: [] }); t.s += L.reduce((x, y) => x + y, 0) / L.length; t.n++; t.q.push(q.n); });
+    const R = Object.entries(T).map(([k, t]) => ({ k, v: Math.round(t.s / t.n), q: t.q })).sort((x, y) => y.v - x.v), mx = R[0]?.v || 1; if (!R.length) return '';
+    const row = x => `<div class="exr"><span class="t">${E(TOPICS[x.k])} <small class="mt">sual ${x.q.join(', ')}</small></span><b>${EX.dur(x.v)}</b><span class="sxdb"><i style="width:${Math.max(2, x.v / mx * 100)}%;background:var(--blue)"></i></span></div>`;
+    return `<section class="exa" style="margin:18px 0 14px"><header><div><h3>Ən çox vaxt aparan mövzular</h3><small>Bir suala düşən orta vaxt, ${A.length < fin.length ? 'vaxtı ölçülmüş işlər üzrə' : 'təhvil verilmiş işlər üzrə'}</small></div></header><div class="exl">${R.slice(0, 5).map(row).join('')}</div>${R.length > 5 ? `<details class="exd"><summary>Bütün mövzular</summary><div class="exl">${R.slice(5).map(row).join('')}</div></details>` : ''}</section>`;
+  };
   async function allow(s, u, lv) { await api.gradeAtt(s, u, { alw: lv }); toast('İcazə verildi, şagird davam edir ✓'); }
   async function endFor(s, u, name) { if (!await ask(`<b>${E(name)}</b> üçün sınaq indi bitirilsin? Yazdığı cavablar qalır, amma davam edə bilməyəcək.`, 'Bitir')) return false; await api.endAtt(s, u); toast('Sınaq bitirildi'); return true; }
   async function results(el, id) {
@@ -661,6 +683,7 @@ export function initSinaq(C) {
       <div class="tw"><table class="t sxt"><tr><th>#</th><th>Şagird</th><th>Q düz/səhv/boş</th><th>Açıq</th><th>${aNo(Q) || 'İlkin'}</th><th>Yazılı</th><th>Yekun</th></tr>
       ${rows.map((r, i) => `<tr data-u="${E(r.a.u)}" class="${r.done ? '' : 'sxrun'}"><td>${see ? i + 1 : ''}</td><td><b>${E(r.a.name || r.a.u)}</b><br><small class="mt">${E(C.gName(r.a.group))}${r.done ? '' : ` · yazır, ${mmss(deadline(r.a) - now())} qalıb`}${exTag(r.a, r.done, meta)}</small></td><td>${r.S.D} / ${r.S.Y} / ${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td><b>${f1(r.S.part)}</b></td><td>${r.a.ok ? Q.filter(q => kind(q) === 'w').map(q => gl(r.a.g?.[q.n])).join(' + ') : r.done ? '<b class="sxb">yoxla</b>' : '—'}</td><td>${r.a.ok ? `<b>${f1(r.S.total)}</b>` : '—'}</td></tr>`).join('')}
       ${notS.map(s => `<tr class="sxns"><td>—</td><td>${E(s.name)}<br><small class="mt">${E(C.gName(s.group))} · başlamayıb</small></td><td colspan="5"></td></tr>`).join('')}</table></div>
+      ${qtBox(Q, fin)}
       ${fin.length ? `<h3 style="margin:18px 0 8px">Sual analizi <small class="mt">(düz cavab faizi)</small></h3><div class="sxan">${stat.map(s => `<div data-aq="${s.n}" title="${s.n}-ci sual: ${s.p}%"><i style="height:${Math.max(4, s.p)}%;background:${s.p >= 70 ? 'var(--ok)' : s.p >= 40 ? '#d9a400' : 'var(--bad)'}"></i><b>${s.p}</b><small>${s.n}</small></div>`).join('')}</div>
       <h3 style="margin:18px 0 6px">Ətraflı analiz <small class="mt">(suala toxun — paylanma açılır)</small></h3>${detail(fin)}` : ''}
       <div class="row" style="margin-top:14px;gap:8px"><button class="btn g" id="sxcsv">${C.ico('down')}Excel üçün (CSV)</button></div>`;
@@ -671,8 +694,8 @@ export function initSinaq(C) {
       el.querySelectorAll('[data-aq]').forEach(b => b.onclick = () => { const d = el.querySelector(`#sxd${b.dataset.aq}`); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
       el.querySelectorAll('details.sxdq').forEach(d => d.ontoggle = () => { if (d.open) { d.querySelectorAll('.qimg,.qsvg').forEach(i => i.onclick = () => zoom(i)); } });
       el.querySelector('#sxcsv').onclick = () => {
-        const W = Q.filter(q => kind(q) === 'w').map(q => q.n), h = ['Şagird', 'Qrup', 'Qapalı düz', 'Qapalı səhv', 'Boş', 'Açıq düz', '1-27 bal', ...W.map(n => n + '-cu'), 'Yekun', 'Çıxış sayı', 'Çıxış (san)', ...Q.map(q => 'S' + q.n)];
-        const lines = [h, ...rows.map(r => [r.a.name || r.a.u, C.gName(r.a.group), r.S.D, r.S.Y, r.S.B, r.S.K, f1(r.S.part), ...W.map(n => r.a.g?.[n] ?? ''), r.a.ok ? f1(r.S.total) : '', EX.count(r.a, now()), r.a.ex ? EX.total(r.a, now()) : '', ...Q.map(q => kind(q) === 'w' ? (r.a.g?.[q.n] ?? '') : ansText(q, r.a.a?.[q.n]))])];
+        const W = Q.filter(q => kind(q) === 'w').map(q => q.n), h = ['Şagird', 'Qrup', 'Qapalı düz', 'Qapalı səhv', 'Boş', 'Açıq düz', '1-27 bal', ...W.map(n => n + '-cu'), 'Yekun', 'Çıxış sayı', 'Çıxış (san)', ...Q.map(q => 'S' + q.n), ...Q.map(q => 'S' + q.n + ' vaxt (san)')];
+        const lines = [h, ...rows.map(r => [r.a.name || r.a.u, C.gName(r.a.group), r.S.D, r.S.Y, r.S.B, r.S.K, f1(r.S.part), ...W.map(n => r.a.g?.[n] ?? ''), r.a.ok ? f1(r.S.total) : '', EX.count(r.a, now()), r.a.ex ? EX.total(r.a, now()) : '', ...Q.map(q => kind(q) === 'w' ? (r.a.g?.[q.n] ?? '') : ansText(q, r.a.a?.[q.n])), ...Q.map(q => r.a.qt?.[q.n]?.[0] ?? '')])];
         const csv = '\ufeff' + lines.map(l => l.map(v => { v = String(v); if (/^[=+\-@\t\r]/.test(v) && isNaN(+v.replace(',', '.'))) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }).join(';')).join('\r\n');
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `${meta.title.replace(/[^\wəöüğışçƏÖÜĞİŞÇ -]+/g, '')} nəticələr.csv`; a.click();
       };
@@ -681,10 +704,10 @@ export function initSinaq(C) {
     function detail(fin) {
       const N = fin.length, pc = x => N ? Math.round(x / N * 100) : 0;
       return '<div class="sxdl">' + Q.map(q => {
-        const k = kind(q);
+        const k = kind(q), TL = fin.map(r => r.a.qt?.[q.n]?.[0]).filter(s => s >= 1), tm = TL.length ? `<p class="mt" style="margin:6px 0">Orta vaxt: <b>${EX.dur(Math.round(TL.reduce((x, y) => x + y, 0) / TL.length))}</b></p>` : '';
         if (k === 'w') {
           const gr = fin.filter(r => r.a.ok), cnt = GR.map(([v]) => gr.filter(r => r.a.g?.[q.n] === v).length), avg = gr.length ? gr.reduce((x, r) => x + (gv(r.a.g?.[q.n]) || 0), 0) / gr.length : 0;
-          return `<details class="sxdq" id="sxd${q.n}"><summary><span class="sxn">${q.n}</span><span class="sxdb"><i class="ok" style="width:${Math.round(avg * 100)}%"></i></span><b>${Math.round(avg * 100)}%</b><small>orta qiymət</small></summary><div class="sxqt">${q.h}</div><div class="sxdist">${GR.map(([v, t], i) => `<div><span>${t}</span><span class="sxdb"><i style="width:${gr.length ? cnt[i] / gr.length * 100 : 0}%"></i></span><b>${gr.length ? Math.round(cnt[i] / gr.length * 100) : 0}%</b></div>`).join('')}</div></details>`;
+          return `<details class="sxdq" id="sxd${q.n}"><summary><span class="sxn">${q.n}</span><span class="sxdb"><i class="ok" style="width:${Math.round(avg * 100)}%"></i></span><b>${Math.round(avg * 100)}%</b><small>orta qiymət</small></summary><div class="sxqt">${q.h}</div>${tm}<div class="sxdist">${GR.map(([v, t], i) => `<div><span>${t}</span><span class="sxdb"><i style="width:${gr.length ? cnt[i] / gr.length * 100 : 0}%"></i></span><b>${gr.length ? Math.round(cnt[i] / gr.length * 100) : 0}%</b></div>`).join('')}</div></details>`;
         }
         const c = fin.filter(r => r.S.per[q.n] === 1).length, w = fin.filter(r => r.S.per[q.n] === -1).length, b = N - c - w;
         let dist = '';
@@ -697,7 +720,7 @@ export function initSinaq(C) {
           dist = `<p class="mt" style="margin:6px 0">Düzgün cavab: <b class="okc">${E(keyText(q, key))}</b></p>${top.length ? `<div class="sxdist">${top.map(([t, n]) => `<div><span class="mono">${E(t)}</span><span class="sxdb"><i class="bd" style="width:${pc(n)}%"></i></span><b>${pc(n)}%</b></div>`).join('')}</div>` : '<p class="mt">Səhv cavab yoxdur.</p>'}`;
         }
         const hard = pc(c) < 40 ? '<em class="sxhard">çətin</em>' : pc(c) >= 85 ? '<em class="sxeasy">asan</em>' : '';
-        return `<details class="sxdq" id="sxd${q.n}"><summary><span class="sxn">${q.n}</span><span class="sxdb tri"><i class="ok" style="width:${pc(c)}%"></i><i class="bd" style="width:${pc(w)}%"></i><i class="mu" style="width:${pc(b)}%"></i></span><b>${pc(c)}%</b><small>səhv ${pc(w)}% · boş ${pc(b)}%</small>${hard}</summary><div class="sxqt">${q.h}</div>${dist}</details>`;
+        return `<details class="sxdq" id="sxd${q.n}"><summary><span class="sxn">${q.n}</span><span class="sxdb tri"><i class="ok" style="width:${pc(c)}%"></i><i class="bd" style="width:${pc(w)}%"></i><i class="mu" style="width:${pc(b)}%"></i></span><b>${pc(c)}%</b><small>səhv ${pc(w)}% · boş ${pc(b)}%</small>${hard}</summary><div class="sxqt">${q.h}</div>${tm}${dist}</details>`;
       }).join('') + '</div>';
     }
     draw();
@@ -707,7 +730,7 @@ export function initSinaq(C) {
     const meta = ML0.find(m => m.id === id);
     if (!att) { el.innerHTML = '<div class="err">Cəhd tapılmadı.</div>'; return; }
     const GA = all.filter(a => a.group === att.group && isDone(a)), gsec = GA.length > 1 ? secGroup(Q, key, GA) : null, grk = buildRank(Q, key, all).g[att.group], pv = isDone(att) && meta ? await prevOf(meta, att, ML0, mine) : null; let QS = null;
-    const g = { ...(att.g || {}) }, W = Q.filter(q => kind(q) === 'w'), AI = meta?.ai && W.length && isDone(att) ? C.ai().ctx({ id, u, W, imgs, sols: () => withSol(id, Q) }) : null;
+    const TA = all.filter(a => a.qt && isDone(a)), g = { ...(att.g || {}) }, W = Q.filter(q => kind(q) === 'w'), AI = meta?.ai && W.length && isDone(att) ? C.ai().ctx({ id, u, W, imgs, sols: () => withSol(id, Q) }) : null;
     const draw = () => {
       const S = score(Q, key, { ...att, g });
       el.innerHTML = `<div class="ah"><h2>${E(att.name || u)}</h2><a class="btn g" href="#admin-x${sessionStorage.getItem('kp_sn') === id + '~' + u ? '~sn' : '-' + E(id)}" aria-label="Geri"><i class="bk"></i>Geri</a></div>
@@ -720,11 +743,11 @@ export function initSinaq(C) {
         <small>Diqqət: gecikmə uzundursa, şagird cavabları başqasından öyrənmiş də ola bilər.</small><div class="row" style="gap:8px;margin-top:8px"><button class="btn" id="ltok">✓ Qəbul et</button><button class="btn g" id="ltno">✕ Sayma</button></div></div>` : ''}
       ${W.length ? `<div class="ah" style="margin:16px 0 8px"><h3>Yazılı suallar</h3>${AI ? '<div data-aia></div>' : ''}</div>`: '<div class="msg ok" style="margin-top:12px">✓ Bu sınaqda yazılı sual yoxdur — bal avtomatik hesablanır, təsdiq lazım deyil.</div>'}
       ${W.length && !isDone(att) ? '<div class="msg" id="sxwait" style="margin-bottom:12px"><b>Şagird hələ yazır.</b> Sınağı təhvil verəndə və ya vaxt bitəndə qiymətləndirmə burada özü açılacaq.</div>' : ''}
-      ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div><div class="sxqt">${q.h}</div>
+      ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span>${att.qt?.[q.n]?.[0] ? `<span class="mt">ekranda ${EX.dur(att.qt[q.n][0])}</span>` : ''}</div><div class="sxqt">${q.h}</div>
         ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
         ${AI ? `<div data-ai="${q.n}"></div>` : ''}${isDone(att) ? `<div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${solHTML(q)}</div>`; }).join('')}
       ${W.length ? `${isDone(att) ? '<button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>' : ''}${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}` : ''}
-      <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Bölmə</th><th>Cavabı</th><th>Düzgün</th><th></th></tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr data-xq="${q.n}" class="xqr"><td>${q.n}</td><td class="xqt">${E(TOPICS[topicOf(q)])}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(keyText(q, key))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td></tr>`).join('')}</table></div>
+      <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Bölmə</th><th>Cavabı</th><th>Düzgün</th><th></th>${att.qt ? '<th>Vaxt</th>' : ''}</tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr data-xq="${q.n}" class="xqr"><td>${q.n}</td><td class="xqt">${E(TOPICS[topicOf(q)])}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(keyText(q, key))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td>${att.qt ? `<td class="qtc">${qtCell(att, q.n, QTM.med(TA, q.n, att), S.per[q.n] === 1)}</td>` : ''}</tr>`).join('')}</table></div>${att.qt ? '<p class="mt" style="margin:8px 0 0">Vaxt sualın ekranda açıq qaldığı müddətdir, çıxışlar buraya düşmür. İşarələr eyni sınağı yazan digər şagirdlərlə müqayisədir.</p>' : ''}
       <button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">${C.ico('bin')}Cəhdi sil (şagird yenidən başlaya bilsin)</button>`;
       el.querySelectorAll('.sxim img,.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));

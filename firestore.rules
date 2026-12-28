@@ -69,11 +69,13 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 80
         && request.resource.data.keys().hasOnly(['s', 'u', 'name', 'group', 'dur', 'o', 'a', 'sub', 'start', 'last']);
       allow update: if (isStudent() && resource.data.u == myName() && attOpen(resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['a', 'sub', 'subAt', 'last', 'lv', 'ex'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['a', 'sub', 'subAt', 'last', 'lv', 'ex', 'qt'])
         && request.resource.data.a is map && request.resource.data.a.size() <= 60
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lv']) || (request.resource.data.lv is int && request.resource.data.lv >= resource.data.get('lv', 0) && request.resource.data.lv <= 9999))
         // çıxışların siyahısı: yalnız uzana bilər
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ex']) || (request.resource.data.ex is list && request.resource.data.ex.size() >= resource.data.get('ex', []).size() && request.resource.data.ex.size() <= 80))
+        // hər sualda sərf olunan vaxt
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['qt']) || (request.resource.data.qt is map && request.resource.data.qt.size() <= 60))
         && ((request.resource.data.sub == false && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subAt'])) || (request.resource.data.sub == true && request.resource.data.subAt == request.time))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['last']) || request.resource.data.last == request.time))
         // vaxt bitəndən sonra çatan cavablar: ayrıca sahəyə, bir dəfə; bala müəllim qərarı ilə düşür

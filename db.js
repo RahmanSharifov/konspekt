@@ -23,7 +23,11 @@ const num = (v, d = 0) => typeof v === 'number' && Number.isFinite(v) ? v : d;
 const IMG_OK = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 // şagirdin çıxışları (t: nə vaxt, d: saniyə, q: sual, k: x çıxış / p kamera, c: qayıdıb həmin cavabı dəyişib, f: şəkil gəlib, m: kamera uzun çəkib)
 const cleanEx = L => Array.isArray(L) ? L.slice(0, 80).filter(x => x && typeof x === 'object').map(x => ({ t: num(x.t), ...(typeof x.d === 'number' ? { d: Math.max(0, num(x.d)) } : {}), q: Math.floor(num(x.q)), k: x.k === 'p' ? 'p' : 'x', c: x.c === 1 ? 1 : 0, f: x.f === 1 ? 1 : 0, m: x.m === 1 ? 1 : 0 })) : undefined;
-const cleanAtt = a => ({ ...a, name: String(a.name ?? '').slice(0, 80), dur: num(a.dur, 60), lv: Math.max(0, Math.floor(num(a.lv))), alw: Math.max(0, Math.floor(num(a.alw))), ex: cleanEx(a.ex), start: num(a.start), last: num(a.last), subAt: num(a.subAt) || undefined, okAt: num(a.okAt) || undefined, lateAt: num(a.lateAt) || undefined, sub: a.sub === true, a: a.a && typeof a.a === 'object' ? a.a : {}, late: a.late && typeof a.late === 'object' ? a.late : undefined });
+// vaxt məlumatı heç vaxt cavabın yazılmasına mane olmasın: qəbul edilməsə, cavab onsuz göndərilir
+const noQt = (qt, f) => qt ? f({ qt }).catch(e => { if (e?.code === 'permission-denied') return f({}); throw e; }) : f({});
+// hər sualda sərf olunan vaxt: { sual: [saniyə, neçə dəfə baxıb] }
+const cleanQt = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).slice(0, 60).filter(([k, v]) => /^\d{1,3}$/.test(k) && Array.isArray(v)).map(([k, v]) => [k, [Math.max(0, Math.round(num(v[0]))), Math.max(0, Math.round(num(v[1])))]])) : undefined;
+const cleanAtt = a => ({ ...a, name: String(a.name ?? '').slice(0, 80), dur: num(a.dur, 60), lv: Math.max(0, Math.floor(num(a.lv))), alw: Math.max(0, Math.floor(num(a.alw))), ex: cleanEx(a.ex), qt: cleanQt(a.qt), start: num(a.start), last: num(a.last), subAt: num(a.subAt) || undefined, okAt: num(a.okAt) || undefined, lateAt: num(a.lateAt) || undefined, sub: a.sub === true, a: a.a && typeof a.a === 'object' ? a.a : {}, late: a.late && typeof a.late === 'object' ? a.late : undefined });
 const cleanImg = x => ({ ...x, d: typeof x.d === 'string' && IMG_OK.test(x.d) ? x.d : '' });
 const cleanProg = x => ({ ...x, seen: num(x.seen), k: Object.fromEntries(Object.entries(x.k && typeof x.k === 'object' ? x.k : {}).map(([k, v]) => [k, { done: Array.isArray(v?.done) ? v.done : [], best: typeof v?.best === 'number' ? v.best : null, t: num(v?.t), ...(v?.v ? { v: num(v.v) } : {}) }])) });
 // həllər suallardan ayrı saxlanır: şagird onları yalnız müəllim cavabları açanda oxuya bilir
@@ -241,9 +245,9 @@ async function firebaseImpl() {
     async getAtt(id, u) { const x = await within(F.getDoc(d('sinaqAtt', id + '__' + (u || me.username)))); return x.exists() ? attOut(x.data()) : null; },
     async startAtt(id, dur, o) { await within(F.setDoc(d('sinaqAtt', id + '__' + me.username), { s: id, u: me.username, name: me.name, group: me.group, dur, o, a: {}, sub: false, start: F.serverTimestamp(), last: F.serverTimestamp() })); return this.getAtt(id); },
     async pingAtt(id) { const t0 = now(); await within(F.updateDoc(d('sinaqAtt', id + '__' + me.username), { last: F.serverTimestamp() })); const t1 = now(), a = await this.getAtt(id); SKEW = a.last - (t0 + t1) / 2; return a; },
-    saveAns: (id, patch) => F.updateDoc(d('sinaqAtt', id + '__' + me.username), Object.fromEntries(Object.entries(patch).map(([k, v]) => ['a.' + k, v]))),
+    saveAns: (id, patch, qt) => noQt(qt, x => F.updateDoc(d('sinaqAtt', id + '__' + me.username), { ...Object.fromEntries(Object.entries(patch).map(([k, v]) => ['a.' + k, v])), ...x })),
     // cavablar və təhvil bir yazıda gedir: ya hamısı çatır, ya heç biri
-    submitAtt: (id, patch = {}) => F.updateDoc(d('sinaqAtt', id + '__' + me.username), { ...Object.fromEntries(Object.entries(patch).map(([k, v]) => ['a.' + k, v])), sub: true, subAt: F.serverTimestamp() }),
+    submitAtt: (id, patch = {}, qt) => noQt(qt, x => F.updateDoc(d('sinaqAtt', id + '__' + me.username), { ...Object.fromEntries(Object.entries(patch).map(([k, v]) => ['a.' + k, v])), sub: true, subAt: F.serverTimestamp(), ...x })),
     lateAtt: (id, late) => within(F.updateDoc(d('sinaqAtt', id + '__' + me.username), { late, lateAt: F.serverTimestamp() })),
     markLeave: (id, p) => F.updateDoc(d('sinaqAtt', id + '__' + me.username), p),
     endAtt: (id, u) => within(F.updateDoc(d('sinaqAtt', id + '__' + u), { sub: true, subAt: F.serverTimestamp() })), // müəllim bitirir
@@ -364,9 +368,9 @@ function demoImpl() {
     getAtt: async (id, u) => { const a = T('sinaqAtt')[id + '__' + (u || me.username)]; return a ? cleanAtt(a) : null; },
     startAtt: async (id, dur, o) => { const a = { s: id, u: me.username, name: me.name, group: me.group, dur, o, a: {}, sub: false, start: now(), last: now() }; put('sinaqAtt', id + '__' + me.username, a); return a; },
     pingAtt: async (id) => { const k = id + '__' + me.username, a = T('sinaqAtt')[k]; if (a.sub || now() > a.start + (a.dur + 3) * 60e3) throw err('Vaxt bitib.'); a.last = now(); put('sinaqAtt', k, a); return cleanAtt(a); },
-    saveAns: async (id, patch) => { const k = id + '__' + me.username, a = T('sinaqAtt')[k]; if (a.sub || now() > a.start + (a.dur + 3) * 60e3) throw err('Vaxt bitib.'); a.a = { ...a.a, ...patch }; put('sinaqAtt', k, a); },
+    saveAns: async (id, patch, qt) => { const k = id + '__' + me.username, a = T('sinaqAtt')[k]; if (a.sub || now() > a.start + (a.dur + 3) * 60e3) throw err('Vaxt bitib.'); a.a = { ...a.a, ...patch }; if (qt) a.qt = qt; put('sinaqAtt', k, a); },
     lateAtt: async (id, late) => { const k = id + '__' + me.username, a = T('sinaqAtt')[k]; if (a.sub || a.late || now() <= a.start + (a.dur + 3) * 60e3) throw err('Olmaz.'); put('sinaqAtt', k, { ...a, late, lateAt: now() }); },
-    submitAtt: async (id, patch = {}) => { const k = id + '__' + me.username, a = T('sinaqAtt')[k]; if (a.sub || now() > a.start + (a.dur + 3) * 60e3) throw err('Vaxt bitib.'); a.a = { ...a.a, ...patch }; a.sub = true; a.subAt = now(); put('sinaqAtt', k, a); },
+    submitAtt: async (id, patch = {}, qt) => { const k = id + '__' + me.username, a = T('sinaqAtt')[k]; if (a.sub || now() > a.start + (a.dur + 3) * 60e3) throw err('Vaxt bitib.'); a.a = { ...a.a, ...patch }; if (qt) a.qt = qt; a.sub = true; a.subAt = now(); put('sinaqAtt', k, a); },
     markLeave: async (id, p) => { const k = id + '__' + me.username; put('sinaqAtt', k, { ...T('sinaqAtt')[k], ...p }); },
     endAtt: async (id, u) => put('sinaqAtt', id + '__' + u, { ...T('sinaqAtt')[id + '__' + u], sub: true, subAt: now() }),
     listAtt: async (id) => all('sinaqAtt').filter(a => a.s === id).map(cleanAtt),
