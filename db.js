@@ -224,6 +224,7 @@ async function firebaseImpl() {
     async getProgress() { const x = await F.getDoc(d('progress', me.username)); return x.exists() ? x.data() : {}; },
     saveProgress: (kid, p) => F.setDoc(d('progress', me.username), { k: { [kid]: { ...p, t: now() } }, seen: now(), name: me.name }, { merge: true }),
     // test bankının cavabları: yalnız yeniləri əlavə olunur
+    setNy: y => F.setDoc(d('progress', me.username), { ny: y, name: me.name }, { merge: true }),
     saveBank: (kid, m) => within(F.setDoc(d('progress', me.username), { bk: { [kid]: m }, seen: now(), name: me.name }, { merge: true })),
     listProgress: () => list('progress').then(a => a.map(cleanProg)),
     // --- sınaqlar
@@ -348,6 +349,7 @@ function demoImpl() {
     delKonspekt: async (id) => { del('konspekts', id); del('konspektData', id); del('konspektBank', id); },
     getProgress: async () => T('progress')[me.username] || {},
     saveProgress: async (kid, p) => { const o = T('progress')[me.username] || { k: {} }; o.k = { ...o.k, [kid]: { ...p, t: now() } }; o.seen = now(); o.name = me.name; put('progress', me.username, o); },
+    setNy: async y => { const o = T('progress')[me.username] || { k: {} }; put('progress', me.username, { ...o, ny: y, name: me.name }); },
     saveBank: async (kid, m) => { const o = T('progress')[me.username] || { k: {} }; o.bk = { ...o.bk, [kid]: { ...o.bk?.[kid], ...m } }; o.seen = now(); o.name = me.name; put('progress', me.username, o); },
     listProgress: async () => all('progress').map(cleanProg),
     // --- sınaqlar
