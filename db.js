@@ -65,13 +65,14 @@ async function devInfo() {
 async function deviceGate(getDev, putDev, getLog, putLog) {
   const dv = await devInfo(), devs = (await getDev())?.d || {}, L = (await getLog()) || {};
   let ok = true;
-  if (devs[dv.id]) await putDev(dv.id, { ...devs[dv.id], label: dv.label, last: now() });
+  // tanış cihazda yazılar arxada gedir, şagird gözləmir; yeni cihaz isə əvvəlcə qeydə alınmalıdır
+  if (devs[dv.id]) putDev(dv.id, { ...devs[dv.id], label: dv.label, last: now() }).catch(() => { });
   else if (Object.keys(devs).length < DEV_LIMIT) await putDev(dv.id, { label: dv.label, first: now(), last: now() });
   else ok = false;
   const e = L.e || [], p = e[e.length - 1];
   if (!ok || !p || p.id !== dv.id || !p.ok || now() - p.t > 30 * 60e3) {
     e.push({ t: now(), id: dv.id, label: dv.label, ok });
-    await putLog({ e: e.slice(-40), ...(ok ? {} : { alert: now() }) });
+    const w = putLog({ e: e.slice(-40), ...(ok ? {} : { alert: now() }) }); if (ok) w.catch(() => { }); else await w;
   }
   return ok;
 }
@@ -121,13 +122,16 @@ async function firebaseImpl() {
     onUser(cb) {
       A.onAuthStateChanged(auth, async u => {
         if (!u) { me = null; return cb(null); }
+        // bu cihazda sonuncu şagirdin adı məlumdursa, sənədləri eyni anda istənir (serverə bir gediş az)
+        const G = n => { const x = { n, s: F.getDoc(d('students', n)), d: F.getDoc(d('devices', n)), l: F.getDoc(d('logs', n)) }; [x.s, x.d, x.l].forEach(p => p.catch(() => { })); return x; };
         try {
+          let hint = ''; try { hint = JSON.parse(localStorage.getItem('kp_home') || '{}').u || ''; } catch (e) { } const H = hint ? G(hint) : null;
           const [ad, m] = await Promise.all([F.getDoc(d('admins', u.uid)), F.getDoc(d('uids', u.uid)).catch(e => ({ e }))]);
           if (ad.exists()) { me = { role: 'admin', uid: u.uid, email: u.email, name: 'Rəhman Şərifov' }; return cb(me); }
           if (m.e) throw m.e;
           if (!m.exists()) { await A.signOut(auth); return cb(null, 'Bu hesab aktiv deyil.'); }
-          const username = m.data().username, pd = F.getDoc(d('devices', username)), pl = F.getDoc(d('logs', username)); pd.catch(() => { }); pl.catch(() => { });
-          const s = await F.getDoc(d('students', username));
+          const username = m.data().username, { s: ps, d: pd, l: pl } = H?.n === username ? H : G(username);
+          const s = await ps;
           if (!s.exists() || !s.data().active) { await A.signOut(auth); return cb(null, 'Hesabınız müəllim tərəfindən dayandırılıb.'); }
           const ok = await deviceGate(async () => (await pd).data(), (id, v) => F.setDoc(d('devices', username), { d: { [id]: v } }, { merge: true }),
             async () => (await pl).data(), v => F.setDoc(d('logs', username), v, { merge: true }));
@@ -135,7 +139,7 @@ async function firebaseImpl() {
           // server saatı: telefonun saatı səhv olsa da sınaq vaxtı düzgün hesablansın
           SKP = (async () => { try { const t0 = now(); await within(F.setDoc(d('devices', username), { ts: F.serverTimestamp() }, { merge: true }), 8000); const t1 = now(), x = (await F.getDoc(d('devices', username))).data(); if (x?.ts) SKEW = ms(x.ts) - (t0 + t1) / 2; } catch (e) { } })();
           me = { role: 'student', uid: u.uid, username, ...s.data() }; delete me.pw; cb(me);
-        } catch (e) { cb(null, azAuthError(e).message); }
+        } catch (e) { cb(null, azAuthError(e).message, /unavailable|network|deadline/.test(e?.code || '')); }
       });
     },
     async loginStudent(username, pw) {
@@ -439,4 +443,7 @@ function cached(a) {
   fix('saveSinaq', 'listSinaq', x => x[0].id, x => ({ ...x[0], split: x[0].updated, chk: x[0].updated }));
   return a;
 }
-export const api = cached(DEMO ? (await loadDemo(), demoImpl()) : await firebaseImpl());
+// ana səhifə Firebase-i gözləmədən açılsın deyə: hazır olana qədər çağırışlar növbədə durur, sonra birbaşa gedir
+let IMPL = null; const implP = (DEMO ? loadDemo().then(demoImpl) : firebaseImpl()).then(a => IMPL = cached(a)); implP.catch(() => { });
+export const apiReady = implP;
+export const api = new Proxy({}, { get: (_, k) => IMPL ? IMPL[k] : k === 'then' ? undefined : (...x) => implP.then(a => a[k]?.(...x)) });

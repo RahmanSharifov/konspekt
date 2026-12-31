@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=125';
+import { unitNum, hasUnit } from './units.js?v=126';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -50,7 +50,7 @@ export function initSinaq(C) {
     await Promise.all(U.map(async i => { try { const m = await A0.sinaqMeta(i); if (!m) return; NW.set(i, m.nw === 0); S[i] = m.nw === 0 ? 1 : 0; } catch (e) { } }));
     try { localStorage.setItem('kp_nw', JSON.stringify(S)); } catch (e) { }
   };
-  const api = { ...A0,
+  const OV = {
     listSinaq: async () => { const l = await A0.listSinaq(); l.forEach(m => NW.set(m.id, m.nw === 0)); return l; },
     getAtt: async (id, u) => { const a = await A0.getAtt(id, u); if (a) await needAuto([id]); return fixA(a); },
     listAtt: async (id, fresh) => { const A = await A0.listAtt(id, fresh); if (A.length) await needAuto([id]); return A.map(fixA); },
@@ -58,6 +58,7 @@ export function initSinaq(C) {
     delAtt: (id, ...x) => { unquiet(id); return A0.delAtt(id, ...x); },
     listAttNew: async (n, fresh) => { const A = await A0.listAttNew(n, fresh); await needAuto(A.map(a => a.s)); return A.map(fixA); },
     listAttU: async (u, fresh) => { const A = await A0.listAttU(u, fresh); await needAuto(A.filter(a => !a.ok && isDone(a)).map(a => a.s)); return A.map(fixA); } };
+  const api = new Proxy(OV, { get: (t, k) => k in t ? t[k] : A0[k] });
   // şagirdin bütün cəhdləri bir sorğu ilə (hər sınaq üçün ayrıca yox)
   const myAtts = async L => { try { return Object.fromEntries((await api.listAttU(C.me().username)).map(a => [a.s, a])); } catch (e) { return Object.fromEntries(await Promise.all(L.map(async m => [m.id, await api.getAtt(m.id).catch(() => null)]))); } };
   // həllər ayrıca saxlanır: müəllimə həmişə, şagirdə yalnız cavablar açılanda qoşulur

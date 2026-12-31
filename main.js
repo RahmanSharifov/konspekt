@@ -1,15 +1,15 @@
-import * as DB from './db.js?v=125';
+import * as DB from './db.js?v=126';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq, EX } from './sinaq.js?v=125';
-import { initTeach } from './live.js?v=125';
-import { initCanli } from './canli.js?v=125';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=125';
+import { initSinaq, EX } from './sinaq.js?v=126';
+import { initTeach } from './live.js?v=126';
+import { initCanli } from './canli.js?v=126';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=126';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=125'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=126'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '125';
+const VER = '126';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,19 +73,27 @@ const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" str
 let loginMsg = '';
 // şagirdin ana səhifəsi: son nüsxə dərhal görünür, arxada yenilənir
 let FRESH = null;
-const HOME = {
-  get(u) { try { const h = JSON.parse(localStorage.getItem('kp_home')); return h && h.u === u.username && h.g === u.group && h.VER === VER ? h : null; } catch (e) { return null; } },
-  put(u, D) { try { localStorage.setItem('kp_home', JSON.stringify({ u: u.username, g: u.group, VER, G: GROUPS, P: PROG, K: D.K, sns: D.sns })); } catch (e) { } },
-  clear() { try { localStorage.removeItem('kp_home'); } catch (e) { } }
+const HV = 2, HOME = { // HV: yalnız saxlanan məlumatın quruluşu dəyişəndə artırılır (hər versiyada yox)
+  last() { try { const h = JSON.parse(localStorage.getItem('kp_home')); return h && h.HV === HV && h.u && h.n ? h : null; } catch (e) { return null; } },
+  get(u) { const h = this.last(); return h && h.u === u.username && h.g === u.group ? h : null; },
+  put(u, D) { try { localStorage.setItem('kp_home', JSON.stringify({ u: u.username, n: u.name, g: u.group, HV, G: GROUPS, P: PROG, K: D.K, sns: D.sns })); } catch (e) { } },
+  clear() { try { localStorage.removeItem('kp_home'); localStorage.removeItem('kp_snap'); } catch (e) { } }
 };
-async function refreshHome(u, h) {
+// BOOT: hesab yoxlanılana qədər son nüsxədən göstərilən şagird; OFFL: internet yoxdur
+let BOOT = null, OFFL = false; const simple = () => /^(dersler|men)?$/.test(location.hash.slice(1));
+async function refreshHome(u) {
   await FRESH; let D; try { D = await sData(true); } catch (e) { return; }
   if (ME !== u) return;
-  const v = student.last, same = JSON.stringify([h.K, h.sns, h.G, h.P]) === JSON.stringify([D.K, D.sns, GROUPS, PROG]);
-  if (!same && document.body.classList.contains('uh') && v && v !== 'sinaqlar') student(v);
+  const v = student.last; // dəyişiklik varsa, səssiz yerinə qoyulur; yoxdursa, səhifəyə toxunulmur
+  if (document.body.classList.contains('uh') && simple() && v && v !== 'sinaqlar') student(v, true);
 }
-api.onUser(async (u, msg) => {
+const onUser = async (u, msg, net) => {
+  const bt = BOOT; BOOT = null;
+  if (!u && net && bt) { // internet yoxdur: hesabdan çıxarmırıq, son nüsxə qalır
+    BOOT = bt; OFFL = true; toast('İnternet yoxdur. Yadda qalan dərslər açılır.'); addEventListener('online', () => location.reload(), { once: true }); if (!simple()) route(); return;
+  }
   if (u?.role !== 'admin') liveStop();
+  if (u?.role !== 'student') HOME.clear();
   ME = u; loginMsg = msg || ''; window.KPB?.init(u?.role === 'student' ? u.username : null, { load: () => api.getProgress(), save: (k, m) => api.saveBank(k, m) });
   $('#homeBtn').hidden = $('#outBtn').hidden = !u;
   $('#who').textContent = u ? u.name : 'Rəhman Şərifov';
@@ -94,12 +102,13 @@ api.onUser(async (u, msg) => {
       const h = HOME.get(u); SDATA = null; PROG = {}; GROUPS = [];
       // irəliləyişin təzəsi gəlməmiş dərs açılmır (köhnə nüsxə yenisini əvəz etməsin)
       FRESH = Promise.all([api.listGroups().then(g => { GROUPS = sortG(g); }).catch(() => { }), api.getProgress().then(p => { if (ME !== u) return; PROG = p.k || {}; window.KPB?.cloud(p.bk); }).catch(() => { })]);
-      if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns }; colorK(h.K); refreshHome(u, h); } else await FRESH;
+      if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns }; colorK(h.K); refreshHome(u); } else { api.myKonspekts().catch(() => { }); api.listSinaq().catch(() => { }); await FRESH; }
     } else { FRESH = null; HOME.clear(); if (/^#?(admin-k)?$/.test(location.hash)) api.listKonspekts().catch(() => { }); try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; } }
   }
   LT.user(u); CN.user(u);
-  route();
-});
+  // ana səhifə artıq göstərilibsə, yenidən çəkilmir
+  if (bt && u?.role === 'student' && bt.username === u.username && bt.group === u.group && simple() && document.body.classList.contains('uh')) newYear(u); else route();
+};
 
 function loginView(tab = 0, msg = loginMsg) {
   setMode(false);
@@ -124,11 +133,14 @@ function loginView(tab = 0, msg = loginMsg) {
 async function route() {
   if (ME === null) return loginView();
   const h = location.hash.slice(1);
+  if (ME === BOOT && !simple() && !(OFFL && /^k-/.test(h))) { // hesab yoxlanılır: bir anlıq gözləyirik
+    setMode(false); app.innerHTML = OFFL ? '<div class="empty">İnternet yoxdur. Qoşulanda bu bölmə açılacaq.<br><br><button class="btn" data-lib><i class="bk"></i>Geri</button></div>' : '<div class="upg" style="padding-top:26px"><div class="skl" style="height:54px"></div><div class="skl" style="height:210px"></div></div>'; return;
+  }
   const sm = h.match(/^s-([a-z0-9-]+)$/);
   if (sm) { if (ME.role !== 'admin') { await api.ready?.(); if (location.hash.slice(1) !== h) return; } return SX.exam(sm[1]); }
   SX.leave(); CN.leave();
   if (h === 'ekran' && ME.role === 'admin') return CN.screen();
-  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=125').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
+  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=126').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
   if (ME.role !== 'admin' && h === 'canli') return CN.mine();
   { const c = h.match(/^canli-([a-z0-9]+)$/); if (c && ME.role !== 'admin') return CN.solve(c[1]); }
   if (h === 'sehv' && ME.role !== 'admin') return SX.mistakes();
@@ -164,7 +176,7 @@ let pt = null;
 window.onKProgress = (kid, S) => {
   if (ME?.role !== 'student') return;
   PROG[kid] = { done: S.done, best: S.best, ...(S.v ? { v: S.v } : {}) };
-  clearTimeout(pt); pt = setTimeout(async () => { try { await api.saveProgress(kid, PROG[kid]); } catch (e) { } pt = null; }, 1500);
+  clearTimeout(pt); pt = setTimeout(async () => { if (SDATA?.u === ME?.username) HOME.put(ME, SDATA); try { await api.saveProgress(kid, PROG[kid]); } catch (e) { } pt = null; }, 1500);
 };
 
 // ---------- şagird ----------
@@ -172,16 +184,17 @@ const secTotal = k => { let loc = {}; try { loc = JSON.parse(localStorage.getIte
 const NAV = [['ana', 'Ana', 'home', ''], ['dersler', 'Dərslər', 'ders', 'dersler'], ['sinaqlar', 'Sınaqlar', 'sinaq', 'sinaqlar'], ['men', 'Mən', 'men', 'men']];
 let SDATA = null;
 async function sData(fresh) {
-  if (!fresh && SDATA && SDATA.u === ME.username && Date.now() - SDATA.t < 30e3) return SDATA;
+  if (!fresh && SDATA && SDATA.u === ME.username && (ME === BOOT || Date.now() - SDATA.t < 30e3)) return SDATA;
   const [ks, sns] = await Promise.all([api.myKonspekts(), SX.mySinaqs().catch(() => [])]);
   const K = sortK(ks.filter(k => (k.groups || []).includes(ME.group))), u = ME;
   colorK(K); SDATA = { u: u.username, t: Date.now(), K, sns }; HOME.put(u, SDATA);
   return SDATA;
 }
 function colorK(K) { const n = { info: 0, alq: 0, py: 0 }; let pg = null; K.forEach(k => { const c = catOf(k); if (k.part && k.part.g === pg?.g) { KCOL[k.id] = pg.c; return; } KCOL[k.id] = c === 'py' ? 3 + n.py * 3 : c === 'alq' ? 1 + n.alq * 2 : n.info; n[c]++; pg = k.part ? { g: k.part.g, c: KCOL[k.id] } : null; }); }
-async function student(view) {
+async function student(view, quiet) {
   const my = ++DRAW, keep = document.body.classList.contains('uh') && $('#unav');
-  if (!keep) { setMode(false); document.body.classList.add('uh'); app.innerHTML = '<div class="upg" style="padding-top:26px"><div class="skl" style="height:54px"></div><div class="skl" style="height:210px"></div><div class="skl"></div></div>'; const nv = document.createElement('nav'); nv.id = 'unav'; nv.className = 'unav'; nv.setAttribute('aria-label', 'Bölmələr'); nv.innerHTML = NAV.map(([v, t, ic]) => `<button data-v="${v}" aria-label="${t}">${IC[ic]}<span>${t}</span></button>`).join(''); document.body.append(nv); nv.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const h = NAV.find(x => x[0] === b.dataset.v)[3]; if (location.hash.slice(1) === h) scrollTo({ top: 0, behavior: 'smooth' }); else location.hash = h; }); }
+  if (!keep) { setMode(false); document.body.classList.add('uh'); app.innerHTML = '<div class="upg" style="padding-top:26px"><div class="skl" style="height:54px"></div><div class="skl" style="height:210px"></div><div class="skl"></div></div>'; const nv = document.createElement('nav'); nv.id = 'unav'; nv.className = 'unav'; nv.setAttribute('aria-label', 'Bölmələr'); nv.innerHTML = NAV.map(([v, t, ic]) => `<button data-v="${v}" aria-label="${t}">${IC[ic]}<span>${t}</span></button>`).join(''); document.body.append(nv); }
+  $('#unav').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const h = NAV.find(x => x[0] === b.dataset.v)[3]; if (location.hash.slice(1) === h) scrollTo({ top: 0, behavior: 'smooth' }); else location.hash = h; });
   $('#unav').querySelectorAll('[data-v]').forEach(b => { const on = b.dataset.v === view; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   BACK = NAV.find(x => x[0] === view)[3];
   let D; try { D = await sData(); } catch (e) { if (my === DRAW) app.innerHTML = `<div class="upg" style="padding-top:26px"><div class="err">${E(e.message)}</div></div>`; return; }
@@ -191,35 +204,43 @@ async function student(view) {
   const cover = k => { const v = pc(k); return `<button class="ucv" data-k="${E(k.id)}" style="${col(k)}">${art(artOf(k), palOf(KCOL[k.id]))}${v >= 100 ? '<span class="ok" title="Oxunub">✓</span>' : ''}${hisse(k)}<b>${E(k.title)}</b><small>${v >= 100 ? 'Oxunub' : v ? v + '% oxunub' : (k.test ? k.test + ' sual' : (k.secCount || 0) + ' bölmə')}</small><span class="pr"><i style="width:${v}%"></i></span></button>`; };
   const head = (t, p) => `<header class="uhd"><div><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</div>${view === 'men' ? '' : `<button class="uav" data-me aria-label="Profilim">${E((ME.name || '?')[0])}</button>`}</header>`;
   const none = t => `<div class="upg"><div class="empty">${t}</div></div>`;
+  const draw = html => {
+    const c = app.firstElementChild; if (c?.dataset.st === view && student.html === html) return;
+    const X = quiet ? [...app.querySelectorAll('.urow')].map(x => x.scrollLeft) : [], y = scrollY;
+    app.innerHTML = `<div class="${quiet ? '' : 'fade'}" data-st="${view}">${html}</div>`; student.html = html;
+    if (quiet) { app.querySelectorAll('.urow').forEach((x, i) => { x.scrollLeft = X[i] || 0; }); scrollTo(0, y); }
+  };
   if (view === 'ana') {
     const P = K.map(k => ({ k, v: pc(k) })), nx = P.filter(x => x.v > 0 && x.v < 100).sort((a, b) => b.v - a.v)[0] || P.find(x => !x.v), of = c => K.filter(k => catOf(k) === c);
     const shelf = (t, v, html, n) => `<div class="ush"><h2>${t}</h2><button data-all="${v}">Hamısı</button></div><div class="urow">${html}</div>`;
-    app.innerHTML = `<div class="fade">${head('Salam, ' + E(ME.name.split(' ')[0]), nx ? (nx.v ? 'Qaldığın yerdən davam et' : 'Yeni dərsə başla') : '')}
+    draw(`${head('Salam, ' + E(ME.name.split(' ')[0]), nx ? (nx.v ? 'Qaldığın yerdən davam et' : 'Yeni dərsə başla') : '')}
       ${nx ? `<button class="ucon" data-k="${E(nx.k.id)}" style="${col(nx.k)}">${art(artOf(nx.k), palOf(KCOL[nx.k.id]))}<small>${nx.v ? nx.v + '% oxunub' : (nx.k.test ? nx.k.test + ' sual' : (nx.k.secCount || 0) + ' bölmə')}${nx.k.part ? `, ${nx.k.part.n}-ci hissə` : ''}</small><b>${E(nx.k.title)}</b><span class="pl">${IC.play}${nx.v ? 'Davam et' : 'Başla'}</span><span class="pr"><i style="width:${nx.v}%"></i></span></button>` : ''}
       ${of('info').length ? shelf('İnformatika', 'info', of('info').map(cover).join('')) : ''}
       ${sns.length ? shelf('Sınaqlar', 'sn', sns.slice(0, 8).map(m => `<button class="uxc" data-s="${E(m.id)}"><em>${m.no ? '№' + E(m.no) : '★'}</em><b>${E(m.title)}</b><small>${m.nq || 30} sual, ${m.dur} dəqiqə</small></button>`).join('')) : ''}
       ${of('alq').length ? shelf('Alqoritm', 'alq', of('alq').map(cover).join('')) : ''}
       ${of('py').length ? shelf('Python', 'py', of('py').map(cover).join('')) : ''}
-      ${!K.length && !sns.length ? none('Hələ sənə dərs açılmayıb.<br>Müəllim açan kimi burada görünəcək.') : ''}</div>`;
+      ${!K.length && !sns.length ? none('Hələ sənə dərs açılmayıb.<br>Müəllim açan kimi burada görünəcək.') : ''}`);
   } else if (view === 'dersler') {
     const cs = CATS.filter(([c]) => K.some(k => catOf(k) === c)); let c = localStorage.getItem('kp_cat'); if (!cs.some(x => x[0] === c)) c = cs[0]?.[0];
     const list = K.filter(k => catOf(k) === c);
-    app.innerHTML = `<div class="fade">${head('Dərslər', K.length ? `${K.filter(k => pc(k) >= 100).length} / ${K.length} dərs tam oxunub` : '')}${cs.length > 1 ? `<div class="useg">${cs.map(([x, t]) => `<button data-c="${x}" class="${x === c ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${list.length ? `<div class="ugr">${list.map(cover).join('')}</div>` : none('Hələ sənə dərs açılmayıb.')}</div>`;
+    draw(`${head('Dərslər', K.length ? `${K.filter(k => pc(k) >= 100).length} / ${K.length} dərs tam oxunub` : '')}${cs.length > 1 ? `<div class="useg">${cs.map(([x, t]) => `<button data-c="${x}" class="${x === c ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${list.length ? `<div class="ugr">${list.map(cover).join('')}</div>` : none('Hələ sənə dərs açılmayıb.')}`);
     app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { localStorage.setItem('kp_cat', b.dataset.c); student('dersler'); });
   } else if (view === 'sinaqlar') {
     app.innerHTML = `<div class="fade">${head('Sınaqlar', '')}<div class="upg" id="sxl"></div></div>`; SX.studentList($('#sxl'));
   } else {
     const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-    app.innerHTML = `<div class="fade">${head(E(ME.name), E(gName(ME.group)))}<div class="ume"><div><b>${K.filter(k => pc(k) >= 100).length}</b><small>bitən dərs</small></div><div><b>${K.reduce((a, k) => a + secTotal(k), 0)}</b><small>oxunan bölmə</small></div><div><b>${sns.length}</b><small>açıq sınaq</small></div></div>
-      <div class="uls">${sns.length || K.some(k => k.hasBank && (k.bankGroups || []).includes(ME.group)) ? `<button data-a="sehv">${IC.sehv}<span>Səhvlərim<br><small>Toplunun çətin sualları və sınaq səhvləri</small></span>${IC.go}</button>` : ''}<button data-a="canli">${IC.ders}<span>Canlı proqramlaşdırma<br><small>Dərsdəki suallar, həllərin və balların</small></span>${IC.go}</button><button data-a="th">${dark ? IC.sun : IC.moon}<span>${dark ? 'Açıq rejimə keç' : 'Tünd rejimə keç'}</span></button><button data-a="out" class="q">${IC.out}<span>Hesabdan çıx</span></button></div></div>`;
+    draw(`${head(E(ME.name), E(gName(ME.group)))}<div class="ume"><div><b>${K.filter(k => pc(k) >= 100).length}</b><small>bitən dərs</small></div><div><b>${K.reduce((a, k) => a + secTotal(k), 0)}</b><small>oxunan bölmə</small></div><div><b>${sns.length}</b><small>açıq sınaq</small></div></div>
+      <div class="uls">${sns.length || K.some(k => k.hasBank && (k.bankGroups || []).includes(ME.group)) ? `<button data-a="sehv">${IC.sehv}<span>Səhvlərim<br><small>Toplunun çətin sualları və sınaq səhvləri</small></span>${IC.go}</button>` : ''}<button data-a="canli">${IC.ders}<span>Canlı proqramlaşdırma<br><small>Dərsdəki suallar, həllərin və balların</small></span>${IC.go}</button><button data-a="th">${dark ? IC.sun : IC.moon}<span>${dark ? 'Açıq rejimə keç' : 'Tünd rejimə keç'}</span></button><button data-a="out" class="q">${IC.out}<span>Hesabdan çıx</span></button></div>`);
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; if (a === 'sehv') location.hash = 'sehv'; else if (a === 'canli') location.hash = 'canli'; else if (a === 'th') { $('#thBtn').click(); student('men'); } else $('#outBtn').click(); });
   }
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
   app.querySelectorAll('.uxc[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
   app.querySelectorAll('[data-me]').forEach(b => b.onclick = () => location.hash = 'men');
   app.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { const v = b.dataset.all; if (v === 'sn') location.hash = 'sinaqlar'; else { localStorage.setItem('kp_cat', v); location.hash = 'dersler'; } });
-  if (!keep || student.last !== view) scrollTo(0, 0); student.last = view;
-  newYear(ME);
+  if (!quiet && (!keep || student.last !== view)) scrollTo(0, 0); student.last = view;
+  // növbəti açılışda ilk anda görünən nüsxə (index.html özü qoyur)
+  if (view === 'ana') try { localStorage.setItem('kp_snap', JSON.stringify({ h: student.html, n: $('#unav').outerHTML })); } catch (e) { }
+  if (ME !== BOOT) newYear(ME);
 }
 // yeni il təbriki: 31 dekabr – 10 yanvar, hər şagirdə bir dəfə (nişan həm telefonda, həm buludda)
 let NYT = '';
@@ -229,7 +250,7 @@ async function newYear(u) {
   NYT = u.username; const keep = () => { try { localStorage.setItem(k, '1'); } catch (e) { } };
   try {
     await FRESH; const p = await api.getProgress().catch(() => ({})); if (p.ny === 2027) return keep();
-    const { greet } = await import('./yeniil.js?v=125');
+    const { greet } = await import('./yeniil.js?v=126');
     if (ME !== u || !document.body.classList.contains('uh') || document.querySelector('.mask,.gate')) { NYT = ''; return; }
     greet(u.name.split(' ')[0], () => { keep(); api.setNy?.(2027).catch(() => { }); });
   } catch (e) { NYT = ''; }
@@ -578,3 +599,15 @@ function liveDraw() {
   el.querySelectorAll('[data-lk]').forEach(b => b.querySelector('[data-go]').onclick = async e => { const [s, u] = b.dataset.lk.split('~'), a = A.find(x => x.s === s && x.u === u); busy(e.currentTarget, true); try { await SX.allow(s, u, a.lv); } catch (er) { toast(er.message); liveDraw(); } });
   el.querySelector('#livet').onclick = () => { LIVE.open = !LIVE.open; liveDraw(); };
 }
+
+// ---------- başlanğıc: son nüsxə dərhal, hesab yoxlaması arxada ----------
+{
+  const h = HOME.last();
+  if (h && simple()) {
+    BOOT = ME = { role: 'student', username: h.u, name: h.n, group: h.g }; GROUPS = h.G || []; PROG = h.P || {}; SDATA = { u: h.u, t: Date.now(), K: h.K || [], sns: h.sns || [] }; colorK(SDATA.K);
+    if (window.KP_SNAP && location.hash.length < 2) { student.html = window.KP_SNAP; student.last = 'ana'; }
+    student(NAV.find(x => x[3] === location.hash.slice(1))?.[0] || 'ana', !!window.KP_SNAP);
+  } else if (window.KP_SNAP) { document.body.classList.remove('uh'); $('#unav')?.remove(); app.innerHTML = ''; }
+}
+api.onUser(onUser);
+DB.apiReady.catch(() => { if (ME === BOOT && BOOT) onUser(null, '', true); else app.innerHTML = '<div class="empty">Proqram yüklənmədi. İnterneti yoxlayıb səhifəni yeniləyin.</div>'; });
