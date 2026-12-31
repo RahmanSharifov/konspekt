@@ -9,7 +9,7 @@ document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
 if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=123'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '123';
+const VER = '124';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -128,6 +128,7 @@ async function route() {
   if (sm) { if (ME.role !== 'admin') { await api.ready?.(); if (location.hash.slice(1) !== h) return; } return SX.exam(sm[1]); }
   SX.leave(); CN.leave();
   if (h === 'ekran' && ME.role === 'admin') return CN.screen();
+  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=123').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
   if (ME.role !== 'admin' && h === 'canli') return CN.mine();
   { const c = h.match(/^canli-([a-z0-9]+)$/); if (c && ME.role !== 'admin') return CN.solve(c[1]); }
   if (h === 'sehv' && ME.role !== 'admin') return SX.mistakes();
@@ -218,6 +219,20 @@ async function student(view) {
   app.querySelectorAll('[data-me]').forEach(b => b.onclick = () => location.hash = 'men');
   app.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { const v = b.dataset.all; if (v === 'sn') location.hash = 'sinaqlar'; else { localStorage.setItem('kp_cat', v); location.hash = 'dersler'; } });
   if (!keep || student.last !== view) scrollTo(0, 0); student.last = view;
+  newYear(ME);
+}
+// yeni il təbriki: 31 dekabr – 10 yanvar, hər şagirdə bir dəfə (nişan həm telefonda, həm buludda)
+let NYT = '';
+async function newYear(u) {
+  const t = Date.now(), k = 'kp_ny_' + u.username; if (NYT === u.username || t < +new Date(2026, 11, 31) || t >= +new Date(2027, 0, 11)) return;
+  try { if (localStorage.getItem(k)) return; } catch (e) { }
+  NYT = u.username; const keep = () => { try { localStorage.setItem(k, '1'); } catch (e) { } };
+  try {
+    await FRESH; const p = await api.getProgress().catch(() => ({})); if (p.ny === 2027) return keep();
+    const { greet } = await import('./yeniil.js?v=123');
+    if (ME !== u || !document.body.classList.contains('uh') || document.querySelector('.mask,.gate')) { NYT = ''; return; }
+    greet(u.name.split(' ')[0], () => { keep(); api.setNy?.(2027).catch(() => { }); });
+  } catch (e) { NYT = ''; }
 }
 
 // ---------- müəllim paneli ----------
@@ -506,7 +521,7 @@ async function aRes(el) {
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // yeni versiya çıxıbsa: təzə açılıbsa dərhal, işləyirsə növbəti keçiddə yenilənir; sınaqda və dərsin içində heç vaxt
   let nv = null, used = false; const t0 = Date.now(), SW = navigator.serviceWorker;
-  const busyNow = () => pt || window.KPB?.pending() || /^#(s|k)-/.test(location.hash) || document.querySelector('.mask,.gate') || (document.activeElement?.matches?.('input,textarea') && document.activeElement.value);
+  const busyNow = () => pt || window.KPB?.pending() || /^#(s|k)-/.test(location.hash) || document.querySelector('.mask,.gate,.nyr') || (document.activeElement?.matches?.('input,textarea') && document.activeElement.value);
   const up = () => { if (!nv || busyNow()) return; try { if (sessionStorage.kp_up === nv) return; sessionStorage.kp_up = nv; } catch (e) { return; } location.reload(); };
   ['pointerdown', 'keydown'].forEach(e => addEventListener(e, () => { used = true; }, { once: true, capture: true }));
   SW.addEventListener('message', e => { const v = e.data?.kpv; if (!v || v === 'kp-v' + VER) return; nv = v; if (!used && Date.now() - t0 < 15e3) up(); });
