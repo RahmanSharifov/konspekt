@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=123';
+import { unitNum, hasUnit } from './units.js?v=125';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -725,12 +725,16 @@ export function initSinaq(C) {
     }
     draw();
   }
+  // AI düyməsi görünməyəndə səbəbi yerindəcə yazılır; yandırmaq yalnız müəllimin düyməsi ilə
+  const aiOff = m => `<div class="msg aioff"><span><b>AI yoxlaması bu sınaqda söndürülüb.</b> Yandırsanız, şəkli olan suallarda “AI ilə yoxla” düyməsi çıxacaq. Balı yenə siz təsdiqləyirsiniz.</span><button class="btn" data-aion>Yandır</button></div>`;
+  const aiOn = (el, m, then) => { const b = el.querySelector('[data-aion]'); if (b) b.onclick = async () => { busy(b, true); try { await api.updateSinaq(m.id, { ai: true }); m.ai = true; toast('Bu sınaqda AI yoxlamasına icazə verildi ✓'); then(); } catch (e) { busy(b, false); toast(e.message); } }; };
+  const noImg = AI => `<p class="mt">Şəkil yüklənməyib${AI ? ', ona görə AI bu sualı yoxlaya bilmir' : ''}.</p>`;
   async function grade(el, id, u) {
     const [ML0, Q, key, att, imgs, all, mine] = await Promise.all([api.listSinaq(), api.getSinaqQ(id), api.getSinaqKey(id), api.getAtt(id, u), api.listImg(id, u), api.listAtt(id).catch(() => []), api.listAttU(u).catch(() => [])]);
     const meta = ML0.find(m => m.id === id);
     if (!att) { el.innerHTML = '<div class="err">Cəhd tapılmadı.</div>'; return; }
     const GA = all.filter(a => a.group === att.group && isDone(a)), gsec = GA.length > 1 ? secGroup(Q, key, GA) : null, grk = buildRank(Q, key, all).g[att.group], pv = isDone(att) && meta ? await prevOf(meta, att, ML0, mine) : null; let QS = null;
-    const TA = all.filter(a => a.qt && isDone(a)), g = { ...(att.g || {}) }, W = Q.filter(q => kind(q) === 'w'), AI = meta?.ai && W.length && isDone(att) ? C.ai().ctx({ id, u, W, imgs, sols: () => withSol(id, Q) }) : null;
+    const TA = all.filter(a => a.qt && isDone(a)), g = { ...(att.g || {}) }, W = Q.filter(q => kind(q) === 'w'), mkAI = () => meta?.ai && W.length && isDone(att) ? C.ai().ctx({ id, u, W, imgs, sols: () => withSol(id, Q) }) : null; let AI = mkAI();
     const draw = () => {
       const S = score(Q, key, { ...att, g });
       el.innerHTML = `<div class="ah"><h2>${E(att.name || u)}</h2><a class="btn g" href="#admin-x${sessionStorage.getItem('kp_sn') === id + '~' + u ? '~sn' : '-' + E(id)}" aria-label="Geri"><i class="bk"></i>Geri</a></div>
@@ -742,16 +746,17 @@ export function initSinaq(C) {
         <div class="tw" style="margin:8px 0"><table class="t"><tr><th>№</th><th>Vaxtında</th><th>Gec gələn</th><th>Düzgün</th></tr>${Q.filter(q => q.n in att.late).map(q => `<tr><td>${q.n}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(ansText(q, att.late[q.n]))}</td><td>${E(keyText(q, key))}</td></tr>`).join('')}</table></div>
         <small>Diqqət: gecikmə uzundursa, şagird cavabları başqasından öyrənmiş də ola bilər.</small><div class="row" style="gap:8px;margin-top:8px"><button class="btn" id="ltok">✓ Qəbul et</button><button class="btn g" id="ltno">✕ Sayma</button></div></div>` : ''}
       ${W.length ? `<div class="ah" style="margin:16px 0 8px"><h3>Yazılı suallar</h3>${AI ? '<div data-aia></div>' : ''}</div>`: '<div class="msg ok" style="margin-top:12px">✓ Bu sınaqda yazılı sual yoxdur — bal avtomatik hesablanır, təsdiq lazım deyil.</div>'}
+      ${W.length && meta && !meta.ai && isDone(att) && !att.ok ? aiOff(meta) : ''}
       ${W.length && !isDone(att) ? '<div class="msg" id="sxwait" style="margin-bottom:12px"><b>Şagird hələ yazır.</b> Sınağı təhvil verəndə və ya vaxt bitəndə qiymətləndirmə burada özü açılacaq.</div>' : ''}
       ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span>${att.qt?.[q.n]?.[0] ? `<span class="mt">ekranda ${EX.dur(att.qt[q.n][0])}</span>` : ''}</div><div class="sxqt">${q.h}</div>
-        ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
+        ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : noImg(AI)}
         ${AI ? `<div data-ai="${q.n}"></div>` : ''}${isDone(att) ? `<div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${solHTML(q)}</div>`; }).join('')}
       ${W.length ? `${isDone(att) ? '<button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>' : ''}${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}` : ''}
       <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Bölmə</th><th>Düzgün cavab</th><th>Şagirdin cavabı</th><th></th>${att.qt ? '<th>Vaxt</th>' : ''}</tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr data-xq="${q.n}" class="xqr"><td>${q.n}</td><td class="xqt">${E(TOPICS[topicOf(q)])}</td><td>${E(keyText(q, key))}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td>${att.qt ? `<td class="qtc">${qtCell(att, q.n, QTM.med(TA, q.n, att), S.per[q.n] === 1)}</td>` : ''}</tr>`).join('')}</table></div>${att.qt ? '<p class="mt" style="margin:8px 0 0">Vaxt sualın ekranda açıq qaldığı müddətdir, çıxışlar buraya düşmür. İşarələr eyni sınağı yazan digər şagirdlərlə müqayisədir.</p>' : ''}
       <button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">${C.ico('bin')}Cəhdi sil (şagird yenidən başlaya bilsin)</button>`;
       el.querySelectorAll('.sxim img,.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
-      el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); }); AI?.mount(el, g, (n, v) => { g[n] = v; draw(); });
+      el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); }); AI?.mount(el, g, (n, v) => { g[n] = v; draw(); }); aiOn(el, meta, () => { AI = mkAI(); draw(); });
       el.querySelectorAll('[data-xq]').forEach(c => c.onclick = async () => { try { QS ||= await withSol(id, Q); } catch (e) { QS = Q; } const q = QS.find(x => x.n === +c.dataset.xq); qModal(q, att.a?.[q.n], key, S.per[q.n], imgs.filter(x => x.q === q.n), g[q.n], 'şagird'); });
       const xp = el.querySelector('#expng'); if (xp) xp.onclick = async e => { const t = e.currentTarget; busy(t, true); try { await savePng(el.querySelector('.exa'), `${att.name || u} - ${meta?.title || 'sınaq'}`); } catch (er) { toast(er.message); } busy(t, false); };
       const lt = async v => { try { const na = v ? { ...att.a, ...att.late } : att.a; await api.gradeAtt(id, u, { ...(v ? { a: na } : {}), lateOk: v }); att.a = na; att.lateOk = v; toast(v ? 'Cavablar qəbul olundu ✓' : 'Gecikmiş cavablar sayılmadı'); draw(); } catch (er) { toast(er.message); } };
@@ -902,20 +907,20 @@ export function initSinaq(C) {
       if (!it) { el.innerHTML = `<div class="ah"><h2>Yoxlama növbəsi</h2><a class="btn g" href="#admin-x" aria-label="Geri"><i class="bk"></i>Geri</a></div><div class="empty">${P.length ? `Növbədə yalnız keçdiyin ${P.length} iş qaldı.<br><br><button class="btn" id="qrs">Yenidən başla</button>` : `Yoxlanmalı iş qalmadı.${done ? `<br>Bu dəfə ${done} iş təsdiqlədin.` : ''}`}</div>`; const r = el.querySelector('#qrs'); if (r) r.onclick = () => { skip.clear(); next(); }; return; }
       el.innerHTML = '<div class="skl"></div>';
       const { m, a } = it, [Q, key, imgs] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id), api.listImg(m.id, a.u).catch(() => [])]);
-      const W = Q.filter(q => kind(q) === 'w'), g = { ...(a.g || {}) }, AI = m.ai && W.length ? C.ai().ctx({ id: m.id, u: a.u, W, imgs, sols: () => withSol(m.id, Q) }) : null;
+      const W = Q.filter(q => kind(q) === 'w'), g = { ...(a.g || {}) }, mkAI = () => m.ai && W.length ? C.ai().ctx({ id: m.id, u: a.u, W, imgs, sols: () => withSol(m.id, Q) }) : null; let AI = mkAI();
       const draw = () => {
         const S = score(Q, key, { ...a, g }), full = W.every(q => g[q.n] != null);
         el.innerHTML = `<div class="ah"><h2>Yoxlama növbəsi</h2><a class="btn g" href="#admin-x" aria-label="Geri"><i class="bk"></i>Geri</a></div>
         <div class="qhd"><div><b>${E(a.name || a.u)}</b><small>${E(C.gName(a.group))} · ${E(m.title)}</small></div><div class="qcnt"><b>${P.length}</b><small>iş qalıb</small></div></div>
-        <div class="sxst" style="margin:10px 0"><div><b>${f1(S.part)}</b><small>${aNo(Q) ? aNo(Q) + ' bal' : 'ilkin bal'}</small></div><div class="ok"><b>${full ? f1(S.total) : '—'}</b><small>yekun</small></div><div><b>${imgs.length}</b><small>şəkil</small></div></div>${AI ? '<div data-aia style="margin-bottom:10px"></div>' : ''}
+        <div class="sxst" style="margin:10px 0"><div><b>${f1(S.part)}</b><small>${aNo(Q) ? aNo(Q) + ' bal' : 'ilkin bal'}</small></div><div class="ok"><b>${full ? f1(S.total) : '—'}</b><small>yekun</small></div><div><b>${imgs.length}</b><small>şəkil</small></div></div>${AI ? '<div data-aia style="margin-bottom:10px"></div>' : W.length ? aiOff(m) : ''}
         ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div><details class="qqt"><summary>Sualın mətni</summary><div class="sxqt">${q.h}</div></details>
-          ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>'}
+          ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : noImg(AI)}
           ${AI ? `<div data-ai="${q.n}"></div>` : ''}<div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>${solHTML(q)}</div>`; }).join('')}
         <button class="go" id="qok">✓ Təsdiqlə və növbəti</button>
         <div class="row" style="gap:8px;margin-top:8px"><button class="btn g" id="qsk" style="flex:1">Keç (sonra yoxlayaram)</button><a class="btn g" style="flex:1;text-align:center" href="#admin-x-${E(m.id)}~${E(a.u)}">Tam səhifə</a></div>`;
         el.querySelectorAll('.sxim img,.sxqt .qsvg,.sxqt .qimg').forEach(i => i.onclick = () => zoom(i));
         el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
-        el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); }); AI?.mount(el, g, (n, v) => { g[n] = v; draw(); });
+        el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); }); AI?.mount(el, g, (n, v) => { g[n] = v; draw(); }); aiOn(el, m, () => { AI = mkAI(); draw(); });
         el.querySelector('#qsk').onclick = () => { skip.add(m.id + a.u); next(); window.scrollTo({ top: 0 }); };
         el.querySelector('#qok').onclick = async e => {
           if (!W.every(q => g[q.n] != null)) { toast('Hər yazılı suala qiymət seçin.'); return; }
