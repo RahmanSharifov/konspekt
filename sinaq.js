@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=127';
+import { unitNum, hasUnit } from './units.js?v=128';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -141,9 +141,10 @@ export function initSinaq(C) {
     const G = {}; L.forEach(x => (G[x.g] ||= []).push(x));
     const R = { all: st(L), g: {}, u: {} };
     for (const g in G) R.g[g] = st(G[g]);
-    L.forEach(x => R.u[x.u] = { rg: place(G[x.g], x.t), ra: place(L, x.t) });
+    L.forEach(x => R.u[x.u] = { rg: place(G[x.g], x.t) });
     return R;
   }
+  const nth = n => n + '-' + (n % 10 ? ['', 'ci', 'ci', 'cü', 'cü', 'ci', 'cı', 'ci', 'ci', 'cu'][n % 10] : n % 100 ? { 10: 'cu', 20: 'ci', 30: 'cu', 40: 'cı', 50: 'ci', 60: 'cı', 70: 'ci', 80: 'ci', 90: 'cı' }[n % 100] : 'cü');
   const deadline = att => att.start + att.dur * 60e3;
   const isDone = att => att && (att.sub || att.ended || now() > deadline(att) + 3 * 60e3);
   const myG = () => C.me().group;
@@ -485,7 +486,7 @@ export function initSinaq(C) {
     ${S.tot ? '' : `<div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>qapalı səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq düz</small></div>${att.ok && S.WN ? `<div class="ok"><b>${String(r1(S.W)).replace('.', ',')}/${S.WN}</b><small>yazılı</small></div>` : ''}</div>`}`
         : '<div class="msg">Sınaq təhvil verildi. Nəticə tezliklə görünəcək.</div>'}
     ${att.late && att.lateOk == null ? '<div class="msg">⏰ İnternet kəsildiyi üçün bəzi cavabların vaxtdan sonra çatdı. Onların sayılıb-sayılmayacağına müəllim baxacaq.</div>' : ''}
-    ${me ? `<div class="sxrank"><div><span>🏅</span><b>${me.rg}</b><em>qrupda yerin</em></div><div><span>🌍</span><b>${me.ra}</b><em>bütün şagirdlər arasında</em></div><div><span>📊</span><b>${f1(gs?.avg || 0)}</b><em>qrup ortalaması</em></div><div><span>🏆</span><b>${f1(gs?.max || 0)}</b><em>qrupda ən yüksək</em></div></div><p class="mt" style="font-size:12px;margin:6px 0 0">Sıralama balı təsdiqlənmiş şagirdlər arasındadır, digərləri yoxlandıqca yenilənir.</p>` : ''}
+    ${me && gs?.n > 1 ? `<div class="sxrank"><div class="sxpl"><b>${nth(me.rg)} yer</b><em>qrupundakı ${gs.n} nəfər arasında</em></div><div><b>${f1(gs.avg)}</b><em>qrup ortalaması</em></div><div><b>${f1(gs.max)}</b><em>qrupda ən yüksək</em></div></div><p class="mt" style="font-size:12px;margin:6px 0 0">Qrupda balı təsdiqlənənlər sayılır. Qalanları yoxlandıqca yerin dəyişə bilər.</p>` : ''}
     ${rev && key && !S.tot ? '<div id="sxex"></div>' : ''}
     ${S?.tot ? '' : meta.paper ? (rev && key ? pTab(Q, key, att, S) : '<p class="mt" style="margin-top:12px">Düzgün cavablar bütün qruplar yazıb qurtarandan sonra açılacaq.</p>') : rev ? '<button class="go" id="sxrv">💡 Suallara, cavablara və həllərə bax</button>' : '<p class="mt" style="margin-top:12px">Suallar və düzgün cavablar bütün qruplar yazıb qurtarandan sonra açılacaq.</p>'}
     <button class="btn g" data-lib style="margin-top:10px;width:100%">◀ Ana səhifə</button></div>`;
@@ -593,7 +594,7 @@ export function initSinaq(C) {
     return adminList(el);
   }
   // ---------- kağız sınaqlar ----------
-  let PP = null; const paper = async () => PP ||= (await import('./kagiz.js?v=127')).initPaper({ ...C, api, E, toast, ask, busy, score, kind, f1, gl, gv, GR, TOPICS, keyText, ansText, zoom, rankOf: afterPaper, OZC, OZT });
+  let PP = null; const paper = async () => PP ||= (await import('./kagiz.js?v=128')).initPaper({ ...C, api, E, toast, ask, busy, score, kind, f1, gl, gv, GR, TOPICS, keyText, ansText, zoom, rankOf: afterPaper, OZC, OZT });
   // nəticə yazılandan, qrup açılandan və ya açar dəyişəndən sonra: sıralama və 80+ lövhəsi
   async function afterPaper(m, D) {
     const [Q, key, A] = D || await Promise.all([api.getSinaqQ(m.id), api.getSinaqKey(m.id), api.listAtt(m.id, true)]);

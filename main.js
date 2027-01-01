@@ -1,15 +1,15 @@
-import * as DB from './db.js?v=127';
+import * as DB from './db.js?v=128';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq, EX } from './sinaq.js?v=127';
-import { initTeach } from './live.js?v=127';
-import { initCanli } from './canli.js?v=127';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=127';
+import { initSinaq, EX } from './sinaq.js?v=128';
+import { initTeach } from './live.js?v=128';
+import { initCanli } from './canli.js?v=128';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=128';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=127'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=128'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '127';
+const VER = '128';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,7 +140,7 @@ async function route() {
   if (sm) { if (ME.role !== 'admin') { await api.ready?.(); if (location.hash.slice(1) !== h) return; } return SX.exam(sm[1]); }
   SX.leave(); CN.leave();
   if (h === 'ekran' && ME.role === 'admin') return CN.screen();
-  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=127').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
+  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=128').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
   if (ME.role !== 'admin' && h === 'canli') return CN.mine();
   { const c = h.match(/^canli-([a-z0-9]+)$/); if (c && ME.role !== 'admin') return CN.solve(c[1]); }
   if (h === 'sehv' && ME.role !== 'admin') return SX.mistakes();
@@ -254,7 +254,7 @@ async function newYear(u) {
   NYT = u.username; const keep = () => { try { localStorage.setItem(k, '1'); } catch (e) { } };
   try {
     await FRESH; const p = await api.getProgress().catch(() => ({})); if (p.ny === 2027) return keep();
-    const { greet } = await import('./yeniil.js?v=127');
+    const { greet } = await import('./yeniil.js?v=128');
     if (ME !== u || !document.body.classList.contains('uh') || document.querySelector('.mask,.gate')) { NYT = ''; return; }
     greet(u.name.split(' ')[0], () => { keep(); api.setNy?.(2027).catch(() => { }); });
   } catch (e) { NYT = ''; }
