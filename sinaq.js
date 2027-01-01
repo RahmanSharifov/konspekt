@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=129';
+import { unitNum, hasUnit } from './units.js?v=130';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -251,9 +251,12 @@ export function initSinaq(C) {
     C.setMode(false); app.innerHTML = '<p style="padding:40px 0;color:var(--mut)">Yüklənir…</p>'; const L = await topList(), K = [...new Set(L.map(x => x.c || ''))];
     app.innerHTML = `<div class="fade utpg"><div class="ah"><h2>80+ toplayanlar</h2><button class="btn g" data-lib><i class="bk"></i>Geri</button></div>${K.map(c => `${K.length > 1 ? `<h3 class="uth">${c ? c + (c === '10' ? '-cu' : '-ci') + ' siniflər' : 'Digər'}</h3>` : ''}${L.filter(x => (x.c || '') === c).map(x => topHTML(x, 0, true)).join('')}`).join('') || '<div class="empty">Hələ 80 və yuxarı nəticə yoxdur.</div>'}</div>`;
   }
+  // siyahıda hələ görünməmiş açıq sınaqlar (telefonda qeyd olunur)
+  const seenS = () => { try { return new Set(JSON.parse(localStorage.getItem('kp_sxseen_' + C.me().username) || '[]')); } catch (e) { return new Set(); } }, unseen = L => { const S = seenS(); return L.filter(m => !m.paper && canStart(m) && !S.has(m.id)); }, markSeen = L => { try { localStorage.setItem('kp_sxseen_' + C.me().username, JSON.stringify(L.filter(m => !m.paper).map(m => m.id))); } catch (e) { } };
+  const newRes = m => m.pubAt > now() - 30 * 864e5 && !localStorage.getItem(seenK(m.id));
   const seenK = id => 'kp_seenp_' + id + '_' + C.me().username;
   // son 30 gündə açılan, şagirdin hələ baxmadığı nəticə
-  async function freshPaper(L) { const m = L.filter(m => m.paper && m.pubAt > now() - 30 * 864e5 && !localStorage.getItem(seenK(m.id))).sort((a, b) => b.pubAt - a.pubAt)[0]; if (!m) return null; try { return await api.getAtt(m.id) ? { id: m.id, t: m.title } : (localStorage.setItem(seenK(m.id), '0'), null); } catch (e) { return null; } }
+  async function freshPaper(L) { const m = L.filter(m => m.paper && newRes(m)).sort((a, b) => b.pubAt - a.pubAt)[0]; if (!m) return null; try { return await api.getAtt(m.id) ? { id: m.id, t: m.title } : (localStorage.setItem(seenK(m.id), '0'), null); } catch (e) { return null; } }
   const pb = a => a.tot ?? a.b ?? null;
   let MKB = null;
   async function studentList(el) {
@@ -264,7 +267,7 @@ export function initSinaq(C) {
     L.forEach(m => { const a = atts[m.id]; if (a && isDone(a) && !a.sub && !a.late) sendLate(m.id, a); });
     // aylıq (kağız) və ümumi (saytda yazılan) sınaqlar ayrıdır; yarımçıq sınaq varsa, ümumi açılır
     const NEW = L.filter(m => canStart(m) && !atts[m.id]).length, RUN = L.some(m => atts[m.id] && !isDone(atts[m.id]));
-    let ser = pickSer(L, 'kp_ser'), big = RUN ? 'u' : localStorage.getItem('kp_sxb') || (AY.length ? 'a' : 'u'), RKS = null;
+    let ser = pickSer(L, 'kp_ser'), UN = unseen(L).length, big = RUN ? 'u' : AY.some(newRes) ? 'a' : UN ? 'u' : localStorage.getItem('kp_sxb') || (AY.length ? 'a' : 'u'), RKS = null; markSeen(L); const NR = new Set(AY.filter(newRes).map(m => m.id));
     const card = m => {
       const a = atts[m.id]; let st, cls = '';
       if (!a) st = canStart(m) ? `<b class="sxb sgo">Başla ➜</b> · ${m.nq || 30} sual · ${m.dur} dəq` : 'Bağlıdır';
@@ -276,9 +279,10 @@ export function initSinaq(C) {
     const trend = () => { const P = AY.filter(m => atts[m.id].ok && pb(atts[m.id]) != null).slice(0, 8).reverse(); return P.length < 2 ? '' : `<div class="umt"><h3>Balların</h3><div>${P.map(m => { const v = pb(atts[m.id]); return `<button data-s="${E(m.id)}" aria-label="${E(m.title)}: ${f1(v)} bal"><em>${f1(v)}</em><i style="height:${Math.max(3, Math.round(v * 1.1))}px"></i><small>${E(m.title.replace(/\s*№\s*/, ' '))}</small></button>`; }).join('')}</div></div>`; };
     const place = m => { const R = RKS?.[m.id], a = atts[m.id], me = R?.u?.[a.u], g = R?.g?.[a.group]; return a.ok && me && g?.n > 1 ? { p: me.rg, n: g.n } : null; };
     const monthly = () => {
+      if (AY.some(newRes)) { AY.forEach(m => localStorage.setItem(seenK(m.id), '1')); document.querySelector('#unav .unb')?.remove(); } // bal siyahıda göründü, rəqəm sönür
       const top = '<button class="u80" data-lov><b>80+ toplayanlar</b><small>80 və yuxarı bal toplayanlara bax</small></button>'; if (!AY.length) return '<div class="empty">Hələ aylıq sınaq nəticən yoxdur.<br>Müəllim açanda burada görünəcək.</div>' + top;
       const f = AY.find(m => atts[m.id].ok), w = f && place(f);
-      return `${w ? `<button class="uyer" data-s="${E(f.id)}"><small>Son sınaq: ${E(f.title)}</small><b>${nth(w.p)} yer</b><em>qrupundakı ${w.n} nəfər arasında</em></button>` : ''}${top}${trend()}<div class="uay">${AY.map(m => { const a = atts[m.id], p = place(m), v = pb(a); return `<button data-s="${E(m.id)}"><span><b>${E(m.title)}</b><small>${[ayT(m.date), a.ok ? (p ? `qrupda ${nth(p.p)} yer` : '') : 'yazılı hissə yoxlanılır'].filter(Boolean).join(', ')}</small></span><em>${a.ok && v != null ? f1(v) : '…'}</em></button>`; }).join('')}</div>`;
+      return `${w ? `<button class="uyer" data-s="${E(f.id)}"><small>Son sınaq: ${E(f.title)}</small><b>${nth(w.p)} yer</b><em>qrupundakı ${w.n} nəfər arasında</em></button>` : ''}${top}${trend()}<div class="uay">${AY.map(m => { const a = atts[m.id], p = place(m), v = pb(a); return `<button data-s="${E(m.id)}"><span><b>${E(m.title)}${NR.has(m.id) ? '<i>Yeni</i>' : ''}</b><small>${[ayT(m.date), a.ok ? (p ? `qrupda ${nth(p.p)} yer` : '') : 'yazılı hissə yoxlanılır'].filter(Boolean).join(', ')}</small></span><em>${a.ok && v != null ? f1(v) : '…'}</em></button>`; }).join('')}</div>`;
     };
     const general = () => !L.length ? '<div class="empty">Hələ sizə sınaq açılmayıb.</div>' : '<div id="mkb"></div>' + serChips(L, ser, 'data-ser') + grpTabs(L.filter(m => serOf(m) === ser), 'kp_yr', ser, 'data-syr', card);
     const draw = () => {
@@ -609,7 +613,7 @@ export function initSinaq(C) {
     return adminList(el);
   }
   // ---------- kağız sınaqlar ----------
-  let PP = null; const paper = async () => PP ||= (await import('./kagiz.js?v=129')).initPaper({ ...C, api, E, toast, ask, busy, score, kind, f1, gl, gv, GR, TOPICS, keyText, ansText, zoom, rankOf: afterPaper, OZC, OZT });
+  let PP = null; const paper = async () => PP ||= (await import('./kagiz.js?v=130')).initPaper({ ...C, api, E, toast, ask, busy, score, kind, f1, gl, gv, GR, TOPICS, keyText, ansText, zoom, rankOf: afterPaper, OZC, OZT });
   // nəticə yazılandan, qrup açılandan və ya açar dəyişəndən sonra: sıralama və 80+ lövhəsi
   async function afterPaper(m, D) {
     const [Q, key, A] = D || await Promise.all([api.getSinaqQ(m.id), api.getSinaqKey(m.id), api.listAtt(m.id, true)]);
@@ -1216,5 +1220,5 @@ export function initSinaq(C) {
     };
     draw();
   }
-  return { paperOpen, topList, topHTML, topPage, freshPaper, allow, mistakes, studentList, mySinaqs, exam, adminView, score, leave, studentCard, groupInfo };
+  return { paperOpen, unseen, resSeen: id => !!localStorage.getItem(seenK(id)), topPage, freshPaper, allow, mistakes, studentList, mySinaqs, exam, adminView, score, leave, studentCard, groupInfo };
 }

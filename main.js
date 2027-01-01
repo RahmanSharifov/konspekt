@@ -1,15 +1,15 @@
-import * as DB from './db.js?v=129';
+import * as DB from './db.js?v=130';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq, EX } from './sinaq.js?v=129';
-import { initTeach } from './live.js?v=129';
-import { initCanli } from './canli.js?v=129';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=129';
+import { initSinaq, EX } from './sinaq.js?v=130';
+import { initTeach } from './live.js?v=130';
+import { initCanli } from './canli.js?v=130';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=130';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=129'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=130'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '129';
+const VER = '130';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,10 +73,10 @@ const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" str
 let loginMsg = '';
 // şagirdin ana səhifəsi: son nüsxə dərhal görünür, arxada yenilənir
 let FRESH = null;
-const HV = 3, HOME = { // HV: yalnız saxlanan məlumatın quruluşu dəyişəndə artırılır (hər versiyada yox)
+const HV = 4, HOME = { // HV: yalnız saxlanan məlumatın quruluşu dəyişəndə artırılır (hər versiyada yox)
   last() { try { const h = JSON.parse(localStorage.getItem('kp_home')); return h && h.HV === HV && h.u && h.n ? h : null; } catch (e) { return null; } },
   get(u) { const h = this.last(); return h && h.u === u.username && h.g === u.group ? h : null; },
-  put(u, D) { try { localStorage.setItem('kp_home', JSON.stringify({ u: u.username, n: u.name, g: u.group, HV, G: GROUPS, P: PROG, K: D.K, sns: D.sns, top: D.top, fr: D.fr })); } catch (e) { } },
+  put(u, D) { try { localStorage.setItem('kp_home', JSON.stringify({ u: u.username, n: u.name, g: u.group, HV, G: GROUPS, P: PROG, K: D.K, sns: D.sns, fr: D.fr })); } catch (e) { } },
   clear() { try { localStorage.removeItem('kp_home'); localStorage.removeItem('kp_snap'); } catch (e) { } }
 };
 // BOOT: hesab yoxlanılana qədər son nüsxədən göstərilən şagird; OFFL: internet yoxdur
@@ -102,7 +102,7 @@ const onUser = async (u, msg, net) => {
       const h = HOME.get(u); SDATA = null; PROG = {}; GROUPS = [];
       // irəliləyişin təzəsi gəlməmiş dərs açılmır (köhnə nüsxə yenisini əvəz etməsin)
       FRESH = Promise.all([api.listGroups().then(g => { GROUPS = sortG(g); }).catch(() => { }), api.getProgress().then(p => { if (ME !== u) return; PROG = p.k || {}; window.KPB?.cloud(p.bk); }).catch(() => { })]);
-      if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns, top: h.top, fr: h.fr }; colorK(h.K); refreshHome(u); } else { api.myKonspekts().catch(() => { }); api.listSinaq().catch(() => { }); await FRESH; }
+      if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns, fr: h.fr }; colorK(h.K); refreshHome(u); } else { api.myKonspekts().catch(() => { }); api.listSinaq().catch(() => { }); await FRESH; }
     } else { FRESH = null; HOME.clear(); if (/^#?(admin-k)?$/.test(location.hash)) api.listKonspekts().catch(() => { }); try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; } }
   }
   LT.user(u); CN.user(u);
@@ -140,7 +140,7 @@ async function route() {
   if (sm) { if (ME.role !== 'admin') { await api.ready?.(); if (location.hash.slice(1) !== h) return; } return SX.exam(sm[1]); }
   SX.leave(); CN.leave();
   if (h === 'ekran' && ME.role === 'admin') return CN.screen();
-  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=129').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
+  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=130').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
   if (ME.role !== 'admin' && h === 'canli') return CN.mine();
   { const c = h.match(/^canli-([a-z0-9]+)$/); if (c && ME.role !== 'admin') return CN.solve(c[1]); }
   if (h === 'sehv' && ME.role !== 'admin') return SX.mistakes();
@@ -186,10 +186,15 @@ const NAV = [['ana', 'Ana', 'home', ''], ['dersler', 'Dərslər', 'ders', 'dersl
 let SDATA = null;
 async function sData(fresh) {
   if (!fresh && SDATA && SDATA.u === ME.username && (ME === BOOT || Date.now() - SDATA.t < 30e3)) return SDATA;
-  const [ks, sns, top] = await Promise.all([api.myKonspekts(), SX.mySinaqs().catch(() => []), SX.topList()]), fr = await SX.freshPaper(sns);
+  const [ks, sns] = await Promise.all([api.myKonspekts(), SX.mySinaqs().catch(() => [])]), fr = await SX.freshPaper(sns);
   const K = sortK(ks.filter(k => (k.groups || []).includes(ME.group))), u = ME;
-  colorK(K); SDATA = { u: u.username, t: Date.now(), K, sns, top, fr }; HOME.put(u, SDATA);
+  colorK(K); SDATA = { u: u.username, t: Date.now(), K, sns, fr }; HOME.put(u, SDATA);
   return SDATA;
+}
+// “Sınaqlar” düyməsindəki rəqəm: hələ baxılmamış nəticə və yeni açılan sınaqlar (əlavə oxunuş yoxdur)
+function navBadge(D) {
+  const b = document.querySelector('#unav [data-v="sinaqlar"]'); if (!b) return; const n = SX.unseen(D.sns).length + (D.fr && !SX.resSeen(D.fr.id) ? 1 : 0); let e = b.querySelector('.unb');
+  if (!n) { e?.remove(); b.setAttribute('aria-label', 'Sınaqlar'); return; } if (!e) { e = document.createElement('em'); e.className = 'unb'; b.append(e); } e.textContent = n > 9 ? '9+' : n; b.setAttribute('aria-label', `Sınaqlar, ${n} yenilik`);
 }
 function colorK(K) { const n = { info: 0, alq: 0, py: 0 }; let pg = null; K.forEach(k => { const c = catOf(k); if (k.part && k.part.g === pg?.g) { KCOL[k.id] = pg.c; return; } KCOL[k.id] = c === 'py' ? 3 + n.py * 3 : c === 'alq' ? 1 + n.alq * 2 : n.info; n[c]++; pg = k.part ? { g: k.part.g, c: KCOL[k.id] } : null; }); }
 async function student(view, quiet) {
@@ -200,7 +205,7 @@ async function student(view, quiet) {
   BACK = NAV.find(x => x[0] === view)[3];
   let D; try { D = await sData(); } catch (e) { if (my === DRAW) app.innerHTML = `<div class="upg" style="padding-top:26px"><div class="err">${E(e.message)}</div></div>`; return; }
   if (my !== DRAW) return; // bu arada başqa bölməyə keçilib
-  const { K, top = [], fr } = D, sns = D.sns.filter(m => !m.paper), pc = k => k.secCount ? Math.min(100, Math.round(secTotal(k) / k.secCount * 100)) : 0;
+  navBadge(D); const { K } = D, sns = D.sns.filter(m => !m.paper), pc = k => k.secCount ? Math.min(100, Math.round(secTotal(k) / k.secCount * 100)) : 0;
   const col = k => { const p = palOf(KCOL[k.id]); return `--c0:${p[0]};--c3:${p[3]}`; };
   const cover = k => { const v = pc(k); return `<button class="ucv" data-k="${E(k.id)}" style="${col(k)}">${art(artOf(k), palOf(KCOL[k.id]))}${v >= 100 ? '<span class="ok" title="Oxunub">✓</span>' : ''}${hisse(k)}<b>${E(k.title)}</b><small>${v >= 100 ? 'Oxunub' : v ? v + '% oxunub' : (k.test ? k.test + ' sual' : (k.secCount || 0) + ' bölmə')}</small><span class="pr"><i style="width:${v}%"></i></span></button>`; };
   const head = (t, p) => `<header class="uhd"><div><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</div>${view === 'men' ? '' : `<button class="uav" data-me aria-label="Profilim">${E((ME.name || '?')[0])}</button>`}</header>`;
@@ -216,20 +221,17 @@ async function student(view, quiet) {
     const shelf = (t, v, html, n) => `<div class="ush"><h2>${t}</h2><button data-all="${v}">Hamısı</button></div><div class="urow">${html}</div>`;
     draw(`${head('Salam, ' + E(ME.name.split(' ')[0]), nx ? (nx.v ? 'Qaldığın yerdən davam et' : 'Yeni dərsə başla') : '')}
       ${nx ? `<button class="ucon" data-k="${E(nx.k.id)}" style="${col(nx.k)}">${art(artOf(nx.k), palOf(KCOL[nx.k.id]))}<small>${nx.v ? nx.v + '% oxunub' : (nx.k.test ? nx.k.test + ' sual' : (nx.k.secCount || 0) + ' bölmə')}${nx.k.part ? `, ${nx.k.part.n}-ci hissə` : ''}</small><b>${E(nx.k.title)}</b><span class="pl">${IC.play}${nx.v ? 'Davam et' : 'Başla'}</span><span class="pr"><i style="width:${nx.v}%"></i></span></button>` : ''}
-      ${fr ? `<button class="unew" data-s="${E(fr.id)}"><span><small>Aylıq sınaq</small><b>${E(fr.t)}</b></span><em>Nəticəmə bax</em></button>` : ''}
-      ${top.length ? `<div class="ush"><h2>80+ toplayanlar</h2>${top.length > 1 || top[0].p.length > 5 ? '<button data-lov>Hamısı</button>' : ''}</div>${SX.topHTML(top[0], 5)}` : ''}
       ${of('info').length ? shelf('İnformatika', 'info', of('info').map(cover).join('')) : ''}
-      ${sns.length ? shelf('Sınaqlar', 'sn', sns.slice(0, 8).map(m => `<button class="uxc" data-s="${E(m.id)}"><em>${m.no ? '№' + E(m.no) : '★'}</em><b>${E(m.title)}</b><small>${m.nq || 30} sual, ${m.dur} dəqiqə</small></button>`).join('')) : ''}
       ${of('alq').length ? shelf('Alqoritm', 'alq', of('alq').map(cover).join('')) : ''}
       ${of('py').length ? shelf('Python', 'py', of('py').map(cover).join('')) : ''}
-      ${!K.length && !sns.length && !top.length ? none('Hələ sənə dərs açılmayıb.<br>Müəllim açan kimi burada görünəcək.') : ''}`);
+      ${!K.length ? none('Hələ sənə dərs açılmayıb.<br>' + (D.sns.length ? 'Sınaqların aşağıdakı “Sınaqlar” bölməsindədir.' : 'Müəllim açan kimi burada görünəcək.')) : ''}`);
   } else if (view === 'dersler') {
     const cs = CATS.filter(([c]) => K.some(k => catOf(k) === c)); let c = localStorage.getItem('kp_cat'); if (!cs.some(x => x[0] === c)) c = cs[0]?.[0];
     const list = K.filter(k => catOf(k) === c);
     draw(`${head('Dərslər', K.length ? `${K.filter(k => pc(k) >= 100).length} / ${K.length} dərs tam oxunub` : '')}${cs.length > 1 ? `<div class="useg">${cs.map(([x, t]) => `<button data-c="${x}" class="${x === c ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${list.length ? `<div class="ugr">${list.map(cover).join('')}</div>` : none('Hələ sənə dərs açılmayıb.')}`);
     app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { localStorage.setItem('kp_cat', b.dataset.c); student('dersler'); });
   } else if (view === 'sinaqlar') {
-    app.innerHTML = `<div class="fade">${head('Sınaqlar', '')}<div class="upg" id="sxl"></div></div>`; SX.studentList($('#sxl'));
+    app.innerHTML = `<div class="fade">${head('Sınaqlar', '')}<div class="upg" id="sxl"></div></div>`; SX.studentList($('#sxl')).then(() => { if (SDATA === D) navBadge(D); });
   } else {
     const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
     draw(`${head(E(ME.name), E(gName(ME.group)))}<div class="ume"><div><b>${K.filter(k => pc(k) >= 100).length}</b><small>bitən dərs</small></div><div><b>${K.reduce((a, k) => a + secTotal(k), 0)}</b><small>oxunan bölmə</small></div><div><b>${sns.length}</b><small>açıq sınaq</small></div></div>
@@ -237,8 +239,7 @@ async function student(view, quiet) {
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; if (a === 'sehv') location.hash = 'sehv'; else if (a === 'canli') location.hash = 'canli'; else if (a === 'th') { $('#thBtn').click(); student('men'); } else $('#outBtn').click(); });
   }
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
-  app.querySelectorAll('[data-lov]').forEach(b => b.onclick = () => location.hash = 'lovhe');
-  app.querySelectorAll('.uxc[data-s],.unew[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
+  app.querySelectorAll('.uxc[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
   app.querySelectorAll('[data-me]').forEach(b => b.onclick = () => location.hash = 'men');
   app.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { const v = b.dataset.all; if (v === 'sn') location.hash = 'sinaqlar'; else { localStorage.setItem('kp_cat', v); location.hash = 'dersler'; } });
   if (!quiet && (!keep || student.last !== view)) scrollTo(0, 0); student.last = view;
@@ -254,7 +255,7 @@ async function newYear(u) {
   NYT = u.username; const keep = () => { try { localStorage.setItem(k, '1'); } catch (e) { } };
   try {
     await FRESH; const p = await api.getProgress().catch(() => ({})); if (p.ny === 2027) return keep();
-    const { greet } = await import('./yeniil.js?v=129');
+    const { greet } = await import('./yeniil.js?v=130');
     if (ME !== u || !document.body.classList.contains('uh') || document.querySelector('.mask,.gate')) { NYT = ''; return; }
     greet(u.name.split(' ')[0], () => { keep(); api.setNy?.(2027).catch(() => { }); });
   } catch (e) { NYT = ''; }
