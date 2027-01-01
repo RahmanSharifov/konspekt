@@ -1,6 +1,6 @@
 // Konspekt PRO — Sınaqlar bölməsi (ÜSİ formatlı 30 suallıq sınaqlar)
 // 1–22 qapalı (A–E), 23–27 açıq kodlaşdırılan, 28–30 yazılı (şəkil). Bal: DİM 2023, 2-ci mərhələ.
-import { unitNum, hasUnit } from './units.js?v=126';
+import { unitNum, hasUnit } from './units.js?v=127';
 // uzun variantlar ekrana özü sığır: azca uzundursa beş variant birlikdə kiçilir, çox uzundursa növbəti sətrə keçir
 const ovf = e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1;
 function fitOne(g) {
@@ -107,6 +107,7 @@ export function initSinaq(C) {
   const empty = (q, a) => a == null || a === '' || (q.t === 'match' && !Object.values(a || {}).some(x => x));
   // bal: NBq = (D − Y/4)·100/33 (≥0), NBa = (K + 2W)·100/33
   function score(Q, key, att) {
+    if (att?.tot != null) return { D: 0, Y: 0, B: 0, K: 0, KN: 0, MC: 0, W: 0, WN: 0, part: +att.tot, partMax: 100, total: +att.tot, per: {}, tot: true }; // köhnə sınaq: yalnız yekun bal köçürülüb
     const A = att?.a || {}, per = {}; let D = 0, Y = 0, B = 0, K = 0, KN = 0, W = 0, WN = 0, MC = 0;
     for (const q of Q) {
       const a = A[q.n], k = kind(q);
@@ -148,6 +149,7 @@ export function initSinaq(C) {
   const myG = () => C.me().group;
   const canStart = m => (m.groups || []).includes(myG());
   const canReview = m => (m.review || []).includes(myG());
+  const canPaper = m => !!m.paper && (m.pg || []).includes(myG()); // kağız sınaq: müəllim nəticəni bu qrupa açıb
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   // sıra: 1–22, 23–27, 28–30 öz aralarında qarışır
   // 1–22, 23–27, 28–30 hər biri yalnız öz qrupu daxilində qarışır
@@ -194,7 +196,7 @@ export function initSinaq(C) {
   function countUp(el, to) { if (!el) return; const t0 = performance.now(), d = 900; const f = t => { const k = Math.min(1, (t - t0) / d), v = to * (1 - Math.pow(1 - k, 3)); el.textContent = f1(v); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 
   // seriya → il → №
-  const SER = [['qebul', 'Qəbullar', '🎓'], ['dim', 'DİM sınaqları', '📝'], ['model', 'DİM model sınaqları', '📄'], ['otk', 'OTK', '🏛'], ['array', 'A+', '🧮'], ['s20', '20 Sınaq', '📘'], ['ozel', 'Özəl sınaqlar', '⭐']];
+  const SER = [['kagiz', 'Aylıq sınaqlar', '📅'], ['qebul', 'Qəbullar', '🎓'], ['dim', 'DİM sınaqları', '📝'], ['model', 'DİM model sınaqları', '📄'], ['otk', 'OTK', '🏛'], ['array', 'A+', '🧮'], ['s20', '20 Sınaq', '📘'], ['ozel', 'Özəl sınaqlar', '⭐']];
   const serOf = m => SER.some(x => x[0] === m.series) ? m.series : 'ozel';
   const yearOf = m => +m.year || 0;
   const byYear = L => { const Y = {}; L.forEach(m => (Y[yearOf(m)] ||= []).push(m)); return Object.keys(Y).map(Number).sort((a, b) => b - a).map(y => [y, Y[y].sort((a, b) => (a.no ?? 99) - (b.no ?? 99) || (a.order ?? 0) - (b.order ?? 0))]); };
@@ -204,7 +206,7 @@ export function initSinaq(C) {
   const OZC = [['10', '10-cu sinif'], ['11', '11-ci sinif']], OZT = [['msi', 'MSİ'], ['usi', 'ÜSİ']];
   const clsOf = m => ['10', '11'].includes(String(m.cls)) ? String(m.cls) : '', typOf = m => ['msi', 'usi'].includes(m.typ) ? m.typ : '';
   const sortNo = a => a.sort((x, y) => (yearOf(y) - yearOf(x)) || (x.no ?? 99) - (y.no ?? 99) || (x.order ?? 0) - (y.order ?? 0));
-  const CLSD = ['ozel', 'otk', 'array'];
+  const CLSD = ['ozel', 'otk', 'array', 'kagiz'];
   // il (tədris ili) sətri — OTK, Array, Özəl bölmələrində ən yuxarıda
   const xseg = (lab, items) => `<div class="xseg"><small>${lab}</small><div class="xsegb">${items.join('')}</div></div>`;
   const xbtn = (attr, v, on, t, n) => `<button ${attr}="${v}" class="${on ? 'on' : ''}" ${n || on ? '' : 'disabled'}>${t}<i>${n}</i></button>`;
@@ -234,30 +236,40 @@ export function initSinaq(C) {
   };
   const grpTabs = (S, key, ser, attr, render) => CLSD.includes(ser) ? ozTabs(S, key, attr, render, ser) : TYPED.includes(ser) ? tyTabs(S, key, ser, attr, render) : (S.length ? yrTabs(S, key, ser, attr, render) : '<div class="empty">Bu bölmədə hələ sınaq yoxdur.</div>');
   const tabSet = (key, ser, v) => { if (v.startsWith('y:')) { const [, sr, y] = v.split(':'); localStorage.setItem(key + '_y_' + sr, y); } else if (v.startsWith('c:')) { const [, sr, c] = v.split(':'); localStorage.setItem(key + '_ozc_' + sr, c); } else if (v.startsWith('n:')) { const [, sr, t] = v.split(':'); localStorage.setItem(key + '_ty_' + sr, t); } else if (v.startsWith('t:')) { const [, sc, t] = v.split(':'); localStorage.setItem(key + '_ozt_' + sc, t); } else localStorage.setItem(key + '_' + ser, v); };
-  const pickSer = (L, key) => { let c = localStorage.getItem(key); if (!L.some(m => serOf(m) === c)) c = (SER.find(([k]) => L.some(m => serOf(m) === k)) || ['ozel'])[0]; return c; };
+  const pickSer = (L, key) => { let c = localStorage.getItem(key); if (!L.some(m => serOf(m) === c)) c = (SER.find(([k]) => k !== 'kagiz' && L.some(m => serOf(m) === k)) || [L.length ? 'kagiz' : 'ozel'])[0]; return c; };
 
   // ================= ŞAGİRD =================
   let SN = null;
-  async function mySinaqs() { const l = await metaList(true); return l.filter(m => canStart(m) || canReview(m)).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)); }
+  async function mySinaqs() { const l = await metaList(true); return l.filter(m => m.paper ? canPaper(m) : canStart(m) || canReview(m)).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)); }
+  // ---------- 80+ lövhəsi və təzə nəticə ----------
+  const topList = async () => ((await api.getRank('_top').catch(() => null))?.L || []).filter(x => x.p?.length);
+  const topHTML = (x, n) => `<div class="utop"><p>${E(x.t)}</p><ol>${(n ? x.p.slice(0, n) : x.p).map((p, i, A) => `<li><i>${A.findIndex(z => z.b === p.b) + 1}</i><span><b>${E(p.n)}</b><small>${E(p.g)}</small></span><em>${f1(p.b)}</em></li>`).join('')}</ol></div>`;
+  async function topPage() { C.setMode(false); app.innerHTML = '<p style="padding:40px 0;color:var(--mut)">Yüklənir…</p>'; const L = await topList(); app.innerHTML = `<div class="fade utpg"><div class="ah"><h2>80+ toplayanlar</h2><button class="btn g" data-lib><i class="bk"></i>Geri</button></div>${L.map(x => topHTML(x)).join('') || '<div class="empty">Hələ 80 və yuxarı nəticə yoxdur.</div>'}</div>`; }
+  const seenK = id => 'kp_seenp_' + id + '_' + C.me().username;
+  // son 30 gündə açılan, şagirdin hələ baxmadığı nəticə
+  async function freshPaper(L) { const m = L.filter(m => m.paper && m.pubAt > now() - 30 * 864e5 && !localStorage.getItem(seenK(m.id))).sort((a, b) => b.pubAt - a.pubAt)[0]; if (!m) return null; try { return await api.getAtt(m.id) ? { id: m.id, t: m.title } : (localStorage.setItem(seenK(m.id), '0'), null); } catch (e) { return null; } }
+  const pb = a => a.tot ?? a.b ?? null;
   let MKB = null;
   async function studentList(el) {
     MKB = null;
     el.innerHTML = '<div class="skl"></div><div class="skl"></div>';
     let L; try { L = await mySinaqs(); } catch (e) { el.innerHTML = `<div class="err">${E(e.message)}</div>`; return; }
     if (!L.length) { el.innerHTML = '<div class="empty">Hələ sizə sınaq açılmayıb.</div>'; return; }
-    const atts = await myAtts(L);
+    const atts = await myAtts(L); L = L.filter(m => !m.paper || atts[m.id]); if (!L.length) { el.innerHTML = '<div class="empty">Hələ sizə sınaq açılmayıb.</div>'; return; }
     L.forEach(m => { const a = atts[m.id]; if (a && isDone(a) && !a.sub && !a.late) sendLate(m.id, a); });
     let ser = pickSer(L, 'kp_ser');
     const card = m => {
       const a = atts[m.id]; let st, cls = '';
       if (!a) st = canStart(m) ? `<b class="sxb sgo">Başla ➜</b> · ${m.nq || 30} sual · ${m.dur} dəq` : 'Bağlıdır';
       else if (!isDone(a)) { st = `<b class="sxb run">Davam edir</b> · ${mmss(deadline(a) - now())} qalıb`; cls = ' run'; }
-      else st = a.ok ? '<b class="sxb ok">Yekun bal hazırdır</b>' : '<b class="sxb">Təhvil verilib</b> · yazılı hissə yoxlanılır';
+      else st = m.paper ? (a.ok ? (pb(a) != null ? `<b class="sxb ok">${f1(pb(a))} bal</b>` : '<b class="sxb ok">Nəticən hazırdır</b>') : '<b class="sxb">1–27 yoxlanılıb</b> · yazılı hissə yoxlanılır') : a.ok ? '<b class="sxb ok">Yekun bal hazırdır</b>' : '<b class="sxb">Təhvil verilib</b> · yazılı hissə yoxlanılır';
       return `<button class="kc sxc${cls}" data-s="${E(m.id)}"><span class="ic sx">${m.no ? `<small>№</small>${E(m.no)}` : '📝'}</span><span><h3>${E(m.title)}</h3><small>${st}${canReview(m) && a ? ' · 💡 cavablar açıqdır' : ''}</small></span></button>`;
     };
+    // aylıq sınaqlarda gedişat: balların sütunları
+    const trend = () => { const P = L.filter(m => m.paper && atts[m.id]?.ok && pb(atts[m.id]) != null).sort((x, y) => (x.date || 0) - (y.date || 0) || (x.no ?? 0) - (y.no ?? 0)).slice(-8); return P.length < 2 ? '' : `<div class="umt"><h3>Balların</h3><div>${P.map(m => { const v = pb(atts[m.id]); return `<button data-s="${E(m.id)}" aria-label="${E(m.title)}: ${f1(v)} bal"><em>${f1(v)}</em><i style="height:${Math.max(3, Math.round(v * 1.1))}px"></i><small>${E(m.title.replace(/\s*№\s*/, ' '))}</small></button>`; }).join('')}</div></div>`; };
     const draw = () => {
       const S = L.filter(m => serOf(m) === ser);
-      el.innerHTML = '<div id="mkb"></div>' + serChips(L, ser, 'data-ser') + grpTabs(S, 'kp_yr', ser, 'data-syr', card);
+      el.innerHTML = '<div id="mkb"></div>' + serChips(L, ser, 'data-ser') + (ser === 'kagiz' ? trend() : '') + grpTabs(S, 'kp_yr', ser, 'data-syr', card);
       if (MKB) el.querySelector('#mkb').innerHTML = MKB; else mistakesBadge(el.querySelector('#mkb')).then(() => MKB = el.querySelector('#mkb')?.innerHTML || '');
       el.querySelectorAll('[data-syr]').forEach(b => b.onclick = () => { tabSet('kp_yr', ser, b.dataset.syr); draw(); });
       el.querySelectorAll('[data-ser]').forEach(b => b.onclick = () => { ser = b.dataset.ser; localStorage.setItem('kp_ser', ser); draw(); });
@@ -285,6 +297,7 @@ export function initSinaq(C) {
       if (C.me().role === 'admin') return preview(id);
       let [L, att] = await Promise.all([metaList(), api.getAtt(id)]);
       const meta = L.find(m => m.id === id) || await A0.sinaqMeta(id); if (!meta) throw new Error('Sınaq tapılmadı.');
+      if (!att && meta.paper) throw new Error('Bu sınaqda sənin nəticən yoxdur.');
       if (!att) { if (!canStart(meta)) throw new Error('Bu sınaq sizə açıq deyil.'); getQ(id, meta.updated).catch(() => { }); return intro(meta); }
       const Q = await getQ(id, meta.updated);
       if (att.sub) { lclear(id); return result(meta, Q, att); }
@@ -461,30 +474,32 @@ export function initSinaq(C) {
 
   async function result(meta, Q, att) {
     clearInterval(SN?.tm); SN?.cleanup?.(); C.setMode(false);
-    const rev = canReview(meta); let key = null, S = null;
-    if (!rev) try { S = await serverScore(meta, Q, att); } catch (e) { }
+    const rev = canReview(meta); let key = null, S = null; if (meta.paper) try { localStorage.setItem(seenK(meta.id), '1'); } catch (e) { }
+    if (att.tot != null) S = score(Q, null, att); else if (!rev) try { S = await serverScore(meta, Q, att); } catch (e) { }
     if (!S) { key = await api.getSinaqKey(meta.id); S = score(Q, key, att); }
-    const has = !!key || !!S.srv;
+    const has = !!key || !!S.srv || !!S.tot;
     const sc = att.ok ? S.total : S.part, mx = att.ok ? 100 : S.partMax;
     const RK = att.ok ? await api.getRank(meta.id) : null, me = RK?.u?.[att.u], gs = RK?.g?.[att.group];
     app.innerHTML = `<div class="card sxres fade"><h2>${E(meta.title)}</h2>
     ${has ? `<div class="sxscore">${ring(sc / mx, 170, 14, att.ok ? 'var(--ok)' : 'var(--blue)')}<div><b id="sxsc">0</b><small>/ ${f1(mx)} bal</small><em>${att.ok ? 'Yekun bal' : (aNo(Q) ? aNo(Q) + ' üzrə ilkin bal' : 'İlkin bal')}</em></div></div>${att.ok ? '' : `<div class="msg">✍ Yazılı hissə (sual ${wNo(Q)}) müəllim tərəfindən yoxlanılır. Təsdiqdən sonra yekun bal burada görünəcək.</div>`}
-    <div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>qapalı səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq düz</small></div>${att.ok && S.WN ? `<div class="ok"><b>${String(r1(S.W)).replace('.', ',')}/${S.WN}</b><small>yazılı</small></div>` : ''}</div>`
+    ${S.tot ? '' : `<div class="sxst"><div class="ok"><b>${S.D}</b><small>qapalı düz</small></div><div class="bad"><b>${S.Y}</b><small>qapalı səhv</small></div><div><b>${S.B}</b><small>boş</small></div><div class="ok"><b>${S.K}/${S.KN}</b><small>açıq düz</small></div>${att.ok && S.WN ? `<div class="ok"><b>${String(r1(S.W)).replace('.', ',')}/${S.WN}</b><small>yazılı</small></div>` : ''}</div>`}`
         : '<div class="msg">Sınaq təhvil verildi. Nəticə tezliklə görünəcək.</div>'}
     ${att.late && att.lateOk == null ? '<div class="msg">⏰ İnternet kəsildiyi üçün bəzi cavabların vaxtdan sonra çatdı. Onların sayılıb-sayılmayacağına müəllim baxacaq.</div>' : ''}
     ${me ? `<div class="sxrank"><div><span>🏅</span><b>${me.rg}</b><em>qrupda yerin</em></div><div><span>🌍</span><b>${me.ra}</b><em>bütün şagirdlər arasında</em></div><div><span>📊</span><b>${f1(gs?.avg || 0)}</b><em>qrup ortalaması</em></div><div><span>🏆</span><b>${f1(gs?.max || 0)}</b><em>qrupda ən yüksək</em></div></div><p class="mt" style="font-size:12px;margin:6px 0 0">Sıralama balı təsdiqlənmiş şagirdlər arasındadır, digərləri yoxlandıqca yenilənir.</p>` : ''}
-    ${rev && key ? '<div id="sxex"></div>' : ''}
-    ${rev ? '<button class="go" id="sxrv">💡 Suallara, cavablara və həllərə bax</button>' : '<p class="mt" style="margin-top:12px">Suallar və düzgün cavablar bütün qruplar yazıb qurtarandan sonra açılacaq.</p>'}
+    ${rev && key && !S.tot ? '<div id="sxex"></div>' : ''}
+    ${S?.tot ? '' : meta.paper ? (rev && key ? pTab(Q, key, att, S) : '<p class="mt" style="margin-top:12px">Düzgün cavablar bütün qruplar yazıb qurtarandan sonra açılacaq.</p>') : rev ? '<button class="go" id="sxrv">💡 Suallara, cavablara və həllərə bax</button>' : '<p class="mt" style="margin-top:12px">Suallar və düzgün cavablar bütün qruplar yazıb qurtarandan sonra açılacaq.</p>'}
     <button class="btn g" data-lib style="margin-top:10px;width:100%">◀ Ana səhifə</button></div>`;
     if (has) { animRing(app); countUp($('#sxsc'), sc); }
     const b = $('#sxrv'); if (b) b.onclick = () => review(meta, Q, att, key, S);
     const xb = $('#sxex'); if (xb) {
       const full = !!att.ok, [ls, mine] = await Promise.all([metaList().catch(() => []), api.listAttU(att.u).catch(() => [])]), pv = full ? await prevOf(meta, att, ls, mine) : null; if (!xb.isConnected) return;
       xb.innerHTML = exCard({ name: 'Bu sınağın təhlili', sub: `${E(att.name || C.me().name)} · ${E(meta.title)}`, me: 'Sən', Q, S, a: att, full, gs, prev: pv && { t: pv.t, d: r1(S.total - pv.v) } }) + `<button class="btn g exp" style="width:100%;margin-top:10px">${C.ico('down')}Şəkil kimi yüklə</button>`;
-      let QS = null, IM = null; xb.querySelectorAll('[data-xq]').forEach(c => c.onclick = async () => { QS ||= await withSol(meta.id, Q); IM ||= await api.listImg(meta.id).catch(() => []); const q = QS.find(x => x.n === +c.dataset.xq); qModal(q, att.a?.[q.n], key, S.per[q.n], IM.filter(x => x.q === q.n), att.g?.[q.n]); });
+      let QS = null, IM = null; if (!meta.paper) xb.querySelectorAll('[data-xq]').forEach(c => c.onclick = async () => { QS ||= await withSol(meta.id, Q); IM ||= await api.listImg(meta.id).catch(() => []); const q = QS.find(x => x.n === +c.dataset.xq); qModal(q, att.a?.[q.n], key, S.per[q.n], IM.filter(x => x.q === q.n), att.g?.[q.n]); });
       xb.querySelector('.exp').onclick = async e => { const t = e.currentTarget; busy(t, true); try { await savePng(xb.querySelector('.exa'), `${meta.title} - təhlil`); } catch (er) { toast(er.message); } busy(t, false); };
     }
   }
+  // kağız sınağın cavabları: kartda nə rənglənibsə, düzgün cavabla yan-yana
+  const pTab = (Q, key, att, S) => `<h4 class="exh" style="margin-top:18px">Cavabların</h4><div class="tw"><table class="t ptab"><tr><th>№</th><th>Düzgün</th><th>Sənin</th><th></th></tr>${Q.map(q => { const w = kind(q) === 'w', p = S.per[q.n]; return `<tr><td>${q.n}</td><td>${w ? 'yazılı' : E(keyText(q, key))}</td><td>${w ? (att.g?.[q.n] != null ? gl(att.g[q.n]) + ' bal' : '—') : E(ansText(q, att.a?.[q.n]))}</td><td>${w ? '' : p === 1 ? '<b class="okc">✓</b>' : p === -1 ? '<b class="badc">✗</b>' : ''}</td></tr>`; }).join('')}</table></div>`;
   async function review(meta, Q, att, key, S) {
     const IMG = await api.listImg(meta.id).catch(() => []); Q = await withSol(meta.id, Q);
     let only = false;
@@ -508,7 +523,9 @@ export function initSinaq(C) {
     const T3 = who !== 'sən';
     const k = kind(q), mark = k === 'w' ? (g != null ? `<span class="sxm ok">${gl(g)} bal</span>` : '<span class="sxm">yoxlanılır</span>') : p === 1 ? '<span class="sxm ok">✓ düz</span>' : p === -1 ? '<span class="sxm bad">✗ səhv</span>' : '<span class="sxm">boş</span>';
     let body = '';
-    if (q.t === 'mc') body = `<div class="sxo sxrv">${q.o.map((o, i) => { const v = L5[i], ok = key?.mc[q.n] === v, mine = a === v; return `<div class="${ok ? 'ok' : mine ? 'bad' : ''}"><b>${v}</b><span>${o}</span>${mine ? `<em>${T3 ? 'cavabı' : 'sənin'}</em>` : ''}</div>`; }).join('')}</div>`;
+    if (q.p && k !== 'w') body = `<div class="sxans"><div>${T3 ? 'Şagirdin cavabı' : 'Sənin cavabın'}: <b class="${p === 1 ? 'okc' : 'badc'}">${E(ansText(q, a))}</b></div><div>Düzgün cavab: <b class="okc">${E(keyText(q, key))}</b></div></div>`;
+    else if (q.p) body = '';
+    else if (q.t === 'mc') body = `<div class="sxo sxrv">${q.o.map((o, i) => { const v = L5[i], ok = key?.mc[q.n] === v, mine = a === v; return `<div class="${ok ? 'ok' : mine ? 'bad' : ''}"><b>${v}</b><span>${o}</span>${mine ? `<em>${T3 ? 'cavabı' : 'sənin'}</em>` : ''}</div>`; }).join('')}</div>`;
     else if (k === 'k') body = `<div class="sxans"><div>${T3 ? 'Şagirdin cavabı' : 'Sənin cavabın'}: <b class="${p === 1 ? 'okc' : 'badc'}">${E(ansText(q, a))}</b></div><div>Düzgün cavab: <b class="okc">${E(keyText(q, key))}</b></div></div>${q.t === 'set' ? `<ol class="qol">${q.items.map(t => `<li>${keyT(t)}</li>`).join('')}</ol>` : ''}${q.t === 'match' ? `<div class="mtq"><div class="mtc">${q.L.map((t, i) => `<p><b>${i + 1}.</b> ${RH(t)}</p>`).join('')}</div><div class="mtc">${q.R.map((t, i) => `<p><b>${l5[i]}.</b> ${RH(t)}</p>`).join('')}</div></div>` : ''}`;
     else body = imgs.length ? `<div class="sxth">${imgs.map(x => `<div class="sxim"><img src="${x.d}" alt=""></div>`).join('')}</div>` : '<p class="mt">Şəkil yüklənməyib.</p>';
     return `<div class="card sxcard sxrv ${p === 1 ? 'okb' : p === -1 ? 'badb' : ''}"><div class="sxhd"><span class="sxn">${q.n}</span>${mark}</div><div class="sxqt">${q.h}</div>${body}${solHTML(q)}</div>`;
@@ -518,7 +535,7 @@ export function initSinaq(C) {
   // bölmə üzrə: yalnız qiymətləndirilmiş suallar sayılır
   function secStat(Q, S, a) {
     const T = {};
-    Q.forEach(q => { const w = kind(q) === 'w', g = w ? gv(a?.g?.[q.n]) : null; if (w && g == null) return; const t = (T[topicOf(q)] ||= { n: 0, c: 0, L: [] }), p = w ? g : S.per[q.n]; t.n++; t.c += w ? g : p === 1 ? 1 : 0; t.L.push({ n: q.n, p }); });
+    Q.forEach(q => { const w = kind(q) === 'w', g = w ? gv(a?.g?.[q.n]) : null; if ((w && g == null) || topicOf(q) === '0') return; const t = (T[topicOf(q)] ||= { n: 0, c: 0, L: [] }), p = w ? g : S.per[q.n]; t.n++; t.c += w ? g : p === 1 ? 1 : 0; t.L.push({ n: q.n, p }); });
     return Object.entries(T).map(([k, t]) => ({ k, ...t, p: Math.round(t.c / t.n * 100) })).sort((x, y) => y.p - x.p || y.n - x.n);
   }
   function secGroup(Q, key, atts) { const T = {}; atts.forEach(a => secStat(Q, score(Q, key, a), a).forEach(x => { const t = (T[x.k] ||= { n: 0, c: 0, q: x.L.length }); t.n += x.n; t.c += x.c; t.q = Math.max(t.q, x.L.length); })); return Object.entries(T).map(([k, t]) => ({ k, q: t.q, p: Math.round(t.c / t.n * 100) })).sort((x, y) => y.p - x.p || y.q - x.q); }
@@ -532,10 +549,10 @@ export function initSinaq(C) {
     const L = secStat(Q, S, a), GP = Object.fromEntries((sec || []).map(x => [x.k, x.p])), sc = full ? S.total : S.part, bar = (l, v, c) => `<div><span>${l}</span><span class="sxdb"><i style="width:${v}%;background:${c}"></i></span><b>${f1(v)}</b></div>`;
     const ch = x => `<button data-xq="${x.n}" class="${x.p === -1 || (x.p < .5 && x.p > 0) ? 'y' : x.p === 0 && kind(Q.find(q => q.n === x.n)) === 'w' ? 'y' : x.p === 0 ? 'b' : 'h'}" title="Sual ${x.n}">${x.n}</button>`;
     return `<section class="exa"><header><div><h3>${E(name)}</h3><small>${sub}</small></div><div class="exb"><b>${f1(sc)}</b><small>${full ? '/ 100 bal' : `/ ${f1(S.partMax)} bal, yazılı hissə hələ yoxlanmayıb`}</small>${prev ? `<em class="${prev.d >= 0 ? 'up' : 'dn'}">${prev.d > 0 ? '+' : prev.d < 0 ? '−' : ''}${f1(Math.abs(prev.d))} bal</em><small>əvvəlki: ${E(prev.t)}</small>` : ''}</div></header>
-      ${secHead(L)}
+      ${L.length ? secHead(L) : ''}
       ${full && gs?.n > 1 ? `<h4 class="exh">Qrupla müqayisə</h4><div class="sccmp">${bar(me, sc, 'var(--blue)')}${bar('Qrup ortası', gs.avg, '#8a8f98')}${bar('Qrupun ən yaxşısı', gs.max, 'var(--ok)')}</div>` : ''}
-      <h4 class="exh">Bölmələr</h4><div class="exl">${L.map(x => { const bad = x.L.filter(i => i.p !== 1); return `<div class="exr"><span class="t">${E(TOPICS[x.k])}</span><b style="color:${pcot(x.p)}">${x.n} sualdan ${dq(x.c)} düz</b><span class="sxdb"><i style="width:${Math.max(2, x.p)}%;background:${pcol(x.p)}"></i>${GP[x.k] != null ? `<u style="left:${GP[x.k]}%"></u>` : ''}</span>${bad.length ? `<span class="exc">${bad.map(ch).join('')}</span>` : ''}</div>`; }).join('')}</div>
-      <p class="exn"><span><i class="y"></i>səhv</span><span><i class="b"></i>boş</span>${L.some(x => x.L.some(i => i.p >= .5 && i.p < 1)) ? '<span><i class="h"></i>yarımçıq</span>' : ''}${sec ? '<span><i class="u"></i>qrupun ortası</span>' : ''}<span class="nx">Nömrəyə toxun: sual və həlli açılır.</span></p></section>`;
+      ${L.length ? '' : '<!--'}<h4 class="exh">Bölmələr</h4><div class="exl">${L.map(x => { const bad = x.L.filter(i => i.p !== 1); return `<div class="exr"><span class="t">${E(TOPICS[x.k])}</span><b style="color:${pcot(x.p)}">${x.n} sualdan ${dq(x.c)} düz</b><span class="sxdb"><i style="width:${Math.max(2, x.p)}%;background:${pcol(x.p)}"></i>${GP[x.k] != null ? `<u style="left:${GP[x.k]}%"></u>` : ''}</span>${bad.length ? `<span class="exc">${bad.map(ch).join('')}</span>` : ''}</div>`; }).join('')}</div>
+      <p class="exn"><span><i class="y"></i>səhv</span><span><i class="b"></i>boş</span>${L.some(x => x.L.some(i => i.p >= .5 && i.p < 1)) ? '<span><i class="h"></i>yarımçıq</span>' : ''}${sec ? '<span><i class="u"></i>qrupun ortası</span>' : ''}${Q[0]?.p ? '' : '<span class="nx">Nömrəyə toxun: sual və həlli açılır.</span>'}</p>${L.length ? '' : '-->'}</section>`;
   }
   // sual pəncərəsi (sual, cavab, düzgün cavab, həll)
   function qModal(q, a, key, p, imgs, g, who) {
@@ -551,8 +568,8 @@ export function initSinaq(C) {
   // eyni növ sınaqdan əvvəlkinin balı
   async function prevOf(meta, att, L, mine) {
     try {
-      const P = mine.filter(x => x.ok && x.s !== meta.id && x.start < att.start).map(x => ({ x, m: L.find(m => m.id === x.s) })).filter(o => o.m && serOf(o.m) === serOf(meta) && typOf(o.m) === typOf(meta) && (isAdm() || canReview(o.m))).sort((p, q) => q.x.start - p.x.start)[0];
-      if (!P) return null; const [Q, key] = await Promise.all([getQ(P.m.id, P.m.updated), api.getSinaqKey(P.m.id)]); if (!key) return null;
+      const P = mine.filter(x => x.ok && x.s !== meta.id && x.start < att.start).map(x => ({ x, m: L.find(m => m.id === x.s) })).filter(o => o.m && serOf(o.m) === serOf(meta) && typOf(o.m) === typOf(meta) && (isAdm() || canReview(o.m) || (o.x.tot != null && canPaper(o.m)))).sort((p, q) => q.x.start - p.x.start)[0];
+      if (!P) return null; if (P.x.tot != null) return { t: P.m.title, v: +P.x.tot }; const [Q, key] = await Promise.all([getQ(P.m.id, P.m.updated), api.getSinaqKey(P.m.id)]); if (!key) return null;
       return { t: P.m.title, v: score(Q, key, P.x).total };
     } catch (e) { return null; }
   }
@@ -569,11 +586,35 @@ export function initSinaq(C) {
     if (tab === 'x~nv') return queue(el);
     if (tab === 'x~an') return groupAn(el);
     if (tab === 'x~sn') return recent(el);
+    const pk = tab.match(/^x~k([necoi])(?:\.([a-z0-9-]+))?$/); if (pk) return (await paper()).view(el, pk[1], pk[2]);
     const m = tab.match(/^x-([a-z0-9-]+?)(?:~(.+))?$/);
     if (m && m[2]) return grade(el, m[1], m[2]);
     if (m) return results(el, m[1]);
     return adminList(el);
   }
+  // ---------- kağız sınaqlar ----------
+  let PP = null; const paper = async () => PP ||= (await import('./kagiz.js?v=127')).initPaper({ ...C, api, E, toast, ask, busy, score, kind, f1, gl, gv, GR, TOPICS, keyText, ansText, zoom, rankOf: afterPaper, OZC, OZT });
+  // nəticə yazılandan, qrup açılandan və ya açar dəyişəndən sonra: sıralama və 80+ lövhəsi
+  async function afterPaper(m, D) {
+    const [Q, key, A] = D || await Promise.all([api.getSinaqQ(m.id), api.getSinaqKey(m.id), api.listAtt(m.id, true)]);
+    // bal işin özündə də saxlanır: şagirdin siyahısında dərhal görünsün
+    for (const a of A) if (a.ok && a.tot == null) { const b = score(Q, key, a).total; if (a.b !== b) { await api.gradeAtt(m.id, a.u, { b }); a.b = b; } }
+    await api.setRank(m.id, buildRank(Q, key, A)); await board(m, A.filter(a => a.ok && (m.pg || []).includes(a.group)).map(a => ({ n: a.name || a.u, g: C.gName(a.group), b: score(Q, key, a).total })));
+  }
+  // lövhə: sinaqRank/_top — bütün şagirdlər oxuyur, yalnız 80 və yuxarı bal düşür
+  async function board(m, L) {
+    const T = (await api.getRank('_top')) || { L: [] }, p = m.top === false ? [] : L.filter(x => x.b >= 80).sort((x, y) => y.b - x.b || x.n.localeCompare(y.n, 'az'));
+    const N = [...(p.length ? [{ id: m.id, t: [OZC.find(([k]) => k === clsOf(m))?.[1], m.title].filter(Boolean).join(', '), d: m.date || m.updated || 0, p }] : []), ...(T.L || []).filter(x => x.id !== m.id)].sort((x, y) => y.d - x.d).slice(0, 12);
+    if (JSON.stringify(N) !== JSON.stringify(T.L || [])) await api.setRank('_top', { L: N });
+  }
+  const PK = { f: ['pg', 'review'], n: ['Nəticə', 'Cavablar'], save: async (id, p) => { if (p.pg?.length) p = { ...p, pubAt: now() }; await api.updateSinaq(id, p); const m = (await api.listSinaq()).find(x => x.id === id); if (p.pg) await afterPaper({ ...m, ...p }); }, say: (t, on) => t === 't' ? (on ? 'Düzgün cavablar açıldı' : 'Cavablar bağlandı') : on ? 'Nəticə şagirdlərə açıldı' : 'Nəticə bağlandı', note: 'Nəticəni açanda şagird balını görür, 80 və yuxarı toplayanlar lövhəyə düşür. Cavabları bütün qruplar yazıb qurtarandan sonra açın.' };
+  const paperOpen = (m, pg) => PK.save(m.id, { pg });
+  const AYL = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun', 'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr'];
+  const PT = { ...PK, one: true, note: 'Nəticəni açanda şagird balını görür, 80 və yuxarı toplayanlar lövhəyə düşür.' };
+  const itemP = s => `<div class="it xit xpp" data-id="${E(s.id)}"><div class="xno"><small>№</small>${E(s.no || '–')}</div><div class="xti"><b>${E(s.title)}</b><small>${s.date ? (s.tot ? AYL[new Date(s.date).getMonth()] + ' ' + new Date(s.date).getFullYear() : new Date(s.date).toLocaleDateString('ru-RU')) + ' · ' : ''}${s.tot ? 'yalnız yekun ballar' : s.nq + ' sual' + (s.nw ? '' : ', tam avtomatik')}</small></div>
+      <div data-xacc></div>
+      <div class="xac">${s.tot ? '' : `<a class="btn g" href="#admin-x~kc.${E(s.id)}">${C.ico('card')}Kartlar</a><a class="btn" href="#admin-x~ko.${E(s.id)}">${C.ico('cam')}Yoxla</a>`}<a class="btn g" href="#admin-x-${E(s.id)}">${C.ico('chart')}Nəticələr</a><button class="ib" data-tog aria-expanded="${XOPEN.has(s.id)}" title="Ayarlar" aria-label="Ayarlar">${C.ico('gear')}</button><button class="ib r" data-del title="Sil" aria-label="Sil">${C.ico('bin')}</button></div>
+      <div class="xset" ${XOPEN.has(s.id) ? '' : 'hidden'}><label class="mt cnsw"><input type="checkbox" data-topsw ${s.top === false ? '' : 'checked'}><span><b>80+ lövhəsi</b><br>80 və yuxarı bal toplayanları bütün şagirdlər görür.</span></label>${s.tot ? '' : `<a class="btn g" href="#admin-x~ke.${E(s.id)}" style="margin-top:10px">${C.ico('pen')}Ad və cavab açarı</a>`}</div></div>`;
   const XOPEN = new Set(JSON.parse(sessionStorage.getItem('kp_xopen') || '[]'));
   let QB = '';
   async function adminList(el, LC) {
@@ -589,7 +630,7 @@ export function initSinaq(C) {
       <div class="sxmeta"><label>Bölmə<select class="sel" data-ser2>${SER.map(([k, t]) => `<option value="${k}" ${serOf(s) === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${TYPED.includes(serOf(s)) ? `<label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${CLSD.includes(serOf(s)) ? `<label>Sinif<select class="sel" data-cls><option value="">—</option>${OZC.map(([k, l]) => `<option value="${k}" ${clsOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Növ<select class="sel" data-typ><option value="">—</option>${OZT.map(([k, l]) => `<option value="${k}" ${typOf(s) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}<label>İl<input class="sel" data-yr type="number" min="2000" max="2100" value="${E(s.year || '')}" placeholder="2024"></label><label>№<input class="sel" data-no type="number" min="1" max="99" value="${E(s.no || '')}" placeholder="1"></label></div></div></div>`;
     el.innerHTML = `<div class="ah ah4"><h2>Sınaqlar</h2><a class="btn g" href="#admin-x~sn">${C.ico('clock')}Son yazanlar</a><a class="btn g" href="#admin-x~an">${C.ico('chart')}Qrup analizi</a><a class="btn g qbtn" href="#admin-x~nv">${C.ico('pen')}Yoxlama<em id="qbadge">${QB}</em></a><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">${C.ico('up')}Sınaq yüklə<input type="file" id="sxf" accept=".json,application/json" hidden></label></div>
     <p class="mt" style="margin:0 0 12px;font-size:14px;color:var(--mut)">Hazır sınaq faylını (<b>.sinaq.json</b>) yükləyin. Hər sınaq bağlı başlayır — qrupun açarını yandıranda həmin qrupun şagirdləri başlaya bilər.</p>
-    ${L.length ? serChips(L, aser, 'data-aser', true) + grpTabs(L.filter(m => serOf(m) === aser), 'kp_ayr', aser, 'data-ayr', item) : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}
+    ${L.length ? serChips(L, aser, 'data-aser', true) + (aser === 'kagiz' ? `<div class="kgnew"><p>Kağızda yazdırdığınız sınağın yalnız cavab açarını daxil edirsiniz. Şagird kartı rəngləyir, siz telefonla çəkirsiniz, bal özü hesablanır.</p><a class="btn g" href="#admin-x~ki">Keçmiş nəticələri köçür</a><a class="btn" href="#admin-x~kn">Yeni kağız sınaq</a></div>` : '') + grpTabs(L.filter(m => serOf(m) === aser), 'kp_ayr', aser, 'data-ayr', m => m.paper ? itemP(m) : item(m)) : '<div class="empty">Hələ sınaq yoxdur. Yuxarıdan faylı yükləyin.</div>'}
     <details class="card" id="tmz" style="margin-top:18px"><summary style="cursor:pointer;font-weight:700">${C.ico('broom')}Yaddaş və təmizlik</summary><div id="tmzb" style="margin-top:10px"></div></details>`;
     el.querySelector('#tmz').ontoggle = e => e.target.open && cleanBox(el.querySelector('#tmzb'));
     if (!LC) (async () => { // həlləri hələ sualın içində olan sınaqları ayır
@@ -598,7 +639,7 @@ export function initSinaq(C) {
       catch (e) { const h = el.querySelector('.ah'); if (h && !el.querySelector('#spw')) h.insertAdjacentHTML('afterend', `<div class="err" id="spw">${T.length - n} sınağın cavabları hələ tam qorunmur: ${/permission/.test(e?.code || '') ? 'Firebase qaydaları yenilənməyib.' : E(e.message)}</div>`); }
     })();
     // avtomatik yoxlanan sınaqların sıralamasını yenilə
-    if (!LC) L.filter(m => m.nw === 0 && !quiet(m)).forEach(async m => { try { const cn = await A0.attCount(m.id); if (!cn.n) return setQuiet(m, true, 0); const sig = cn.n + '/' + cn.s + '/' + (m.updated || 0) + (cn.n > cn.s ? '/' + Math.floor(Date.now() / 36e5) : ''), RK0 = await api.getRank(m.id); if (RK0?.sig === sig) return setQuiet(m, true, cn.n); const A = await api.listAtt(m.id); if (!A.some(a => a.ok)) return; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); await api.setRank(m.id, { ...buildRank(Q, key, A), sig }); setQuiet(m, A.every(isDone), A.length); } catch (e) { } });
+    if (!LC) L.filter(m => m.nw === 0 && !m.paper && !quiet(m)).forEach(async m => { try { const cn = await A0.attCount(m.id); if (!cn.n) return setQuiet(m, true, 0); const sig = cn.n + '/' + cn.s + '/' + (m.updated || 0) + (cn.n > cn.s ? '/' + Math.floor(Date.now() / 36e5) : ''), RK0 = await api.getRank(m.id); if (RK0?.sig === sig) return setQuiet(m, true, cn.n); const A = await api.listAtt(m.id); if (!A.some(a => a.ok)) return; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); await api.setRank(m.id, { ...buildRank(Q, key, A), sig }); setQuiet(m, A.every(isDone), A.length); } catch (e) { } });
     if (!LC) pendingAll().then(P => { const b = el.querySelector('#qbadge'); QB = P.length || ''; if (b) b.textContent = QB; }).catch(() => { });
     el.querySelector('#sxf').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
@@ -613,15 +654,17 @@ export function initSinaq(C) {
     if (LC) scrollTo(0, sy);
     el.querySelectorAll('.it').forEach(it => {
       const id = it.dataset.id;
+      const pm = L.find(x => x.id === id);
+      it.querySelector('[data-tog]').onclick = () => { const x = it.querySelector('.xset'), o = x.hidden; x.hidden = !o; o ? XOPEN.add(id) : XOPEN.delete(id); sessionStorage.setItem('kp_xopen', JSON.stringify([...XOPEN])); it.querySelector('[data-tog]').setAttribute('aria-expanded', o); };
+      it.querySelector('[data-del]').onclick = async () => { if (!await ask(`<b>${E(pm?.title || id)}</b> silinsin?<br>Şagirdlərin bu sınaqdakı <b>cavabları, balları və şəkilləri də silinəcək</b>. Geri qaytarmaq olmur.<br><small>Sadəcə gizlətmək üçün qrupların açarını söndürmək kifayətdir.</small>`, 'Sil')) return; try { await api.delSinaq(id); if (pm?.paper) await board({ id, top: false }, []); toast('Sınaq silindi'); } catch (e) { toast(e.message); } adminList(el); };
+      C.accPanel(it.querySelector('[data-xacc]'), pm, pm.tot ? PT : pm.paper ? PK : XK);
+      if (pm.paper) { const ts = it.querySelector('[data-topsw]'); ts.onchange = async () => { const v = ts.checked; try { await api.updateSinaq(id, { top: v }); pm.top = v; await afterPaper(pm); toast(v ? 'Lövhədə göstərilir ✓' : 'Lövhədən çıxarıldı'); } catch (e) { ts.checked = !v; toast(e.message); } }; return; }
       it.querySelector('[data-ser2]').onchange = async e => { await api.updateSinaq(id, { series: e.target.value }); toast('Bölmə dəyişdi ✓'); adminList(el); };
       const cs = it.querySelector('[data-cls]'); if (cs) cs.onchange = async e => { await api.updateSinaq(id, { cls: e.target.value || null }); toast('Sinif yadda saxlanıldı ✓'); adminList(el); };
       const ts = it.querySelector('[data-typ]'); if (ts) ts.onchange = async e => { await api.updateSinaq(id, { typ: e.target.value || null }); toast('Növ yadda saxlanıldı ✓'); adminList(el); };
       it.querySelector('[data-yr]').onchange = async e => { await api.updateSinaq(id, { year: +e.target.value || null }); toast('İl yadda saxlanıldı ✓'); adminList(el); };
       it.querySelector('[data-no]').onchange = async e => { await api.updateSinaq(id, { no: +e.target.value || null }); toast('Nömrə yadda saxlanıldı ✓'); adminList(el); };
       it.querySelector('[data-v]').onclick = () => location.hash = 's-' + id;
-      it.querySelector('[data-tog]').onclick = () => { const x = it.querySelector('.xset'), o = x.hidden; x.hidden = !o; o ? XOPEN.add(id) : XOPEN.delete(id); sessionStorage.setItem('kp_xopen', JSON.stringify([...XOPEN])); it.querySelector('[data-tog]').setAttribute('aria-expanded', o); };
-      C.accPanel(it.querySelector('[data-xacc]'), L.find(x => x.id === id), XK);
-      it.querySelector('[data-del]').onclick = async () => { if (!await ask(`<b>${E(L.find(x => x.id === id)?.title || id)}</b> silinsin?<br>Şagirdlərin bu sınaqdakı <b>cavabları, balları və şəkilləri də silinəcək</b>. Geri qaytarmaq olmur.<br><small>Sadəcə gizlətmək üçün qrupların açarını söndürmək kifayətdir.</small>`, 'Sil')) return; try { await api.delSinaq(id); toast('Sınaq silindi'); } catch (e) { toast(e.message); } adminList(el); };
       it.querySelector('[data-dur]').onchange = async e => { const v = Math.max(10, Math.min(240, +e.target.value || 60)); await api.updateSinaq(id, { dur: v }); toast('Müddət: ' + v + ' dəq ✓'); };
       it.querySelector('[data-lim]').onchange = async e => { const v = +e.target.value; try { await api.updateSinaq(id, { lim: v }); const m = L.find(x => x.id === id); if (m) m.lim = v; toast(v ? `${v} çıxışdan sonra sınaq sizin icazənizi gözləyəcək ✓` : 'Çıxışlar yalnız qeyd olunacaq ✓'); } catch (er) { toast(er.message); } };
       const aw = it.querySelector('[data-aisw]'); if (aw) aw.onchange = async () => { const v = aw.checked; try { await api.updateSinaq(id, { ai: v }); const m = L.find(x => x.id === id); if (m) m.ai = v; toast(v ? 'Bu sınaqda AI yoxlamasına icazə verildi ✓' : 'Bu sınaqda AI yoxlaması bağlandı'); } catch (e) { aw.checked = !v; toast(e.message); } };
@@ -664,26 +707,26 @@ export function initSinaq(C) {
   async function allow(s, u, lv) { await api.gradeAtt(s, u, { alw: lv }); toast('İcazə verildi, şagird davam edir ✓'); }
   async function endFor(s, u, name) { if (!await ask(`<b>${E(name)}</b> üçün sınaq indi bitirilsin? Yazdığı cavablar qalır, amma davam edə bilməyəcək.`, 'Bitir')) return false; await api.endAtt(s, u); toast('Sınaq bitirildi'); return true; }
   async function results(el, id) {
-    sessionStorage.removeItem('kp_sn');
+    sessionStorage.removeItem('kp_sn'); { const m = (await api.listSinaq()).find(x => x.id === id); if (m?.tot) return (await paper()).totals(el, m); }
     const [meta, Q, key, atts, studs] = await Promise.all([api.listSinaq().then(l => l.find(m => m.id === id)), api.getSinaqQ(id), api.getSinaqKey(id), api.listAtt(id, true), api.listStudents()]);
     if (!meta) { el.innerHTML = '<div class="err">Sınaq tapılmadı.</div>'; return; }
-    const G = C.groups(), gs = [...new Set([...(meta.groups || []), ...atts.map(a => a.group)])].filter(Boolean);
+    const G = C.groups(), gs = [...new Set([...(meta.groups || []), ...(meta.pg || []), ...atts.map(a => a.group)])].filter(Boolean);
     let fg = sessionStorage.getItem('sx_fg_' + id) || 'all'; if (fg !== 'all' && !gs.includes(fg)) fg = 'all';
-    try { const RN = buildRank(Q, key, atts), old = await api.getRank(id); if (JSON.stringify(RN) !== JSON.stringify({ all: old?.all, g: old?.g, u: old?.u })) await api.setRank(id, RN); } catch (e) { }
+    try { const RN = buildRank(Q, key, atts), old = await api.getRank(id); if (JSON.stringify(RN) !== JSON.stringify({ all: old?.all, g: old?.g, u: old?.u })) await (meta.paper ? afterPaper(meta, [Q, key, atts]) : api.setRank(id, RN)); } catch (e) { }
     let openQ = null, see = false, secOpen = false; const hd = v => see ? v : '•••'; // şagird sayı susmaya görə gizlidir
     const draw = () => {
       const A = atts.filter(a => fg === 'all' || a.group === fg);
       const rows = A.map(a => ({ a, S: score(Q, key, a), done: isDone(a) })).sort((x, y) => (y.done - x.done) || ((y.a.ok ? y.S.total : y.S.part) - (x.a.ok ? x.S.total : x.S.part)));
-      const started = new Set(atts.map(a => a.u)), notS = studs.filter(s => s.active !== false && (fg === 'all' ? (meta.groups || []).includes(s.group) : s.group === fg) && !started.has(s.id));
+      const started = new Set(atts.map(a => a.u)), notS = studs.filter(s => s.active !== false && (fg === 'all' ? (meta.paper ? gs : meta.groups || []).includes(s.group) : s.group === fg) && !started.has(s.id));
       const fin = rows.filter(r => r.done), toGrade = fin.filter(r => !r.a.ok).length;
       const stat = Q.filter(q => kind(q) !== 'w').map(q => { const c = fin.filter(r => r.S.per[q.n] === 1).length; return { n: q.n, p: fin.length ? Math.round(c / fin.length * 100) : 0 }; });
       el.innerHTML = `<div class="ah"><h2>${E(meta.title)}</h2><a class="btn g" href="#admin-x" aria-label="Geri"><i class="bk"></i>Geri</a></div>
       <div class="seg" style="flex-wrap:wrap;margin-bottom:10px"><button data-g="all" class="${fg === 'all' ? 'on' : ''}">Hamısı</button>${gs.map(g => `<button data-g="${E(g)}" class="${fg === g ? 'on' : ''}">${E(C.gName(g))}</button>`).join('')}</div>
-      <div class="sxst sxhs" style="margin-bottom:12px"><div><b>${hd(fin.length)}</b><small>təhvil</small></div><div><b>${hd(rows.length - fin.length)}</b><small>yazır</small></div><div><b>${hd(notS.length)}</b><small>başlamayıb</small></div><div class="${toGrade ? 'bad' : 'ok'}"><b>${see ? toGrade : toGrade ? 'var' : 'yoxdur'}</b><small>yoxlanmalı</small></div><button class="ib sxey" data-sx aria-pressed="${see}" aria-label="${see ? 'Sayları gizlət' : 'Sayları göstər'}" title="${see ? 'Sayları gizlət' : 'Sayları göstər'}">${C.ico(see ? 'eyeoff' : 'eye')}</button></div>
-      ${fin.length ? (() => { const L = secGroup(Q, key, fin.map(r => r.a)); return `<section class="exa" style="margin-bottom:14px"><header><div><h3>${fg === 'all' ? 'Bütün qrupların' : E(C.gName(fg)) + ' qrupunun'} bölmələr üzrə nəticəsi</h3><small>Yalnız bu sınaq, təhvil verilmiş işlər üzrə</small></div></header>${secHead(L, true)}<details class="exd"${secOpen ? ' open' : ''}><summary>Bütün bölmələr</summary><div class="exl">${L.map(x => `<div class="exr"><span class="t">${E(TOPICS[x.k])} <small class="mt">${x.q} sual</small></span><b style="color:${pcot(x.p)}">${x.p}%</b><span class="sxdb"><i style="width:${Math.max(2, x.p)}%;background:${pcol(x.p)}"></i></span></div>`).join('')}</div></details></section>`; })() : ''}
+      <div class="sxst sxhs" style="margin-bottom:12px"><div><b>${hd(fin.length)}</b><small>təhvil</small></div>${meta.paper ? '' : `<div><b>${hd(rows.length - fin.length)}</b><small>yazır</small></div>`}<div><b>${hd(notS.length)}</b><small>${meta.paper ? 'nəticəsi yoxdur' : 'başlamayıb'}</small></div><div class="${toGrade ? 'bad' : 'ok'}"><b>${see ? toGrade : toGrade ? 'var' : 'yoxdur'}</b><small>yoxlanmalı</small></div><button class="ib sxey" data-sx aria-pressed="${see}" aria-label="${see ? 'Sayları gizlət' : 'Sayları göstər'}" title="${see ? 'Sayları gizlət' : 'Sayları göstər'}">${C.ico(see ? 'eyeoff' : 'eye')}</button></div>
+      ${fin.length ? (() => { const L = secGroup(Q, key, fin.map(r => r.a)); return !L.length ? '' : `<section class="exa" style="margin-bottom:14px"><header><div><h3>${fg === 'all' ? 'Bütün qrupların' : E(C.gName(fg)) + ' qrupunun'} bölmələr üzrə nəticəsi</h3><small>Yalnız bu sınaq, təhvil verilmiş işlər üzrə</small></div></header>${secHead(L, true)}<details class="exd"${secOpen ? ' open' : ''}><summary>Bütün bölmələr</summary><div class="exl">${L.map(x => `<div class="exr"><span class="t">${E(TOPICS[x.k])} <small class="mt">${x.q} sual</small></span><b style="color:${pcot(x.p)}">${x.p}%</b><span class="sxdb"><i style="width:${Math.max(2, x.p)}%;background:${pcol(x.p)}"></i></span></div>`).join('')}</div></details></section>`; })() : ''}
       <div class="tw"><table class="t sxt"><tr><th>#</th><th>Şagird</th><th>Q düz/səhv/boş</th><th>Açıq</th><th>${aNo(Q) || 'İlkin'}</th><th>Yazılı</th><th>Yekun</th></tr>
       ${rows.map((r, i) => `<tr data-u="${E(r.a.u)}" class="${r.done ? '' : 'sxrun'}"><td>${see ? i + 1 : ''}</td><td><b>${E(r.a.name || r.a.u)}</b><br><small class="mt">${E(C.gName(r.a.group))}${r.done ? '' : ` · yazır, ${mmss(deadline(r.a) - now())} qalıb`}${exTag(r.a, r.done, meta)}</small></td><td>${r.S.D} / ${r.S.Y} / ${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td><b>${f1(r.S.part)}</b></td><td>${r.a.ok ? Q.filter(q => kind(q) === 'w').map(q => gl(r.a.g?.[q.n])).join(' + ') : r.done ? '<b class="sxb">yoxla</b>' : '—'}</td><td>${r.a.ok ? `<b>${f1(r.S.total)}</b>` : '—'}</td></tr>`).join('')}
-      ${notS.map(s => `<tr class="sxns"><td>—</td><td>${E(s.name)}<br><small class="mt">${E(C.gName(s.group))} · başlamayıb</small></td><td colspan="5"></td></tr>`).join('')}</table></div>
+      ${notS.map(s => `<tr class="sxns"><td>—</td><td>${E(s.name)}<br><small class="mt">${E(C.gName(s.group))} · ${meta.paper ? 'nəticəsi yoxdur' : 'başlamayıb'}</small></td><td colspan="5"></td></tr>`).join('')}</table></div>
       ${qtBox(Q, fin)}
       ${fin.length ? `<h3 style="margin:18px 0 8px">Sual analizi <small class="mt">(düz cavab faizi)</small></h3><div class="sxan">${stat.map(s => `<div data-aq="${s.n}" title="${s.n}-ci sual: ${s.p}%"><i style="height:${Math.max(4, s.p)}%;background:${s.p >= 70 ? 'var(--ok)' : s.p >= 40 ? '#d9a400' : 'var(--bad)'}"></i><b>${s.p}</b><small>${s.n}</small></div>`).join('')}</div>
       <h3 style="margin:18px 0 6px">Ətraflı analiz <small class="mt">(suala toxun — paylanma açılır)</small></h3>${detail(fin)}` : ''}
@@ -747,14 +790,15 @@ export function initSinaq(C) {
         <div class="tw" style="margin:8px 0"><table class="t"><tr><th>№</th><th>Vaxtında</th><th>Gec gələn</th><th>Düzgün</th></tr>${Q.filter(q => q.n in att.late).map(q => `<tr><td>${q.n}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${E(ansText(q, att.late[q.n]))}</td><td>${E(keyText(q, key))}</td></tr>`).join('')}</table></div>
         <small>Diqqət: gecikmə uzundursa, şagird cavabları başqasından öyrənmiş də ola bilər.</small><div class="row" style="gap:8px;margin-top:8px"><button class="btn" id="ltok">✓ Qəbul et</button><button class="btn g" id="ltno">✕ Sayma</button></div></div>` : ''}
       ${W.length ? `<div class="ah" style="margin:16px 0 8px"><h3>Yazılı suallar</h3>${AI ? '<div data-aia></div>' : ''}</div>`: '<div class="msg ok" style="margin-top:12px">✓ Bu sınaqda yazılı sual yoxdur — bal avtomatik hesablanır, təsdiq lazım deyil.</div>'}
-      ${W.length && meta && !meta.ai && isDone(att) && !att.ok ? aiOff(meta) : ''}
+      ${W.length && meta && !meta.ai && !meta.paper && isDone(att) && !att.ok ? aiOff(meta) : ''}
       ${W.length && !isDone(att) ? '<div class="msg" id="sxwait" style="margin-bottom:12px"><b>Şagird hələ yazır.</b> Sınağı təhvil verəndə və ya vaxt bitəndə qiymətləndirmə burada özü açılacaq.</div>' : ''}
       ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span>${att.qt?.[q.n]?.[0] ? `<span class="mt">ekranda ${EX.dur(att.qt[q.n][0])}</span>` : ''}</div><div class="sxqt">${q.h}</div>
-        ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : noImg(AI)}
+        ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : att.paper ? '<p class="mt">Həll kağızdadır. Balını seçin.</p>' : noImg(AI)}
         ${AI ? `<div data-ai="${q.n}"></div>` : ''}${isDone(att) ? `<div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${solHTML(q)}</div>`; }).join('')}
       ${W.length ? `${isDone(att) ? '<button class="go" id="sxok">✓ Balı təsdiqlə — şagird yekun balı görsün</button>' : ''}${att.ok ? '<button class="btn g" id="sxun" style="width:100%;margin-top:8px">Təsdiqi geri al</button>' : ''}` : ''}
       <h3 style="margin:20px 0 8px">Qapalı və açıq suallar</h3><div class="tw"><table class="t sxt"><tr><th>№</th><th>Bölmə</th><th>Düzgün cavab</th><th>Şagirdin cavabı</th><th></th>${att.qt ? '<th>Vaxt</th>' : ''}</tr>${Q.filter(q => kind(q) !== 'w').map(q => `<tr data-xq="${q.n}" class="xqr"><td>${q.n}</td><td class="xqt">${E(TOPICS[topicOf(q)])}</td><td>${E(keyText(q, key))}</td><td>${E(ansText(q, att.a?.[q.n]))}</td><td>${S.per[q.n] === 1 ? '<b class="okc">✓</b>' : S.per[q.n] === -1 ? '<b class="badc">✗</b>' : '—'}</td>${att.qt ? `<td class="qtc">${qtCell(att, q.n, QTM.med(TA, q.n, att), S.per[q.n] === 1)}</td>` : ''}</tr>`).join('')}</table></div>${att.qt ? '<p class="mt" style="margin:8px 0 0">Vaxt sualın ekranda açıq qaldığı müddətdir, çıxışlar buraya düşmür. İşarələr eyni sınağı yazan digər şagirdlərlə müqayisədir.</p>' : ''}
-      <button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">${C.ico('bin')}Cəhdi sil (şagird yenidən başlaya bilsin)</button>`;
+      ${att.paper ? '<button class="btn g" id="sxped" style="margin-top:16px">' + C.ico('pen') + 'Cavabları düzəlt</button> ' : ''}<button class="btn g" id="sxdel" style="margin-top:16px;color:var(--bad)">${C.ico('bin')}${att.paper ? 'Nəticəni sil' : 'Cəhdi sil (şagird yenidən başlaya bilsin)'}</button>`;
+      { const pe = el.querySelector('#sxped'); if (pe) pe.onclick = async () => (await paper()).fix(meta, Q, key, att, () => grade(el, id, u)); }
       el.querySelectorAll('.sxim img,.qimg,.sxqt .qsvg').forEach(i => i.onclick = () => zoom(i));
       el.querySelectorAll('details.sxsol').forEach(d => d.ontoggle = () => d.open && mountPy(d));
       el.querySelectorAll('.sxgr button').forEach(b => b.onclick = () => { g[b.dataset.q] = b.dataset.v; draw(); }); AI?.mount(el, g, (n, v) => { g[n] = v; draw(); }); aiOn(el, meta, () => { AI = mkAI(); draw(); });
@@ -782,7 +826,7 @@ export function initSinaq(C) {
   const mastered = () => { try { return new Set(JSON.parse(localStorage.getItem(MK()) || '[]')); } catch (e) { return new Set(); } };
   const saveM = S => { try { localStorage.setItem(MK(), JSON.stringify([...S])); } catch (e) { } };
   async function loadMistakes() {
-    const L = (await mySinaqs()).filter(canReview), out = [], MA = await myAtts(L);
+    const L = (await mySinaqs()).filter(m => canReview(m) && !m.paper), out = [], MA = await myAtts(L);
     await Promise.all(L.map(async m => {
       const att = MA[m.id]; if (!att || !isDone(att)) return;
       const [Q, key] = await Promise.all([getQ(m.id, m.updated).then(q => withSol(m.id, q)), api.getSinaqKey(m.id)]); if (!key) return;
@@ -913,9 +957,9 @@ export function initSinaq(C) {
         const S = score(Q, key, { ...a, g }), full = W.every(q => g[q.n] != null);
         el.innerHTML = `<div class="ah"><h2>Yoxlama növbəsi</h2><a class="btn g" href="#admin-x" aria-label="Geri"><i class="bk"></i>Geri</a></div>
         <div class="qhd"><div><b>${E(a.name || a.u)}</b><small>${E(C.gName(a.group))} · ${E(m.title)}</small></div><div class="qcnt"><b>${P.length}</b><small>iş qalıb</small></div></div>
-        <div class="sxst" style="margin:10px 0"><div><b>${f1(S.part)}</b><small>${aNo(Q) ? aNo(Q) + ' bal' : 'ilkin bal'}</small></div><div class="ok"><b>${full ? f1(S.total) : '—'}</b><small>yekun</small></div><div><b>${imgs.length}</b><small>şəkil</small></div></div>${AI ? '<div data-aia style="margin-bottom:10px"></div>' : W.length ? aiOff(m) : ''}
-        ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div><details class="qqt"><summary>Sualın mətni</summary><div class="sxqt">${q.h}</div></details>
-          ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : noImg(AI)}
+        <div class="sxst" style="margin:10px 0"><div><b>${f1(S.part)}</b><small>${aNo(Q) ? aNo(Q) + ' bal' : 'ilkin bal'}</small></div><div class="ok"><b>${full ? f1(S.total) : '—'}</b><small>yekun</small></div><div><b>${imgs.length}</b><small>şəkil</small></div></div>${AI ? '<div data-aia style="margin-bottom:10px"></div>' : W.length && !m.paper ? aiOff(m) : ''}
+        ${W.map(q => { const im = imgs.filter(x => x.q === q.n); return `<div class="card sxcard"><div class="sxhd"><span class="sxn">${q.n}</span><span class="sxtag q-w">YAZILI</span></div>${q.p ? '' : `<details class="qqt"><summary>Sualın mətni</summary><div class="sxqt">${q.h}</div></details>`}
+          ${im.length ? `<div class="sxth">${im.map(x => `<div class="sxim big"><img src="${x.d}" alt=""></div>`).join('')}</div>` : m.paper ? '<p class="mt">Həll kağızdadır. Balını seçin.</p>' : noImg(AI)}
           ${AI ? `<div data-ai="${q.n}"></div>` : ''}<div class="sxgr">${GR.map(([v, t]) => `<button data-q="${q.n}" data-v="${v}" class="${g[q.n] === v ? 'on' : ''}">${t}</button>`).join('')}</div>${solHTML(q)}</div>`; }).join('')}
         <button class="go" id="qok">✓ Təsdiqlə və növbəti</button>
         <div class="row" style="gap:8px;margin-top:8px"><button class="btn g" id="qsk" style="flex:1">Keç (sonra yoxlayaram)</button><a class="btn g" style="flex:1;text-align:center" href="#admin-x-${E(m.id)}~${E(a.u)}">Tam səhifə</a></div>`;
@@ -926,7 +970,7 @@ export function initSinaq(C) {
         el.querySelector('#qok').onclick = async e => {
           if (!W.every(q => g[q.n] != null)) { toast('Hər yazılı suala qiymət seçin.'); return; }
           busy(e.currentTarget, true);
-          try { await api.gradeAtt(m.id, a.u, { g, ok: true, okAt: now() }); done++; P = P.filter(x => x !== it); toast(`Təsdiqləndi ✓ ${E(a.name || a.u)}`); api.listAtt(m.id).then(A => api.setRank(m.id, buildRank(Q, key, A))).catch(() => { }); next(); window.scrollTo({ top: 0 }); }
+          try { await api.gradeAtt(m.id, a.u, { g, ok: true, okAt: now() }); done++; P = P.filter(x => x !== it); toast(`Təsdiqləndi ✓ ${E(a.name || a.u)}`); (m.paper ? afterPaper(m) : api.listAtt(m.id).then(A => api.setRank(m.id, buildRank(Q, key, A)))).catch(() => { }); next(); window.scrollTo({ top: 0 }); }
           catch (er) { toast(er.message); busy(e.currentTarget, false); }
         };
       };
@@ -944,7 +988,7 @@ export function initSinaq(C) {
     let n = +sessionStorage.getItem('sn_n') || 40, fg = sessionStorage.getItem('sn_g') || 'all';
     const load = async f => {
       const [M, A0L] = await Promise.all([api.listSinaq(), api.listAttNew(n, f)]), MM = Object.fromEntries(M.map(m => [m.id, m]));
-      const A = A0L.filter(a => MM[a.s]), P = {};
+      const A = A0L.filter(a => MM[a.s] && !a.paper), P = {}; // kağız nəticələr bir dəfəyə yazılır, bura düşmür
       await Promise.all([...new Set(A.filter(isDone).map(a => a.s))].map(async s => { const m = MM[s], k = s + '|' + m.updated; try { P[s] = await Promise.all([getQ(s, m.updated), KC[k] ||= api.getSinaqKey(s)]); } catch (e) { delete KC[k]; } }));
       return { more: A0L.length >= n, L: A.map(a => { const done = isDone(a), p = P[a.s]; return { a, m: MM[a.s], done, t: done ? (a.subAt || Math.min(deadline(a), a.last || deadline(a))) : now(), S: done && p ? score(p[0], p[1], a) : null }; }).sort((x, y) => (x.done - y.done) || y.t - x.t) };
     };
@@ -970,7 +1014,7 @@ export function initSinaq(C) {
   // ================= QRUP ANALİZİ (müəllim) =================
   async function groupAn(el) {
     el.innerHTML = '<div class="skl"></div><div class="skl"></div>';
-    const metas = (await api.listSinaq()).filter(m => !(quiet(m) && QT[m.id].n === 0)); // heç kim yazmayıbsa oxunmur
+    const metas = (await api.listSinaq()).filter(m => !m.tot && !(quiet(m) && QT[m.id].n === 0)); // heç kim yazmayıbsa oxunmur
     const D = (await Promise.all(metas.map(async m => { const A = (await api.listAtt(m.id).catch(() => [])).filter(isDone); if (!A.length) return null; const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]); return { m, Q, key, A }; }))).filter(Boolean);
     if (!D.length) { el.innerHTML = '<div class="ah"><h2>Qrup analizi</h2><a class="btn g" href="#admin-x" aria-label="Geri"><i class="bk"></i>Geri</a></div><div class="empty">Hələ yazılmış sınaq yoxdur.</div>'; return; }
     const gs = [...new Set(D.flatMap(d => d.A.map(a => a.group)))].filter(Boolean);
@@ -982,7 +1026,7 @@ export function initSinaq(C) {
       D1.forEach(d => {
         const SS = d.A.map(a => ({ a, S: score(d.Q, d.key, a) }));
         d.Q.forEach(q => {
-          const tp = topicOf(q), t = (T[tp] ||= { c: 0, n: 0, q: 0 }); t.q++;
+          const tp = topicOf(q); if (tp === '0') return; const t = (T[tp] ||= { c: 0, n: 0, q: 0 }); t.q++;
           if (kind(q) === 'w') { const gr = SS.filter(x => x.a.ok); gr.forEach(x => { t.c += gv(x.a.g?.[q.n]) || 0; t.n++; }); return; }
           const c = SS.filter(x => x.S.per[q.n] === 1).length; t.c += c; t.n += SS.length;
           QS.push({ d, q, p: Math.round(c / SS.length * 100), n: SS.length, tp });
@@ -1016,7 +1060,7 @@ export function initSinaq(C) {
       const A = (await api.listAtt(m.id)).filter(a => a.group === gid && isDone(a)); if (!A.length) return;
       const [Q, key] = await Promise.all([getQ(m.id, m.updated), api.getSinaqKey(m.id)]), L = [];
       A.forEach(a => { const S = score(Q, key, a); if (a.ok) { L.push(S.total); (u[a.u] ||= []).push(S.total); }
-        Q.forEach(q => { const w = kind(q) === 'w'; if (w && !a.ok) return; const t = (T[topicOf(q)] ||= { c: 0, n: 0 }); t.n++; t.c += w ? gv(a.g?.[q.n]) || 0 : S.per[q.n] === 1 ? 1 : 0; }); });
+        Q.forEach(q => { const w = kind(q) === 'w'; if ((w && !a.ok) || topicOf(q) === '0') return; const t = (T[topicOf(q)] ||= { c: 0, n: 0 }); t.n++; t.c += w ? gv(a.g?.[q.n]) || 0 : S.per[q.n] === 1 ? 1 : 0; }); });
       ex[m.id] = { n: L.length, avg: L.length ? L.reduce((x, y) => x + y, 0) / L.length : 0 };
     }));
     return { ex, u: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { n: v.length, avg: v.reduce((x, y) => x + y, 0) / v.length }])),
@@ -1025,8 +1069,9 @@ export function initSinaq(C) {
   const leave = () => { clearInterval(SN?.tm); SN?.cleanup?.(); SN = null; };
   // ================= ŞAGİRD KARTI (müəllim üçün) =================
   // DİM-in 19 bölməsi
-  const TOPICS = { 1: 'İnformasiya və informasiya prosesləri. İnformasiya təhlükəsizliyi', 2: 'Say sistemləri. Hesab əməlləri', 3: 'İnformasiyanın kodlaşdırılması. Kompüter qrafikası', 4: 'İnformasiyanın ölçü vahidləri. İnformasiya miqdarının ölçülməsi', 5: 'Cədvəl informasiya modeli. Modelləşdirmə', 6: 'Ağac və qraf informasiya modeli', 7: 'Kompüterin aparat təminatı', 8: 'Proqram təminatı. Əməliyyat sistemi', 9: 'Mətnlərin emalı', 10: 'Elektron cədvəl: ünvanlar, düsturlar, funksiyalar', 11: 'Elektron cədvəldə diaqramlar', 12: 'Verilənlər bazası', 13: 'Alqoritm', 14: 'Python: dəyişənlər, daxiletmə/xaricetmə, şərt operatoru', 15: 'Python: dövr operatoru, ədədlər üzərində əməllər', 16: 'Python: sətirlər, siyahılar, funksiya', 17: 'Kompüter şəbəkələri. İnternet', 18: 'Veb-proqramlaşdırma. HTML. Siyahılar', 19: 'HTML: cədvəl, rəng, qrafika, istinadlar' };
+  const TOPICS = { 0: '—', 1: 'İnformasiya və informasiya prosesləri. İnformasiya təhlükəsizliyi', 2: 'Say sistemləri. Hesab əməlləri', 3: 'İnformasiyanın kodlaşdırılması. Kompüter qrafikası', 4: 'İnformasiyanın ölçü vahidləri. İnformasiya miqdarının ölçülməsi', 5: 'Cədvəl informasiya modeli. Modelləşdirmə', 6: 'Ağac və qraf informasiya modeli', 7: 'Kompüterin aparat təminatı', 8: 'Proqram təminatı. Əməliyyat sistemi', 9: 'Mətnlərin emalı', 10: 'Elektron cədvəl: ünvanlar, düsturlar, funksiyalar', 11: 'Elektron cədvəldə diaqramlar', 12: 'Verilənlər bazası', 13: 'Alqoritm', 14: 'Python: dəyişənlər, daxiletmə/xaricetmə, şərt operatoru', 15: 'Python: dövr operatoru, ədədlər üzərində əməllər', 16: 'Python: sətirlər, siyahılar, funksiya', 17: 'Kompüter şəbəkələri. İnternet', 18: 'Veb-proqramlaşdırma. HTML. Siyahılar', 19: 'HTML: cədvəl, rəng, qrafika, istinadlar' };
   function topicOf(q) {
+    if (q.p && !q.tp) return '0';
     if (q.tp && TOPICS[q.tp]) return String(q.tp);
     const raw = [q.h, ...(q.o || []), ...(q.L || []), ...(q.R || [])].join(' ');
     const t = raw.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').toLowerCase();
@@ -1092,7 +1137,7 @@ export function initSinaq(C) {
     R.filter(r => r.done).forEach(r => r.Q.forEach(q => {
       const k = kind(q); let v;
       if (k === 'w') { const g = gv(r.a.g?.[q.n]); if (g == null) return; v = g; } else v = r.S.per[q.n] === 1 ? 1 : 0;
-      const tp = topicOf(q); (TP[tp] ||= { s: 0, n: 0 }); TP[tp].s += v; TP[tp].n++;
+      const tp = topicOf(q); if (tp === '0') return; (TP[tp] ||= { s: 0, n: 0 }); TP[tp].s += v; TP[tp].n++;
     }));
     const TL = Object.entries(TP).map(([k, x]) => ({ k, n: x.n, p: Math.round(x.s / x.n * 100) })).sort((a, b) => a.p - b.p);
     const weak = TL.filter(x => x.n >= 2 && x.p < 70).slice(0, 3);
@@ -1127,7 +1172,7 @@ export function initSinaq(C) {
       ${TL.length ? `<h4 class="sch">Mövzular üzrə doğru cavab faizi <small class="mt">(DİM bölmələri)</small></h4>${weak.length ? `<div class="scweak">Zəif mövzular: ${weak.map(x => `<b>${x.k}. ${E(TOPICS[x.k])}</b> (${x.p}%)`).join(', ')}</div>` : '<div class="scweak ok">Zəif mövzu görünmür</div>'}<div class="sctp">${TL.slice().sort((a, b) => b.p - a.p).map(x => `<div><span title="${E(TOPICS[x.k])}"><b class="sctn">${x.k}</b> ${E(TOPICS[x.k])}</span><span class="sxdb"><i style="width:${Math.max(2, x.p)}%;background:${col(x.p)}"></i></span><b>${x.p}%</b><small>${x.n} sual</small></div>`).join('')}</div>` : ''}
       <h4 class="sch">Sınaqlar</h4>
       <div class="tw"><table class="t sct2"><tr><th>#</th><th>Sınaq</th><th>Tarix</th><th>Bal</th><th>Yer</th><th>Qrup ortası</th><th>Qapalı<br><small>d/s/b</small></th><th>Açıq</th><th>Yazılı</th><th>Vaxt</th><th>Çıxış</th></tr>
-      ${R.map((r, i) => `<tr data-ex="${E(r.m.id)}"><td>${i + 1}</td><td><b>${E(r.m.title)}</b><br><small class="mt">${E(secName(r.m))}</small></td><td>${fdate(r.a.start)}</td><td><b>${r.ok ? f1(r.t) : r.done ? `<span class="mt">yoxlanır</span><br><small>1–27: ${f1(r.part)}</small>` : '<span class="mt">yazır…</span>'}</b></td><td>${r.ok && r.rk ? r.rk.rg : '—'}</td><td>${r.gs.n ? f1(r.gs.avg) : '—'}</td><td>${r.S.D}/${r.S.Y}/${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td>${r.ok ? f1(r.S.W) + '/' + r.S.WN : '—'}</td><td>${dur(r.a)}</td><td>${r.a.lv ? `<b class="badc">${C.ico('warn', 14)} ${r.a.lv}</b>` : '0'}</td></tr>`).join('')}
+      ${R.map((r, i) => `<tr data-ex="${E(r.m.id)}"><td>${i + 1}</td><td><b>${E(r.m.title)}</b><br><small class="mt">${E(secName(r.m))}</small></td><td>${fdate(r.a.start)}</td><td><b>${r.ok ? f1(r.t) : r.done ? `<span class="mt">yoxlanır</span><br><small>1–27: ${f1(r.part)}</small>` : '<span class="mt">yazır…</span>'}</b></td><td>${r.ok && r.rk ? r.rk.rg : '—'}</td><td>${r.gs.n ? f1(r.gs.avg) : '—'}</td>${r.S.tot ? '<td>—</td><td>—</td><td>—</td>' : `<td>${r.S.D}/${r.S.Y}/${r.S.B}</td><td>${r.S.K}/${r.S.KN}</td><td>${r.ok ? f1(r.S.W) + '/' + r.S.WN : '—'}</td>`}<td>${r.a.paper ? '—' : dur(r.a)}</td><td>${r.a.paper ? '—' : r.a.lv ? `<b class="badc">${C.ico('warn', 14)} ${r.a.lv}</b>` : '0'}</td></tr>`).join('')}
       ${missed.map(m => `<tr class="scmiss"><td>✖</td><td><b>${E(m.title)}</b><br><small>${E(secName(m))}</small></td><td colspan="9"><b>Yazmayıb</b></td></tr>`).join('')}
       ${!R.length && !missed.length ? '<tr><td colspan="11" class="mt">Bu bölmədə sınaq yoxdur.</td></tr>' : ''}</table></div>
       <p class="mt scfoot">Konspekt PRO · Rəhman Şərifov</p>
@@ -1149,5 +1194,5 @@ export function initSinaq(C) {
     };
     draw();
   }
-  return { allow, mistakes, studentList, mySinaqs, exam, adminView, score, leave, studentCard, groupInfo };
+  return { paperOpen, topList, topHTML, topPage, freshPaper, allow, mistakes, studentList, mySinaqs, exam, adminView, score, leave, studentCard, groupInfo };
 }

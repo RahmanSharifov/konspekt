@@ -1,15 +1,15 @@
-import * as DB from './db.js?v=126';
+import * as DB from './db.js?v=127';
 const { api, DEMO, slugUser, randPw, DEV_LIMIT } = DB, weakPw = DB.weakPw || (() => false);
-import { initSinaq, EX } from './sinaq.js?v=126';
-import { initTeach } from './live.js?v=126';
-import { initCanli } from './canli.js?v=126';
-import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=126';
+import { initSinaq, EX } from './sinaq.js?v=127';
+import { initTeach } from './live.js?v=127';
+import { initCanli } from './canli.js?v=127';
+import { ico, art, artOf, palOf, mosaic, IC } from './ui.js?v=127';
 // görünüş faylı həmişə bu kodla birlikdə gəlsin (telefon köhnə səhifəni saxlasa belə)
 document.querySelectorAll('link[href^="nar.css"]').forEach(l => l.remove());
-if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=126'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
+if (!document.querySelector('link[href^="ui.css"]')) await new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'ui.css?v=127'; l.onload = l.onerror = r; document.body.append(l); setTimeout(r, 4000); });
 document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f4f6fb');
 
-const VER = '126';
+const VER = '127';
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,10 +73,10 @@ const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" str
 let loginMsg = '';
 // şagirdin ana səhifəsi: son nüsxə dərhal görünür, arxada yenilənir
 let FRESH = null;
-const HV = 2, HOME = { // HV: yalnız saxlanan məlumatın quruluşu dəyişəndə artırılır (hər versiyada yox)
+const HV = 3, HOME = { // HV: yalnız saxlanan məlumatın quruluşu dəyişəndə artırılır (hər versiyada yox)
   last() { try { const h = JSON.parse(localStorage.getItem('kp_home')); return h && h.HV === HV && h.u && h.n ? h : null; } catch (e) { return null; } },
   get(u) { const h = this.last(); return h && h.u === u.username && h.g === u.group ? h : null; },
-  put(u, D) { try { localStorage.setItem('kp_home', JSON.stringify({ u: u.username, n: u.name, g: u.group, HV, G: GROUPS, P: PROG, K: D.K, sns: D.sns })); } catch (e) { } },
+  put(u, D) { try { localStorage.setItem('kp_home', JSON.stringify({ u: u.username, n: u.name, g: u.group, HV, G: GROUPS, P: PROG, K: D.K, sns: D.sns, top: D.top, fr: D.fr })); } catch (e) { } },
   clear() { try { localStorage.removeItem('kp_home'); localStorage.removeItem('kp_snap'); } catch (e) { } }
 };
 // BOOT: hesab yoxlanılana qədər son nüsxədən göstərilən şagird; OFFL: internet yoxdur
@@ -102,7 +102,7 @@ const onUser = async (u, msg, net) => {
       const h = HOME.get(u); SDATA = null; PROG = {}; GROUPS = [];
       // irəliləyişin təzəsi gəlməmiş dərs açılmır (köhnə nüsxə yenisini əvəz etməsin)
       FRESH = Promise.all([api.listGroups().then(g => { GROUPS = sortG(g); }).catch(() => { }), api.getProgress().then(p => { if (ME !== u) return; PROG = p.k || {}; window.KPB?.cloud(p.bk); }).catch(() => { })]);
-      if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns }; colorK(h.K); refreshHome(u); } else { api.myKonspekts().catch(() => { }); api.listSinaq().catch(() => { }); await FRESH; }
+      if (h) { GROUPS = h.G; PROG = h.P; SDATA = { u: u.username, t: Date.now(), K: h.K, sns: h.sns, top: h.top, fr: h.fr }; colorK(h.K); refreshHome(u); } else { api.myKonspekts().catch(() => { }); api.listSinaq().catch(() => { }); await FRESH; }
     } else { FRESH = null; HOME.clear(); if (/^#?(admin-k)?$/.test(location.hash)) api.listKonspekts().catch(() => { }); try { GROUPS = sortG(await api.listGroups()); } catch (e) { GROUPS = []; } }
   }
   LT.user(u); CN.user(u);
@@ -140,10 +140,11 @@ async function route() {
   if (sm) { if (ME.role !== 'admin') { await api.ready?.(); if (location.hash.slice(1) !== h) return; } return SX.exam(sm[1]); }
   SX.leave(); CN.leave();
   if (h === 'ekran' && ME.role === 'admin') return CN.screen();
-  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=126').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
+  if (h === 'tebrik' && ME.role === 'admin') { history.replaceState(null, '', '#admin-k'); import('./yeniil.js?v=127').then(m => m.greet('')).catch(() => { }); return admin('k'); } // müəllim baxsın deyə
   if (ME.role !== 'admin' && h === 'canli') return CN.mine();
   { const c = h.match(/^canli-([a-z0-9]+)$/); if (c && ME.role !== 'admin') return CN.solve(c[1]); }
   if (h === 'sehv' && ME.role !== 'admin') return SX.mistakes();
+  if (h === 'lovhe' && ME.role !== 'admin') return SX.topPage();
   if (ME.role !== 'admin' && ['dersler', 'sinaqlar', 'men'].includes(h)) return student(h);
   const km = h.match(/^k-([a-z0-9-]+?)(?:-(\d+))?$/);
   if (km) return openK(km[1], +(km[2] || 0));
@@ -185,9 +186,9 @@ const NAV = [['ana', 'Ana', 'home', ''], ['dersler', 'Dərslər', 'ders', 'dersl
 let SDATA = null;
 async function sData(fresh) {
   if (!fresh && SDATA && SDATA.u === ME.username && (ME === BOOT || Date.now() - SDATA.t < 30e3)) return SDATA;
-  const [ks, sns] = await Promise.all([api.myKonspekts(), SX.mySinaqs().catch(() => [])]);
+  const [ks, sns, top] = await Promise.all([api.myKonspekts(), SX.mySinaqs().catch(() => []), SX.topList()]), fr = await SX.freshPaper(sns);
   const K = sortK(ks.filter(k => (k.groups || []).includes(ME.group))), u = ME;
-  colorK(K); SDATA = { u: u.username, t: Date.now(), K, sns }; HOME.put(u, SDATA);
+  colorK(K); SDATA = { u: u.username, t: Date.now(), K, sns, top, fr }; HOME.put(u, SDATA);
   return SDATA;
 }
 function colorK(K) { const n = { info: 0, alq: 0, py: 0 }; let pg = null; K.forEach(k => { const c = catOf(k); if (k.part && k.part.g === pg?.g) { KCOL[k.id] = pg.c; return; } KCOL[k.id] = c === 'py' ? 3 + n.py * 3 : c === 'alq' ? 1 + n.alq * 2 : n.info; n[c]++; pg = k.part ? { g: k.part.g, c: KCOL[k.id] } : null; }); }
@@ -199,7 +200,7 @@ async function student(view, quiet) {
   BACK = NAV.find(x => x[0] === view)[3];
   let D; try { D = await sData(); } catch (e) { if (my === DRAW) app.innerHTML = `<div class="upg" style="padding-top:26px"><div class="err">${E(e.message)}</div></div>`; return; }
   if (my !== DRAW) return; // bu arada başqa bölməyə keçilib
-  const { K, sns } = D, pc = k => k.secCount ? Math.min(100, Math.round(secTotal(k) / k.secCount * 100)) : 0;
+  const { K, top = [], fr } = D, sns = D.sns.filter(m => !m.paper), pc = k => k.secCount ? Math.min(100, Math.round(secTotal(k) / k.secCount * 100)) : 0;
   const col = k => { const p = palOf(KCOL[k.id]); return `--c0:${p[0]};--c3:${p[3]}`; };
   const cover = k => { const v = pc(k); return `<button class="ucv" data-k="${E(k.id)}" style="${col(k)}">${art(artOf(k), palOf(KCOL[k.id]))}${v >= 100 ? '<span class="ok" title="Oxunub">✓</span>' : ''}${hisse(k)}<b>${E(k.title)}</b><small>${v >= 100 ? 'Oxunub' : v ? v + '% oxunub' : (k.test ? k.test + ' sual' : (k.secCount || 0) + ' bölmə')}</small><span class="pr"><i style="width:${v}%"></i></span></button>`; };
   const head = (t, p) => `<header class="uhd"><div><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</div>${view === 'men' ? '' : `<button class="uav" data-me aria-label="Profilim">${E((ME.name || '?')[0])}</button>`}</header>`;
@@ -215,11 +216,13 @@ async function student(view, quiet) {
     const shelf = (t, v, html, n) => `<div class="ush"><h2>${t}</h2><button data-all="${v}">Hamısı</button></div><div class="urow">${html}</div>`;
     draw(`${head('Salam, ' + E(ME.name.split(' ')[0]), nx ? (nx.v ? 'Qaldığın yerdən davam et' : 'Yeni dərsə başla') : '')}
       ${nx ? `<button class="ucon" data-k="${E(nx.k.id)}" style="${col(nx.k)}">${art(artOf(nx.k), palOf(KCOL[nx.k.id]))}<small>${nx.v ? nx.v + '% oxunub' : (nx.k.test ? nx.k.test + ' sual' : (nx.k.secCount || 0) + ' bölmə')}${nx.k.part ? `, ${nx.k.part.n}-ci hissə` : ''}</small><b>${E(nx.k.title)}</b><span class="pl">${IC.play}${nx.v ? 'Davam et' : 'Başla'}</span><span class="pr"><i style="width:${nx.v}%"></i></span></button>` : ''}
+      ${fr ? `<button class="unew" data-s="${E(fr.id)}"><span><small>Aylıq sınaq</small><b>${E(fr.t)}</b></span><em>Nəticəmə bax</em></button>` : ''}
+      ${top.length ? `<div class="ush"><h2>80+ toplayanlar</h2>${top.length > 1 || top[0].p.length > 5 ? '<button data-lov>Hamısı</button>' : ''}</div>${SX.topHTML(top[0], 5)}` : ''}
       ${of('info').length ? shelf('İnformatika', 'info', of('info').map(cover).join('')) : ''}
       ${sns.length ? shelf('Sınaqlar', 'sn', sns.slice(0, 8).map(m => `<button class="uxc" data-s="${E(m.id)}"><em>${m.no ? '№' + E(m.no) : '★'}</em><b>${E(m.title)}</b><small>${m.nq || 30} sual, ${m.dur} dəqiqə</small></button>`).join('')) : ''}
       ${of('alq').length ? shelf('Alqoritm', 'alq', of('alq').map(cover).join('')) : ''}
       ${of('py').length ? shelf('Python', 'py', of('py').map(cover).join('')) : ''}
-      ${!K.length && !sns.length ? none('Hələ sənə dərs açılmayıb.<br>Müəllim açan kimi burada görünəcək.') : ''}`);
+      ${!K.length && !sns.length && !top.length ? none('Hələ sənə dərs açılmayıb.<br>Müəllim açan kimi burada görünəcək.') : ''}`);
   } else if (view === 'dersler') {
     const cs = CATS.filter(([c]) => K.some(k => catOf(k) === c)); let c = localStorage.getItem('kp_cat'); if (!cs.some(x => x[0] === c)) c = cs[0]?.[0];
     const list = K.filter(k => catOf(k) === c);
@@ -234,7 +237,8 @@ async function student(view, quiet) {
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; if (a === 'sehv') location.hash = 'sehv'; else if (a === 'canli') location.hash = 'canli'; else if (a === 'th') { $('#thBtn').click(); student('men'); } else $('#outBtn').click(); });
   }
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => location.hash = 'k-' + b.dataset.k);
-  app.querySelectorAll('.uxc[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
+  app.querySelectorAll('[data-lov]').forEach(b => b.onclick = () => location.hash = 'lovhe');
+  app.querySelectorAll('.uxc[data-s],.unew[data-s]').forEach(b => b.onclick = () => location.hash = 's-' + b.dataset.s);
   app.querySelectorAll('[data-me]').forEach(b => b.onclick = () => location.hash = 'men');
   app.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { const v = b.dataset.all; if (v === 'sn') location.hash = 'sinaqlar'; else { localStorage.setItem('kp_cat', v); location.hash = 'dersler'; } });
   if (!quiet && (!keep || student.last !== view)) scrollTo(0, 0); student.last = view;
@@ -250,7 +254,7 @@ async function newYear(u) {
   NYT = u.username; const keep = () => { try { localStorage.setItem(k, '1'); } catch (e) { } };
   try {
     await FRESH; const p = await api.getProgress().catch(() => ({})); if (p.ny === 2027) return keep();
-    const { greet } = await import('./yeniil.js?v=126');
+    const { greet } = await import('./yeniil.js?v=127');
     if (ME !== u || !document.body.classList.contains('uh') || document.querySelector('.mask,.gate')) { NYT = ''; return; }
     greet(u.name.split(' ')[0], () => { keep(); api.setNy?.(2027).catch(() => { }); });
   } catch (e) { NYT = ''; }
@@ -295,7 +299,7 @@ const gSelect = (v, id = '') => `<select class="sel" ${id ? `id="${id}"` : ''}>$
 const accOpen = new Set();
 const ACK = { f: ['groups', 'bankGroups'], n: ['Dərs', 'Test'], link: true, save: (id, p) => api.updateKonspekt(id, p), say: (t, on, k) => t === 't' ? (on ? 'Test açıldı' : 'Test bağlandı') : on ? (k.published ? 'Dərs açıldı' : 'Seçildi. Görünməsi üçün “Şagirdlərə açıq”ı da yandırın') : 'Dərs bağlandı' };
 function accPanel(el, k, c = ACK) {
-  const N = GROUPS.map(g => [g.id, g.name]), bank = !c.link || !!k.hasBank, [fA, fB] = c.f, [nA, nB] = c.n, kn = new Set(N.map(g => g[0]));
+  const N = GROUPS.map(g => [g.id, g.name]), bank = !c.one && (!c.link || !!k.hasBank), [fA, fB] = c.f, [nA, nB] = c.n, kn = new Set(N.map(g => g[0]));
   let L = new Set((k[fA] || []).filter(g => kn.has(g))), T = new Set((k[fB] || []).filter(g => kn.has(g)));
   const say = S => { const off = N.filter(g => !S.has(g[0])); return !off.length ? 'hamı' : off.length === N.length ? 'bağlı' : S.size <= 2 ? N.filter(g => S.has(g[0])).map(g => E(g[1])).join(', ') : off.length <= 2 ? off.map(g => E(g[1])).join(', ') + ' istisna' : `${S.size} / ${N.length} qrup`; };
   const sw = (t, g, on, l) => `<button class="gsw ${t}" role="switch" aria-checked="${on}" aria-label="${E(l)}" data-t9="${t}" data-g9="${E(g)}"><i></i></button>`;
@@ -510,7 +514,7 @@ async function aGroup(el, id) {
     <h4 class="ght">Şagirdlər</h4>
     ${rows.length ? `<div class="gtb"><div class="gtr h"><span>Ad</span><span>Dərslər</span><span>Sınaq ortası</span><span>Son giriş</span></div>${rows.map(({ x, r, a }) => `<a class="gtr" href="#admin-s~${encodeURIComponent(x.id)}"><b>${E(x.name)}${x.active === false ? ' <small class="badc">dayandırılıb</small>' : ''}</b><span class="gpb"><i><u style="width:${r || 0}%"></u></i>${r == null ? '—' : Math.round(r) + '%'}</span><span class="gav">${a ? f1(a.avg) : '—'}</span><span class="gls">${D.P[x.id]?.seen ? fmtDate(D.P[x.id].seen) : 'girməyib'}</span></a>`).join('')}</div>` : '<div class="empty">Bu qrupda hələ şagird yoxdur.</div>'}
     <div class="g2"><section><h4 class="ght">Dərslər</h4><div class="gacl"><div class="gac h"><span>Dərs</span><span>Dərs</span><span>Test</span></div>${D.ks.map(k => `<div class="gac"><span>${E(k.title)}${k.part ? ` <small class="mt">${k.part.n}-ci hissə</small>` : ''}</span>${sw('d', k.id, (k.groups || []).includes(id), k.title + ', dərs')}${k.hasBank ? sw('t', k.id, (k.bankGroups || []).includes(id), k.title + ', test') : '<span class="mt">—</span>'}</div>`).join('')}</div></section>
-    <section><h4 class="ght">Sınaqlar</h4>${EX.length ? `<div class="gacl"><div class="gac h"><span>Sınaq</span><span>Orta bal</span><span>Açıq</span></div>${EX.map(m => `<div class="gac"><span><a href="#admin-x-${E(m.id)}" data-xg="${E(m.id)}">${E(m.title)}</a></span><b>${I?.ex[m.id]?.n ? f1(I.ex[m.id].avg) : '—'}</b>${sw('x', m.id, (m.groups || []).includes(id), m.title)}</div>`).join('')}</div>` : '<div class="empty">Bu qrupa sınaq açılmayıb.</div>'}<p class="mt" style="margin-top:8px">Yeni sınağı “Sınaqlar” bölməsindən açın.</p></section></div>`;
+    <section><h4 class="ght">Sınaqlar</h4>${EX.length ? `<div class="gacl"><div class="gac h"><span>Sınaq</span><span>Orta bal</span><span>Açıq</span></div>${EX.map(m => `<div class="gac"><span><a href="#admin-x-${E(m.id)}" data-xg="${E(m.id)}">${E(m.title)}</a></span><b>${I?.ex[m.id]?.n ? f1(I.ex[m.id].avg) : '—'}</b>${sw('x', m.id, ((m.paper ? m.pg : m.groups) || []).includes(id), m.title)}</div>`).join('')}</div>` : '<div class="empty">Bu qrupa sınaq açılmayıb.</div>'}<p class="mt" style="margin-top:8px">Yeni sınağı “Sınaqlar” bölməsindən açın.</p></section></div>`;
     el.querySelector('[data-sx]').onclick = () => { see = !see; draw(); };
     el.querySelectorAll('[data-xg]').forEach(x => x.addEventListener('click', () => { try { sessionStorage.setItem('sx_fg_' + x.dataset.xg, id); } catch (e) { } }));
     el.querySelector('#gan').onclick = () => { sessionStorage.setItem('ga_g', id); location.hash = 'admin-x~an'; };
@@ -518,8 +522,8 @@ async function aGroup(el, id) {
     el.querySelector('#grf').onsubmit = async e => { e.preventDefault(); const n = e.target.querySelector('input').value.trim(); if (!n) return; try { await api.saveGroup({ id, name: n, order: g.order }); GROUPS = sortG(await api.listGroups()); g.name = n; toast('Ad dəyişdi'); draw(); } catch (x) { toast(x.message); } };
     el.querySelector('#gdel').onclick = async () => { try { if (await delGrp(id, D.st)) location.hash = 'admin-g'; } catch (x) { toast(x.message); } };
     el.querySelectorAll('.gsw').forEach(b => b.onclick = async () => {
-      const t = b.dataset.t, o = (t === 'x' ? D.sn : D.ks).find(x => x.id === b.dataset.k), f = t === 't' ? 'bankGroups' : 'groups', on = !(o[f] || []).includes(id), v = on ? [...(o[f] || []), id] : o[f].filter(x => x !== id);
-      b.disabled = true; try { await (t === 'x' ? api.updateSinaq : api.updateKonspekt)(o.id, { [f]: v }); o[f] = v; b.setAttribute('aria-checked', on); toast(t === 'x' ? (on ? 'Sınaq açıldı' : 'Sınaq bağlandı') : ACK.say(t, on, o)); } catch (x) { toast(x.message); } b.disabled = false; });
+      const t = b.dataset.t, o = (t === 'x' ? D.sn : D.ks).find(x => x.id === b.dataset.k), f = t === 't' ? 'bankGroups' : o.paper ? 'pg' : 'groups', on = !(o[f] || []).includes(id), v = on ? [...(o[f] || []), id] : o[f].filter(x => x !== id);
+      b.disabled = true; try { if (o.paper) await SX.paperOpen(o, v); else await (t === 'x' ? api.updateSinaq : api.updateKonspekt)(o.id, { [f]: v }); o[f] = v; b.setAttribute('aria-checked', on); toast(o.paper ? (on ? 'Nəticə şagirdlərə açıldı' : 'Nəticə bağlandı') : t === 'x' ? (on ? 'Sınaq açıldı' : 'Sınaq bağlandı') : ACK.say(t, on, o)); } catch (x) { toast(x.message); } b.disabled = false; });
   };
   draw(); try { I = await SX.groupInfo(id, D.sn); } catch (e) { I = { u: {}, ex: {}, weak: [] }; } if (location.hash === mine && el.isConnected) draw();
 }
@@ -568,7 +572,7 @@ new MutationObserver(() => tidyTables(document)).observe(document.body, { childL
 
 // ---------- canlı: hazırda sınaq yazan şagirdlər ----------
 let LIVE = { t: null, un: null, R: [], seen: null, list: [], open: false, titles: {}, tt: 0 };
-function liveStart() { liveDraw(); if (LIVE.un) return; LIVE.un = api.watchLive?.(R => { LIVE.R = R; liveTick(); }); LIVE.t ??= setInterval(liveTick, 30e3); }
+function liveStart() { liveDraw(); if (LIVE.un) return; LIVE.un = api.watchLive?.(R => { LIVE.R = R.filter(a => !a.paper); liveTick(); }); LIVE.t ??= setInterval(liveTick, 30e3); }
 function liveStop() { LIVE.un?.(); clearInterval(LIVE.t); LIVE = { ...LIVE, un: null, t: null, R: [], list: [], late: [], seen: null }; }
 let liveHide = null; // panel arxa fonda 5 dəqiqə qalsa, izləmə dayanır; qayıdanda davam edir
 document.addEventListener('visibilitychange', () => { clearTimeout(liveHide); if (ME?.role !== 'admin') return; if (document.hidden) liveHide = setTimeout(() => { LIVE.un?.(); LIVE.un = null; }, 5 * 60e3); else if (document.body.classList.contains('admw')) liveStart(); });
