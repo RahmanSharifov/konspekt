@@ -1,5 +1,5 @@
 // Kağız sınaqlar (müəllim paneli): cavab açarı, kartların çapı, telefonla yoxlama
-import * as K from './kart.js?v=128';
+import * as K from './kart.js?v=129';
 // "1.D 2.A … 23. 100 24. 1,3,6 27. 1-d,a; 2-e" və ya "DADAAE…" mətnindən açar
 export function parseKey(txt) {
   const t = String(txt || '').replace(/\u00a0/g, ' ').replace(/[–—−]/g, '-'), mc = {}, open = {};
